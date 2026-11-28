@@ -1,38 +1,148 @@
 {
   "json": {
     "checks": {
-      "configuration_error": {
-        "message": "Failed to load service: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation.",
-        "status": "fail"
+      "alert_generation": {
+        "alert_count": 2,
+        "message": "2 alerts will be generated",
+        "status": "pass"
+      },
+      "dashboard_generation": {
+        "dashboard_count": 1,
+        "message": "1 dashboards will be generated",
+        "status": "pass"
+      },
+      "recording_rules": {
+        "message": "21 recording rules will be generated",
+        "rule_count": 21,
+        "status": "pass"
+      },
+      "slo_definition": {
+        "message": "2 SLOs defined",
+        "slo_count": 2,
+        "status": "pass"
       }
     },
     "command": "plan",
     "metadata": {
-      "resources": {},
+      "resources": {
+        "alerts": [
+          {
+            "count": 2,
+            "severity": "info"
+          }
+        ],
+        "backstage": [
+          {
+            "output": "backstage.json",
+            "service": "invoice-reconciler",
+            "slo_count": 2,
+            "team": "finance-platform",
+            "tier": "standard",
+            "type": "backstage_entity"
+          }
+        ],
+        "dashboard": [
+          {
+            "description": "Auto-generated monitoring dashboard",
+            "name": "invoice-reconciler-dashboard",
+            "panels": "12+"
+          }
+        ],
+        "recording-rules": [
+          {
+            "count": 17,
+            "interval": "30s",
+            "type": "invoice-reconciler_slo_metrics"
+          },
+          {
+            "count": 4,
+            "interval": "30s",
+            "type": "invoice-reconciler_health_metrics"
+          }
+        ],
+        "slos": [
+          {
+            "name": "reconciliation-success-rate",
+            "objective": 99.5,
+            "window": "30d"
+          },
+          {
+            "name": "reconciliation-processing-time",
+            "objective": 95.0,
+            "window": "30d"
+          }
+        ]
+      },
       "service_yaml": "<opensrm>/spec/v2/examples/services/worker.yaml"
     },
-    "service": "worker",
+    "service": "invoice-reconciler",
     "summary": {
-      "errors": 1,
-      "passed": 0,
-      "status": "fail",
-      "total": 1,
-      "total_resources": 0,
+      "errors": 0,
+      "passed": 4,
+      "status": "pass",
+      "total": 4,
+      "total_resources": 7,
       "warnings": 0
     },
     "timestamp": "<masked>",
     "version": "1.0"
   },
-  "json_exit": 1,
+  "json_exit": 0,
   "plan": {
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
-    ],
-    "resources": {},
-    "service_name": "worker",
+    "errors": [],
+    "resources": {
+      "alerts": [
+        {
+          "count": 2,
+          "severity": "info"
+        }
+      ],
+      "backstage": [
+        {
+          "output": "backstage.json",
+          "service": "invoice-reconciler",
+          "slo_count": 2,
+          "team": "finance-platform",
+          "tier": "standard",
+          "type": "backstage_entity"
+        }
+      ],
+      "dashboard": [
+        {
+          "description": "Auto-generated monitoring dashboard",
+          "name": "invoice-reconciler-dashboard",
+          "panels": "12+"
+        }
+      ],
+      "recording-rules": [
+        {
+          "count": 17,
+          "interval": "30s",
+          "type": "invoice-reconciler_slo_metrics"
+        },
+        {
+          "count": 4,
+          "interval": "30s",
+          "type": "invoice-reconciler_health_metrics"
+        }
+      ],
+      "slos": [
+        {
+          "name": "reconciliation-success-rate",
+          "objective": 99.5,
+          "window": "30d"
+        },
+        {
+          "name": "reconciliation-processing-time",
+          "objective": 95.0,
+          "window": "30d"
+        }
+      ]
+    },
+    "service_name": "invoice-reconciler",
     "service_yaml": "<opensrm>/spec/v2/examples/services/worker.yaml",
     "warnings": []
   },
-  "success": false,
-  "total_resources": 0
+  "success": true,
+  "total_resources": 7
 }

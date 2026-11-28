@@ -1,7 +1,9 @@
 {
-  "exit": 2,
+  "exit": 0,
   "json": null,
   "text": [
-    "✗ Error parsing service file: metadata.labels.tier is required. Set to: critical, high, standard, or low"
+    "",
+    "No SLOs found in <opensrm>/spec/v2/examples/services/ai-gate-without-judgment-slos.yaml",
+    ""
   ]
 }

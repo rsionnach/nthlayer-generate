@@ -1,13 +1,10 @@
 {
-  "authored_type": null,
-  "dependencies": null,
-  "error": [
-    "ManifestLoadError",
-    "metadata.labels.tier is required. Set to: critical, high, standard, or low"
-  ],
-  "ok": false,
-  "slos": null,
-  "source_format": null,
-  "type": null,
+  "authored_type": "batch",
+  "dependencies": [],
+  "error": null,
+  "ok": true,
+  "slos": [],
+  "source_format": "opensrm_v2",
+  "type": "batch",
   "warnings": []
 }

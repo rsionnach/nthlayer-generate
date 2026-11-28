@@ -1,6 +1,67 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "loki-alerts.yaml": {
+      "groups": [
+        {
+          "name": "invoice-reconciler",
+          "rules": [
+            {
+              "alert": "invoice-reconciler_ApplicationError",
+              "annotations": {
+                "description": "Error-level log entries detected in application logs.",
+                "summary": "[invoice-reconciler] Application errors detected"
+              },
+              "expr": "sum(count_over_time({app=\"invoice-reconciler\"} |~ \"(?i)error|exception|fatal\" [5m])) > 10",
+              "for": "5m",
+              "labels": {
+                "service": "invoice-reconciler",
+                "severity": "warning",
+                "source": "service",
+                "team": "finance-platform",
+                "technology": "worker",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "invoice-reconciler_ApplicationHighErrorRate",
+              "annotations": {
+                "description": "Application is experiencing a high rate of errors.",
+                "summary": "[invoice-reconciler] High error rate in application"
+              },
+              "expr": "sum(count_over_time({app=\"invoice-reconciler\"} |~ \"(?i)error|exception\" [5m])) > 100",
+              "for": "5m",
+              "labels": {
+                "service": "invoice-reconciler",
+                "severity": "critical",
+                "source": "service",
+                "team": "finance-platform",
+                "technology": "worker",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "invoice-reconciler_ApplicationPanic",
+              "annotations": {
+                "description": "Application appears to have crashed or panicked.",
+                "summary": "[invoice-reconciler] Application panic/crash detected"
+              },
+              "expr": "count_over_time({app=\"invoice-reconciler\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+              "for": "0m",
+              "labels": {
+                "service": "invoice-reconciler",
+                "severity": "critical",
+                "source": "service",
+                "team": "finance-platform",
+                "technology": "worker",
+                "tier": "standard"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -13,6 +74,19 @@
     "",
     "Service: <opensrm>/spec/v2/examples/services/worker.yaml",
     "",
-    "✗ Error generating Loki alerts: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+    "Service: invoice-reconciler",
+    "Type: worker",
+    "Tier: standard",
+    "Dependencies: none",
+    "",
+    "✓ Generated 3 Loki alerts",
+    "",
+    "Alert breakdown:",
+    "  Service alerts: 3",
+    "  Dependency alerts: 0",
+    "",
+    "✓ Wrote alerts to: <tmp>/out/loki-alerts.yaml",
+    "",
+    "✓ Done!"
   ]
 }

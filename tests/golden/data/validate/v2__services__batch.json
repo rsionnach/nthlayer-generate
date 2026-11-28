@@ -1,0 +1,7 @@
+{
+  "errors": [
+    "Filename mismatch: expected 'nightly-reconciliation.yaml' for service 'nightly-reconciliation', got 'batch.yaml'"
+  ],
+  "valid": false,
+  "warnings": []
+}

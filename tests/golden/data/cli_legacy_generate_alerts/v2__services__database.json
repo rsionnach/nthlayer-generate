@@ -14,6 +14,16 @@
     "Service: <opensrm>/spec/v2/examples/services/database.yaml",
     "Output: <tmp>/out/alerts.yaml",
     "",
-    "✗ Error generating alerts: metadata.labels.tier is required. Set to: critical, high, standard, or low"
+    "⚠️  No dependencies found in service definition",
+    "  Add a Dependencies resource to enable alert generation",
+    "",
+    "Tip: Add a Dependencies resource to your service YAML:",
+    "  resources:",
+    "  - kind: Dependencies",
+    "  name: upstream",
+    "  spec:",
+    "  databases:",
+    "  - type: postgres",
+    "  - type: redis"
   ]
 }

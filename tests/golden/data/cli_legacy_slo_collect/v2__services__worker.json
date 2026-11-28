@@ -1,12 +1,37 @@
 {
-  "exit": 1,
-  "queries": [],
+  "exit": 0,
+  "queries": [
+    "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))) / (sum(rate(reconciliation_jobs_total[5m])))",
+    "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m])))"
+  ],
   "text": [
     "",
     "============================================================",
     "  Error Budget Status: worker",
     "============================================================",
     "",
-    "Error parsing service file: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+    "Prometheus: http://prometheus.invalid",
+    "",
+    "[OK] SLO: reconciliation-success-rate (99.5%)",
+    "  Window: 30d rolling",
+    "  Current SLI: 99.95%",
+    "",
+    "  Error Budget:",
+    "  Total: 216.0 min",
+    "  Burned: 21.6 min (10%)",
+    "  Status: HEALTHY",
+    "",
+    "[OK] SLO: reconciliation-processing-time (95.0%)",
+    "  Window: 30d rolling",
+    "  Current SLI: 99.95%",
+    "",
+    "  Error Budget:",
+    "  Total: 2160.0 min",
+    "  Burned: 21.6 min (1%)",
+    "  Status: HEALTHY",
+    "",
+    "------------------------------------------------------------",
+    "Summary: 2/2 SLOs healthy",
+    ""
   ]
 }

@@ -1,0 +1,38 @@
+{
+  "groups": [
+    {
+      "interval": "30s",
+      "name": "nightly-reconciliation_health_metrics",
+      "rules": [
+        {
+          "expr": "sum(rate(http_requests_total{service=\"nightly-reconciliation\"}[5m]))",
+          "labels": {
+            "service": "nightly-reconciliation"
+          },
+          "record": "service:http_requests:rate5m"
+        },
+        {
+          "expr": "(sum(rate(http_requests_total{service=\"nightly-reconciliation\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"nightly-reconciliation\"}[5m])))) / (sum(rate(http_requests_total{service=\"nightly-reconciliation\"}[5m])) > 0)",
+          "labels": {
+            "service": "nightly-reconciliation"
+          },
+          "record": "service:http_errors:rate5m"
+        },
+        {
+          "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"nightly-reconciliation\"}[5m]))",
+          "labels": {
+            "service": "nightly-reconciliation"
+          },
+          "record": "service:http_request_duration_seconds:p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"nightly-reconciliation\"}[5m]))",
+          "labels": {
+            "service": "nightly-reconciliation"
+          },
+          "record": "service:http_request_duration_seconds:p99"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,37 @@
 {
-  "exit": 2,
-  "json": null,
-  "text": [
-    "✗ Error parsing service file: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
-  ]
+  "exit": 0,
+  "json": {
+    "all_valid": true,
+    "results": [
+      {
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "reconciliation_jobs_total"
+        ],
+        "metrics": [
+          "reconciliation_jobs_total"
+        ],
+        "missing_metrics": [],
+        "query": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))) / (sum(rate(reconciliation_jobs_total[5m])))",
+        "slo_name": "invoice-reconciler-reconciliation-success-rate"
+      },
+      {
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "reconciliation_job_duration_seconds_bucket",
+          "reconciliation_job_duration_seconds_count"
+        ],
+        "metrics": [
+          "reconciliation_job_duration_seconds_bucket",
+          "reconciliation_job_duration_seconds_count"
+        ],
+        "missing_metrics": [],
+        "query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m])))",
+        "slo_name": "invoice-reconciler-reconciliation-processing-time"
+      }
+    ],
+    "service": "invoice-reconciler"
+  }
 }

@@ -1,15 +1,13 @@
 {
-  "exit": 1,
+  "exit": 0,
   "files": {},
   "json": {
     "duration_seconds": "<masked>",
-    "errors": [
-      "Failed to load service: metadata.labels.tier is required. Set to: critical, high, standard, or low"
-    ],
-    "output_dir": ".",
+    "errors": [],
+    "output_dir": "<tmp>/out",
     "resources_created": {},
-    "service_name": "database",
-    "success": false,
+    "service_name": "ledger-primary",
+    "success": true,
     "total_resources": 0
   },
   "preamble": [],

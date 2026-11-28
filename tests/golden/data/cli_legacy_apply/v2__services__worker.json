@@ -1,16 +1,571 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "alerts.yaml": {
+      "groups": [
+        {
+          "name": "invoice-reconciler-slo",
+          "rules": [
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "invoice-reconciler: SLO reconciliation-processing-time not evaluable"
+              },
+              "expr": "absent(slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"}) or (slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"} != slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "invoice-reconciler",
+                "severity": "info",
+                "slo": "reconciliation-processing-time",
+                "team": "finance-platform",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "invoice-reconciler: SLO reconciliation-success-rate not evaluable"
+              },
+              "expr": "absent(slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"}) or (slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"} != slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "invoice-reconciler",
+                "severity": "info",
+                "slo": "reconciliation-success-rate",
+                "team": "finance-platform",
+                "tier": "standard"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "backstage.json": {
+      "deploymentGate": {
+        "blockingThreshold": null,
+        "budgetRemainingPercent": null,
+        "message": null,
+        "recommendations": [],
+        "status": "APPROVED",
+        "warningThreshold": 20.0
+      },
+      "errorBudget": {
+        "burnRate": null,
+        "consumedMinutes": null,
+        "remainingMinutes": null,
+        "remainingPercent": null,
+        "status": null,
+        "totalMinutes": null
+      },
+      "generatedAt": "<masked>",
+      "links": {
+        "alertsYaml": "generated/invoice-reconciler/alerts.yaml",
+        "grafanaDashboard": null,
+        "runbook": null,
+        "serviceManifest": "<opensrm>/spec/v2/examples/services/worker.yaml",
+        "slothSpec": "generated/invoice-reconciler/sloth/invoice-reconciler.yaml"
+      },
+      "schemaVersion": "v1",
+      "score": {
+        "band": null,
+        "components": {
+          "deploySuccessRate": null,
+          "errorBudgetRemaining": null,
+          "incidentScore": null,
+          "sloCompliance": null
+        },
+        "grade": null,
+        "score": null,
+        "trend": null
+      },
+      "service": {
+        "description": "Reconciles settled payments against issued invoices, nightly and on demand",
+        "name": "invoice-reconciler",
+        "supportModel": "self",
+        "team": "finance-platform",
+        "tier": "standard",
+        "type": "worker"
+      },
+      "slos": [
+        {
+          "currentValue": null,
+          "description": "99.5% of reconciliation jobs complete without error",
+          "name": "reconciliation-success-rate",
+          "sloType": "availability",
+          "status": null,
+          "target": 99.5,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": "95% of jobs finish within 15 minutes of enqueue",
+          "name": "reconciliation-processing-time",
+          "sloType": "latency",
+          "status": null,
+          "target": 95.0,
+          "window": "30d"
+        }
+      ]
+    },
+    "dashboard.json": {
+      "dashboard": {
+        "annotations": {},
+        "description": "Auto-generated dashboard for invoice-reconciler service",
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 0,
+        "panels": [
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 0
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "SLO Metrics",
+            "type": "row"
+          },
+          {
+            "description": "Target: 99.5%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 1
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))) / (sum(rate(reconciliation_jobs_total[5m])))",
+                "legendFormat": "reconciliation-success-rate",
+                "refId": "A"
+              }
+            ],
+            "title": "reconciliation-success-rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Target: 95.0%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 1
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m])))",
+                "legendFormat": "reconciliation-processing-time",
+                "refId": "A"
+              }
+            ],
+            "title": "reconciliation-processing-time",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 10
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "Service Health",
+            "type": "row"
+          },
+          {
+            "description": "Jobs/notifications processed per second",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 11
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(notifications_sent_total{service=\"invoice-reconciler\"}[5m]))",
+                "legendFormat": "{{notifications}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Notification Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Percentage of jobs/notifications failing",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 11
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(notifications_sent_total{service=\"invoice-reconciler\",status=\"failed\"}[5m])) / sum(rate(notifications_sent_total{service=\"invoice-reconciler\"}[5m])) * 100",
+                "legendFormat": "error %",
+                "refId": "A"
+              }
+            ],
+            "title": "Error Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "95th percentile processing duration",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 20
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "histogram_quantile(0.95, sum by (le) (rate(notification_processing_duration_seconds_bucket{service=\"invoice-reconciler\"}[5m])))",
+                "legendFormat": "{{notification}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Processing Latency (p95)",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          }
+        ],
+        "schemaVersion": 36,
+        "style": "dark",
+        "tags": [
+          "finance-platform",
+          "standard",
+          "worker"
+        ],
+        "templating": {},
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "timezone": "browser",
+        "title": "invoice-reconciler - Service Dashboard",
+        "uid": "invoice-reconciler-overview"
+      },
+      "message": "Auto-generated dashboard for invoice-reconciler",
+      "overwrite": true
+    },
+    "recording-rules.yaml": {
+      "groups": [
+        {
+          "interval": "30s",
+          "name": "invoice-reconciler_slo_metrics",
+          "rules": [
+            {
+              "expr": "sum(increase(http_requests_total{service=\"invoice-reconciler\"}[30d]))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-success-rate"
+              },
+              "record": "slo:requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_requests_total{service=\"invoice-reconciler\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"invoice-reconciler\"}[30d]))))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-success-rate"
+              },
+              "record": "slo:requests_success:30d"
+            },
+            {
+              "expr": "slo:requests_success:30d{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"} / (slo:requests_total:30d{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"} > 0)",
+              "labels": {
+                "objective": "99.5",
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-success-rate"
+              },
+              "record": "slo:availability:ratio"
+            },
+            {
+              "expr": "(sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n) or (0 * sum(sum(rate(reconciliation_jobs_total[5m]))\n)))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-success-rate"
+              },
+              "record": "slo:sli_good:rate"
+            },
+            {
+              "expr": "sum(sum(rate(reconciliation_jobs_total[5m]))\n)",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-success-rate"
+              },
+              "record": "slo:sli_total:rate"
+            },
+            {
+              "expr": "sum_over_time(slo:sli_good:rate{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"}[30d]) / (sum_over_time(slo:sli_total:rate{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"}[30d]) > 0)",
+              "labels": {
+                "objective": "99.5",
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-success-rate"
+              },
+              "record": "slo:sli:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"}) / (1 - 0.995))",
+              "labels": {
+                "objective": "99.5",
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-success-rate"
+              },
+              "record": "slo:error_budget_remaining:ratio"
+            },
+            {
+              "expr": "sum(increase(http_request_duration_seconds_count{service=\"invoice-reconciler\"}[30d]))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:latency_requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"invoice-reconciler\",le=\"0.5\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"invoice-reconciler\"}[30d]))))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time",
+                "threshold": "500ms"
+              },
+              "record": "slo:latency_requests_fast:30d"
+            },
+            {
+              "expr": "slo:latency_requests_fast:30d{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"} / on(service, slo) (slo:latency_requests_total:30d{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"} > 0)",
+              "labels": {
+                "objective": "95.0",
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:latency:ratio"
+            },
+            {
+              "expr": "histogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"invoice-reconciler\"}[5m]))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:http_request_duration_seconds:p50"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"invoice-reconciler\"}[5m]))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"invoice-reconciler\"}[5m]))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:http_request_duration_seconds:p99"
+            },
+            {
+              "expr": "(sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n) or (0 * sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)))",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:sli_good:rate"
+            },
+            {
+              "expr": "sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)",
+              "labels": {
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:sli_total:rate"
+            },
+            {
+              "expr": "sum_over_time(slo:sli_good:rate{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"}[30d]) / (sum_over_time(slo:sli_total:rate{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"}[30d]) > 0)",
+              "labels": {
+                "objective": "95.0",
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:sli:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"}) / (1 - 0.95))",
+              "labels": {
+                "objective": "95.0",
+                "service": "invoice-reconciler",
+                "slo": "reconciliation-processing-time"
+              },
+              "record": "slo:error_budget_remaining:ratio"
+            }
+          ]
+        },
+        {
+          "interval": "30s",
+          "name": "invoice-reconciler_health_metrics",
+          "rules": [
+            {
+              "expr": "sum(rate(http_requests_total{service=\"invoice-reconciler\"}[5m]))",
+              "labels": {
+                "service": "invoice-reconciler"
+              },
+              "record": "service:http_requests:rate5m"
+            },
+            {
+              "expr": "(sum(rate(http_requests_total{service=\"invoice-reconciler\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"invoice-reconciler\"}[5m])))) / (sum(rate(http_requests_total{service=\"invoice-reconciler\"}[5m])) > 0)",
+              "labels": {
+                "service": "invoice-reconciler"
+              },
+              "record": "service:http_errors:rate5m"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"invoice-reconciler\"}[5m]))",
+              "labels": {
+                "service": "invoice-reconciler"
+              },
+              "record": "service:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"invoice-reconciler\"}[5m]))",
+              "labels": {
+                "service": "invoice-reconciler"
+              },
+              "record": "service:http_request_duration_seconds:p99"
+            }
+          ]
+        }
+      ]
+    },
+    "sloth/invoice-reconciler.yaml": {
+      "labels": {
+        "team": "finance-platform",
+        "tier": "standard",
+        "type": "worker"
+      },
+      "service": "invoice-reconciler",
+      "slos": [
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO reconciliation-success-rate for invoice-reconciler"
+            },
+            "labels": {
+              "service": "invoice-reconciler",
+              "tier": "standard"
+            },
+            "name": "InvoiceReconcilerReconciliationSuccessRate",
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on invoice-reconciler"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "99.5% of reconciliation jobs complete without error",
+          "name": "reconciliation-success-rate",
+          "objective": 99.5,
+          "sli": {
+            "events": {
+              "error_query": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m])))",
+              "total_query": "(sum(rate(reconciliation_jobs_total[5m])))"
+            }
+          }
+        },
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO reconciliation-processing-time for invoice-reconciler"
+            },
+            "labels": {
+              "service": "invoice-reconciler",
+              "tier": "standard"
+            },
+            "name": "InvoiceReconcilerReconciliationProcessingTime",
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on invoice-reconciler"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "95% of jobs finish within 15 minutes of enqueue",
+          "name": "reconciliation-processing-time",
+          "objective": 95.0,
+          "sli": {
+            "events": {
+              "error_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))) > 0.095",
+              "total_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))))"
+            }
+          }
+        }
+      ],
+      "version": "prometheus/v1"
+    }
+  },
   "json": {
     "duration_seconds": "<masked>",
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
-    ],
-    "output_dir": ".",
-    "resources_created": {},
-    "service_name": "worker",
-    "success": false,
-    "total_resources": 0
+    "errors": [],
+    "output_dir": "<tmp>/out",
+    "resources_created": {
+      "alerts": 2,
+      "backstage": 1,
+      "dashboard": 1,
+      "recording-rules": 21,
+      "slos": 2
+    },
+    "service_name": "invoice-reconciler",
+    "success": true,
+    "total_resources": 27
   },
   "preamble": [],
   "stray": []

@@ -1,0 +1,54 @@
+{
+  "edges": [
+    {
+      "confidence": 1.0,
+      "critical": false,
+      "dep_type": "service",
+      "providers": [
+        "manifest"
+      ],
+      "slo_contract": {
+        "availability": 0.9995
+      },
+      "source": "order-events-enricher",
+      "target": "orders-kafka"
+    },
+    {
+      "confidence": 1.0,
+      "critical": false,
+      "dep_type": "service",
+      "providers": [
+        "manifest"
+      ],
+      "slo_contract": {
+        "availability": 0.995,
+        "latency_p99": "50ms"
+      },
+      "source": "order-events-enricher",
+      "target": "customer-service"
+    }
+  ],
+  "exported_at": "<masked>",
+  "metadata": {
+    "providers_used": []
+  },
+  "nodes": [
+    {
+      "name": "order-events-enricher",
+      "team": "streaming-platform",
+      "tier": "standard",
+      "type": "stream"
+    },
+    {
+      "name": "orders-kafka"
+    },
+    {
+      "name": "customer-service"
+    }
+  ],
+  "stats": {
+    "edge_count": 2,
+    "node_count": 3
+  },
+  "version": "1.0"
+}

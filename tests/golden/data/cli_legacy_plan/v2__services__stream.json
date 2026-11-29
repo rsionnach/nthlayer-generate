@@ -1,38 +1,138 @@
 {
   "json": {
     "checks": {
-      "configuration_error": {
-        "message": "Failed to load service: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation.",
-        "status": "fail"
+      "alert_generation": {
+        "alert_count": 1,
+        "message": "1 alerts will be generated",
+        "status": "pass"
+      },
+      "dashboard_generation": {
+        "dashboard_count": 1,
+        "message": "1 dashboards will be generated",
+        "status": "pass"
+      },
+      "recording_rules": {
+        "message": "6 recording rules will be generated",
+        "rule_count": 6,
+        "status": "pass"
+      },
+      "slo_definition": {
+        "message": "1 SLOs defined",
+        "slo_count": 1,
+        "status": "pass"
       }
     },
     "command": "plan",
     "metadata": {
-      "resources": {},
+      "resources": {
+        "alerts": [
+          {
+            "count": 1,
+            "severity": "info"
+          }
+        ],
+        "backstage": [
+          {
+            "output": "backstage.json",
+            "service": "order-events-enricher",
+            "slo_count": 2,
+            "team": "streaming-platform",
+            "tier": "standard",
+            "type": "backstage_entity"
+          }
+        ],
+        "dashboard": [
+          {
+            "description": "Auto-generated monitoring dashboard",
+            "name": "order-events-enricher-dashboard",
+            "panels": "12+"
+          }
+        ],
+        "recording-rules": [
+          {
+            "count": 2,
+            "interval": "30s",
+            "type": "order-events-enricher_slo_metrics"
+          },
+          {
+            "count": 4,
+            "interval": "30s",
+            "type": "order-events-enricher_health_metrics"
+          }
+        ],
+        "slos": [
+          {
+            "name": "enrichment-throughput",
+            "objective": 99.0,
+            "window": "30d"
+          }
+        ]
+      },
       "service_yaml": "<opensrm>/spec/v2/examples/services/stream.yaml"
     },
-    "service": "stream",
+    "service": "order-events-enricher",
     "summary": {
-      "errors": 1,
-      "passed": 0,
-      "status": "fail",
-      "total": 1,
-      "total_resources": 0,
+      "errors": 0,
+      "passed": 4,
+      "status": "pass",
+      "total": 4,
+      "total_resources": 6,
       "warnings": 0
     },
     "timestamp": "<masked>",
     "version": "1.0"
   },
-  "json_exit": 1,
+  "json_exit": 0,
   "plan": {
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
-    ],
-    "resources": {},
-    "service_name": "stream",
+    "errors": [],
+    "resources": {
+      "alerts": [
+        {
+          "count": 1,
+          "severity": "info"
+        }
+      ],
+      "backstage": [
+        {
+          "output": "backstage.json",
+          "service": "order-events-enricher",
+          "slo_count": 2,
+          "team": "streaming-platform",
+          "tier": "standard",
+          "type": "backstage_entity"
+        }
+      ],
+      "dashboard": [
+        {
+          "description": "Auto-generated monitoring dashboard",
+          "name": "order-events-enricher-dashboard",
+          "panels": "12+"
+        }
+      ],
+      "recording-rules": [
+        {
+          "count": 2,
+          "interval": "30s",
+          "type": "order-events-enricher_slo_metrics"
+        },
+        {
+          "count": 4,
+          "interval": "30s",
+          "type": "order-events-enricher_health_metrics"
+        }
+      ],
+      "slos": [
+        {
+          "name": "enrichment-throughput",
+          "objective": 99.0,
+          "window": "30d"
+        }
+      ]
+    },
+    "service_name": "order-events-enricher",
     "service_yaml": "<opensrm>/spec/v2/examples/services/stream.yaml",
     "warnings": []
   },
-  "success": false,
-  "total_resources": 0
+  "success": true,
+  "total_resources": 6
 }

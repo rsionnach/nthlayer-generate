@@ -1,7 +1,35 @@
 {
-  "exit": 2,
-  "json": null,
-  "text": [
-    "✗ Error parsing service file: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
-  ]
+  "exit": 0,
+  "json": {
+    "all_valid": true,
+    "results": [
+      {
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "stream_consumer_lag_seconds"
+        ],
+        "metrics": [
+          "stream_consumer_lag_seconds"
+        ],
+        "missing_metrics": [],
+        "query": "max(stream_consumer_lag_seconds)",
+        "slo_name": "order-events-enricher-enrichment-consumer-lag"
+      },
+      {
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "stream_events_processed_total"
+        ],
+        "metrics": [
+          "stream_events_processed_total"
+        ],
+        "missing_metrics": [],
+        "query": "sum(rate(stream_events_processed_total{outcome=\"success\"}[5m]))",
+        "slo_name": "order-events-enricher-enrichment-throughput"
+      }
+    ],
+    "service": "order-events-enricher"
+  }
 }

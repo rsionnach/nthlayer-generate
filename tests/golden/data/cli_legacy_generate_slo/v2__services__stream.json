@@ -1,13 +1,64 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "sloth/order-events-enricher.yaml": {
+      "labels": {
+        "team": "streaming-platform",
+        "tier": "standard",
+        "type": "stream"
+      },
+      "service": "order-events-enricher",
+      "slos": [
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO enrichment-throughput for order-events-enricher"
+            },
+            "labels": {
+              "service": "order-events-enricher",
+              "tier": "standard"
+            },
+            "name": "OrderEventsEnricherEnrichmentThroughput",
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on order-events-enricher"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "Sustains 20k events/sec without lag growth 99% of the time",
+          "name": "enrichment-throughput",
+          "objective": 99.0,
+          "sli": {
+            "events": {
+              "error_query": "",
+              "total_query": "sum(rate(stream_events_processed_total{outcome=\"success\"}[5m]))"
+            }
+          }
+        }
+      ],
+      "version": "prometheus/v1"
+    }
+  },
   "text": [
     "",
     "╭──╮",
     "│ Generate SLOs  │",
     "╰──╯",
     "",
-    "✗ Generation failed: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation.",
+    "✓ Generated SLOs for order-events-enricher",
+    "  SLO count: 1",
+    "  Output: <tmp>/out/sloth/order-events-enricher.yaml",
+    "",
+    "Generated SLOs:",
+    "  • order-events-enricher-enrichment-throughput (99.0%)",
+    "",
+    "Next steps:",
+    "  1. Review generated spec: <tmp>/out/sloth/order-events-enricher.yaml",
+    "  2. Generate Prometheus rules: sloth generate -i <tmp>/out/sloth/order-events-enricher.yaml",
+    "  3. Deploy rules to Prometheus",
     ""
   ]
 }

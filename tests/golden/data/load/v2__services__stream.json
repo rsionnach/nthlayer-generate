@@ -1,13 +1,36 @@
 {
-  "authored_type": null,
-  "dependencies": null,
-  "error": [
-    "ManifestLoadError",
-    "Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+  "authored_type": "stream",
+  "dependencies": [
+    [
+      "orders-kafka",
+      "api",
+      false
+    ],
+    [
+      "customer-service",
+      "api",
+      false
+    ]
   ],
-  "ok": false,
-  "slos": null,
-  "source_format": null,
-  "type": null,
+  "error": null,
+  "ok": true,
+  "slos": [
+    [
+      "enrichment-consumer-lag",
+      "custom",
+      99.0,
+      "30d",
+      true
+    ],
+    [
+      "enrichment-throughput",
+      "throughput",
+      99.0,
+      "30d",
+      true
+    ]
+  ],
+  "source_format": "opensrm_v2",
+  "type": "stream",
   "warnings": []
 }

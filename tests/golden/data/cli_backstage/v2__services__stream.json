@@ -1,0 +1,72 @@
+{
+  "exit": 0,
+  "files": {
+    "backstage.json": {
+      "deploymentGate": {
+        "blockingThreshold": null,
+        "budgetRemainingPercent": null,
+        "message": null,
+        "recommendations": [],
+        "status": "APPROVED",
+        "warningThreshold": 20.0
+      },
+      "errorBudget": {
+        "burnRate": null,
+        "consumedMinutes": null,
+        "remainingMinutes": null,
+        "remainingPercent": null,
+        "status": null,
+        "totalMinutes": null
+      },
+      "generatedAt": "<masked>",
+      "links": {
+        "alertsYaml": "generated/order-events-enricher/alerts.yaml",
+        "grafanaDashboard": null,
+        "runbook": null,
+        "serviceManifest": "<opensrm>/spec/v2/examples/services/stream.yaml",
+        "slothSpec": "generated/order-events-enricher/sloth/order-events-enricher.yaml"
+      },
+      "schemaVersion": "v1",
+      "score": {
+        "band": null,
+        "components": {
+          "deploySuccessRate": null,
+          "errorBudgetRemaining": null,
+          "incidentScore": null,
+          "sloCompliance": null
+        },
+        "grade": null,
+        "score": null,
+        "trend": null
+      },
+      "service": {
+        "description": "Enriches the raw order event stream with customer and catalogue attributes",
+        "name": "order-events-enricher",
+        "supportModel": "self",
+        "team": "streaming-platform",
+        "tier": "standard",
+        "type": "stream"
+      },
+      "slos": [
+        {
+          "currentValue": null,
+          "description": "99% of the time, consumer lag stays under 30 seconds",
+          "name": "enrichment-consumer-lag",
+          "sloType": "custom",
+          "status": null,
+          "target": 99.0,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": "Sustains 20k events/sec without lag growth 99% of the time",
+          "name": "enrichment-throughput",
+          "sloType": "throughput",
+          "status": null,
+          "target": 99.0,
+          "window": "30d"
+        }
+      ]
+    }
+  }
+}

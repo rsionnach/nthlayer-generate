@@ -1,0 +1,6 @@
+{
+  "error": [
+    "ValueError",
+    "Service 'order-events-enricher' has no availability SLO — required for simulation"
+  ]
+}

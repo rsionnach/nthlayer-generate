@@ -1,12 +1,32 @@
 {
-  "exit": 1,
-  "queries": [],
+  "exit": 0,
+  "queries": [
+    "sum(rate(stream_events_processed_total{outcome=\"success\"}[5m]))"
+  ],
   "text": [
     "",
     "============================================================",
     "  Error Budget Status: stream",
     "============================================================",
     "",
-    "Error parsing service file: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+    "Prometheus: http://prometheus.invalid",
+    "",
+    "[-] SLO: enrichment-consumer-lag (99.0 s)",
+    "  Window: 30d rolling",
+    "  Error: No rule family for this SLO type: no error budget",
+    "",
+    "[OK] SLO: enrichment-throughput (99.0%)",
+    "  Window: 30d rolling",
+    "  Current SLI: 99.95%",
+    "",
+    "  Error Budget:",
+    "  Total: 432.0 min",
+    "  Burned: 21.6 min (5%)",
+    "  Status: HEALTHY",
+    "",
+    "------------------------------------------------------------",
+    "Summary: 1/1 SLOs healthy",
+    "  1 without an error budget",
+    ""
   ]
 }

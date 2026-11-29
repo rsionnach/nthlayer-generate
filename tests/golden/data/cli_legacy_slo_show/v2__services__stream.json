@@ -1,5 +1,5 @@
 {
-  "exit": 1,
+  "exit": 0,
   "text": [
     "",
     "",
@@ -7,6 +7,27 @@
     "│ SLO Status: stream  │",
     "╰──╯",
     "",
-    "Error parsing service file: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+    "SLO: enrichment-consumer-lag",
+    "  Target: 99.0 s",
+    "  Window: 30d",
+    "  Error Budget: n/a (no rule family for this SLO type)",
+    "",
+    "  Indicator: custom",
+    "  Query: max(stream_consumer_lag_seconds)",
+    "",
+    "SLO: enrichment-throughput",
+    "  Objective: 99.0%",
+    "  Window: 30d",
+    "  Error Budget: 432.0 minutes (1.00%)",
+    "",
+    "  Indicator: throughput",
+    "  Query: sum(rate(stream_events_processed_total{outcome=\"success\"}...",
+    "",
+    "──",
+    "Total: 2 SLO(s) defined",
+    "",
+    "To collect metrics and calculate actual budget:",
+    "  nthlayer slo collect stream",
+    ""
   ]
 }

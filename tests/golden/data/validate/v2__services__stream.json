@@ -1,0 +1,7 @@
+{
+  "errors": [
+    "Filename mismatch: expected 'order-events-enricher.yaml' for service 'order-events-enricher', got 'stream.yaml'"
+  ],
+  "valid": false,
+  "warnings": []
+}

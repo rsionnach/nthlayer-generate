@@ -1,16 +1,374 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "alerts.yaml": {
+      "groups": [
+        {
+          "name": "order-events-enricher-slo",
+          "rules": [
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:throughput:compliance has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "order-events-enricher: SLO enrichment-throughput not evaluable"
+              },
+              "expr": "absent(slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"}) or (slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"} != slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "order-events-enricher",
+                "severity": "info",
+                "slo": "enrichment-throughput",
+                "team": "streaming-platform",
+                "tier": "standard"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "backstage.json": {
+      "deploymentGate": {
+        "blockingThreshold": null,
+        "budgetRemainingPercent": null,
+        "message": null,
+        "recommendations": [],
+        "status": "APPROVED",
+        "warningThreshold": 20.0
+      },
+      "errorBudget": {
+        "burnRate": null,
+        "consumedMinutes": null,
+        "remainingMinutes": null,
+        "remainingPercent": null,
+        "status": null,
+        "totalMinutes": null
+      },
+      "generatedAt": "<masked>",
+      "links": {
+        "alertsYaml": "generated/order-events-enricher/alerts.yaml",
+        "grafanaDashboard": null,
+        "runbook": null,
+        "serviceManifest": "<opensrm>/spec/v2/examples/services/stream.yaml",
+        "slothSpec": "generated/order-events-enricher/sloth/order-events-enricher.yaml"
+      },
+      "schemaVersion": "v1",
+      "score": {
+        "band": null,
+        "components": {
+          "deploySuccessRate": null,
+          "errorBudgetRemaining": null,
+          "incidentScore": null,
+          "sloCompliance": null
+        },
+        "grade": null,
+        "score": null,
+        "trend": null
+      },
+      "service": {
+        "description": "Enriches the raw order event stream with customer and catalogue attributes",
+        "name": "order-events-enricher",
+        "supportModel": "self",
+        "team": "streaming-platform",
+        "tier": "standard",
+        "type": "stream"
+      },
+      "slos": [
+        {
+          "currentValue": null,
+          "description": "99% of the time, consumer lag stays under 30 seconds",
+          "name": "enrichment-consumer-lag",
+          "sloType": "custom",
+          "status": null,
+          "target": 99.0,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": "Sustains 20k events/sec without lag growth 99% of the time",
+          "name": "enrichment-throughput",
+          "sloType": "throughput",
+          "status": null,
+          "target": 99.0,
+          "window": "30d"
+        }
+      ]
+    },
+    "dashboard.json": {
+      "dashboard": {
+        "annotations": {},
+        "description": "Auto-generated dashboard for order-events-enricher service",
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 0,
+        "panels": [
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 0
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "SLO Metrics",
+            "type": "row"
+          },
+          {
+            "description": "Target: 99.0%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 1
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(stream_events_processed_total{outcome=\"success\"}[5m]))",
+                "legendFormat": "enrichment-throughput",
+                "refId": "A"
+              }
+            ],
+            "title": "enrichment-throughput",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 10
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "Service Health",
+            "type": "row"
+          },
+          {
+            "description": "Events processed per second",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 11
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(events_processed_total{service=\"order-events-enricher\"}[5m]))",
+                "legendFormat": "{{events}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Event Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Percentage of events failing",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 11
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(events_processed_total{service=\"order-events-enricher\",status=\"error\"}[5m])) / sum(rate(events_processed_total{service=\"order-events-enricher\"}[5m])) * 100",
+                "legendFormat": "error %",
+                "refId": "A"
+              }
+            ],
+            "title": "Error Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "95th percentile event processing duration",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 20
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "histogram_quantile(0.95, sum by (le) (rate(event_processing_duration_seconds_bucket{service=\"order-events-enricher\"}[5m])))",
+                "legendFormat": "{{event}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Processing Latency (p95)",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          }
+        ],
+        "schemaVersion": 36,
+        "style": "dark",
+        "tags": [
+          "streaming-platform",
+          "standard",
+          "stream"
+        ],
+        "templating": {},
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "timezone": "browser",
+        "title": "order-events-enricher - Service Dashboard",
+        "uid": "order-events-enricher-overview"
+      },
+      "message": "Auto-generated dashboard for order-events-enricher",
+      "overwrite": true
+    },
+    "recording-rules.yaml": {
+      "groups": [
+        {
+          "interval": "30s",
+          "name": "order-events-enricher_slo_metrics",
+          "rules": [
+            {
+              "expr": "sum(rate(http_requests_total{service=\"order-events-enricher\"}[5m]))",
+              "labels": {
+                "minimum": "99.0",
+                "service": "order-events-enricher",
+                "slo": "enrichment-throughput"
+              },
+              "record": "slo:throughput:rate5m"
+            },
+            {
+              "expr": "slo:throughput:rate5m{service=\"order-events-enricher\",slo=\"enrichment-throughput\"} >= bool 99.0",
+              "labels": {
+                "minimum": "99.0",
+                "service": "order-events-enricher",
+                "slo": "enrichment-throughput"
+              },
+              "record": "slo:throughput:compliance"
+            }
+          ]
+        },
+        {
+          "interval": "30s",
+          "name": "order-events-enricher_health_metrics",
+          "rules": [
+            {
+              "expr": "sum(rate(http_requests_total{service=\"order-events-enricher\"}[5m]))",
+              "labels": {
+                "service": "order-events-enricher"
+              },
+              "record": "service:http_requests:rate5m"
+            },
+            {
+              "expr": "(sum(rate(http_requests_total{service=\"order-events-enricher\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"order-events-enricher\"}[5m])))) / (sum(rate(http_requests_total{service=\"order-events-enricher\"}[5m])) > 0)",
+              "labels": {
+                "service": "order-events-enricher"
+              },
+              "record": "service:http_errors:rate5m"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"order-events-enricher\"}[5m]))",
+              "labels": {
+                "service": "order-events-enricher"
+              },
+              "record": "service:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"order-events-enricher\"}[5m]))",
+              "labels": {
+                "service": "order-events-enricher"
+              },
+              "record": "service:http_request_duration_seconds:p99"
+            }
+          ]
+        }
+      ]
+    },
+    "sloth/order-events-enricher.yaml": {
+      "labels": {
+        "team": "streaming-platform",
+        "tier": "standard",
+        "type": "stream"
+      },
+      "service": "order-events-enricher",
+      "slos": [
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO enrichment-throughput for order-events-enricher"
+            },
+            "labels": {
+              "service": "order-events-enricher",
+              "tier": "standard"
+            },
+            "name": "OrderEventsEnricherEnrichmentThroughput",
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on order-events-enricher"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "Sustains 20k events/sec without lag growth 99% of the time",
+          "name": "enrichment-throughput",
+          "objective": 99.0,
+          "sli": {
+            "events": {
+              "error_query": "",
+              "total_query": "sum(rate(stream_events_processed_total{outcome=\"success\"}[5m]))"
+            }
+          }
+        }
+      ],
+      "version": "prometheus/v1"
+    }
+  },
   "json": {
     "duration_seconds": "<masked>",
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
-    ],
-    "output_dir": ".",
-    "resources_created": {},
-    "service_name": "stream",
-    "success": false,
-    "total_resources": 0
+    "errors": [],
+    "output_dir": "<tmp>/out",
+    "resources_created": {
+      "alerts": 1,
+      "backstage": 1,
+      "dashboard": 1,
+      "recording-rules": 6,
+      "slos": 1
+    },
+    "service_name": "order-events-enricher",
+    "success": true,
+    "total_resources": 10
   },
   "preamble": [],
   "stray": []

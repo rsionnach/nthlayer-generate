@@ -1,6 +1,67 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "loki-alerts.yaml": {
+      "groups": [
+        {
+          "name": "order-events-enricher",
+          "rules": [
+            {
+              "alert": "order-events-enricher_ApplicationError",
+              "annotations": {
+                "description": "Error-level log entries detected in application logs.",
+                "summary": "[order-events-enricher] Application errors detected"
+              },
+              "expr": "sum(count_over_time({app=\"order-events-enricher\"} |~ \"(?i)error|exception|fatal\" [5m])) > 10",
+              "for": "5m",
+              "labels": {
+                "service": "order-events-enricher",
+                "severity": "warning",
+                "source": "service",
+                "team": "streaming-platform",
+                "technology": "stream",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "order-events-enricher_ApplicationHighErrorRate",
+              "annotations": {
+                "description": "Application is experiencing a high rate of errors.",
+                "summary": "[order-events-enricher] High error rate in application"
+              },
+              "expr": "sum(count_over_time({app=\"order-events-enricher\"} |~ \"(?i)error|exception\" [5m])) > 100",
+              "for": "5m",
+              "labels": {
+                "service": "order-events-enricher",
+                "severity": "critical",
+                "source": "service",
+                "team": "streaming-platform",
+                "technology": "stream",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "order-events-enricher_ApplicationPanic",
+              "annotations": {
+                "description": "Application appears to have crashed or panicked.",
+                "summary": "[order-events-enricher] Application panic/crash detected"
+              },
+              "expr": "count_over_time({app=\"order-events-enricher\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+              "for": "0m",
+              "labels": {
+                "service": "order-events-enricher",
+                "severity": "critical",
+                "source": "service",
+                "team": "streaming-platform",
+                "technology": "stream",
+                "tier": "standard"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -13,6 +74,19 @@
     "",
     "Service: <opensrm>/spec/v2/examples/services/stream.yaml",
     "",
-    "✗ Error generating Loki alerts: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+    "Service: order-events-enricher",
+    "Type: stream",
+    "Tier: standard",
+    "Dependencies: none",
+    "",
+    "✓ Generated 3 Loki alerts",
+    "",
+    "Alert breakdown:",
+    "  Service alerts: 3",
+    "  Dependency alerts: 0",
+    "",
+    "✓ Wrote alerts to: <tmp>/out/loki-alerts.yaml",
+    "",
+    "✓ Done!"
   ]
 }

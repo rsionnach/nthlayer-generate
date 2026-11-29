@@ -1,0 +1,40 @@
+{
+  "labels": {
+    "team": "streaming-platform",
+    "tier": "standard",
+    "type": "stream"
+  },
+  "service": "order-events-enricher",
+  "slos": [
+    {
+      "alerting": {
+        "annotations": {
+          "summary": "SLO enrichment-throughput for order-events-enricher"
+        },
+        "labels": {
+          "service": "order-events-enricher",
+          "tier": "standard"
+        },
+        "name": "OrderEventsEnricherEnrichmentThroughput",
+        "ticket_alert": {
+          "annotations": {
+            "summary": "Error budget burn on order-events-enricher"
+          },
+          "labels": {
+            "severity": "warning"
+          }
+        }
+      },
+      "description": "Sustains 20k events/sec without lag growth 99% of the time",
+      "name": "enrichment-throughput",
+      "objective": 99.0,
+      "sli": {
+        "events": {
+          "error_query": "",
+          "total_query": "sum(rate(stream_events_processed_total{outcome=\"success\"}[5m]))"
+        }
+      }
+    }
+  ],
+  "version": "prometheus/v1"
+}

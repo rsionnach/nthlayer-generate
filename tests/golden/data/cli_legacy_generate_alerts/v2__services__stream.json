@@ -1,6 +1,33 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "alerts.yaml": {
+      "groups": [
+        {
+          "name": "order-events-enricher-slo",
+          "rules": [
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:throughput:compliance has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "order-events-enricher: SLO enrichment-throughput not evaluable"
+              },
+              "expr": "absent(slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"}) or (slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"} != slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "order-events-enricher",
+                "severity": "info",
+                "slo": "enrichment-throughput",
+                "team": "streaming-platform",
+                "tier": "standard"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -14,6 +41,12 @@
     "Service: <opensrm>/spec/v2/examples/services/stream.yaml",
     "Output: <tmp>/out/alerts.yaml",
     "",
-    "✗ Error generating alerts: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'enrichment-consumer-lag'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+    "✅ Added 1 SLO not-evaluable alerts",
+    "  Written to: <tmp>/out/alerts.yaml",
+    "",
+    "Next steps:",
+    "  1. Review generated alerts: cat <tmp>/out/alerts.yaml",
+    "  2. Deploy to Prometheus: kubectl apply -f <tmp>/out/alerts.yaml",
+    "  3. Verify alerts are firing: check Prometheus UI"
   ]
 }

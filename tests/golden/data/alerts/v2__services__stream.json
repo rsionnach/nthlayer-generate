@@ -1,0 +1,26 @@
+{
+  "groups": [
+    {
+      "name": "order-events-enricher-slo",
+      "rules": [
+        {
+          "alert": "SLONotEvaluable",
+          "annotations": {
+            "description": "slo:throughput:compliance has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "summary": "order-events-enricher: SLO enrichment-throughput not evaluable"
+          },
+          "expr": "absent(slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"}) or (slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"} != slo:throughput:compliance{service=\"order-events-enricher\",slo=\"enrichment-throughput\"})",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "order-events-enricher",
+            "severity": "info",
+            "slo": "enrichment-throughput",
+            "team": "streaming-platform",
+            "tier": "standard"
+          }
+        }
+      ]
+    }
+  ]
+}

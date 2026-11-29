@@ -1,0 +1,243 @@
+"""What a generated Sloth SLI's events queries evaluate to (opensrm-2no9).
+
+Sloth's ``events`` SLI is the error ratio ``error_query / total_query``:
+``error_query`` counts the BAD events (sloth.dev examples: ``code=~"(5..|429)"``
+over all requests). generate built it from a single indicator query by string
+surgery that fitted one shape, a ``code!~`` exclusion; any other ratio kept
+its numerator, the GOOD events, as ``error_query``, so a healthy service
+burned its whole budget. A good/total pair declared on its own reached no
+query at all.
+
+These tests hand ``error_query / total_query`` to ``promtool test rules``
+with synthetic series and assert the error ratio, so a query that is named
+right and counts the wrong events fails. A missing promtool fails them; it
+never skips them (as in test_recording_rules_evaluated.py).
+
+Fixture provenance: the manifests are shipped examples, loaded unmodified:
+generate's examples/ and the OpenSRM spec's spec/v2/examples/services/worker.yaml.
+The one derived fixture is worker.yaml with its ratioMetric's ``good`` source
+written as ``bad`` instead: OpenSLO's ratioMetric takes ``good`` or ``bad``
+with ``total`` (OpenSLO v1 spec, "Ratio metric"). The input series are
+counters and a cumulative histogram as a Prometheus client library exposes
+them ("Metric types"); the unit-test shape is the Prometheus "Unit testing for
+rules" documentation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+import yaml
+from golden._corpus import V2_EXAMPLES
+from nthlayer_common.manifest import ReliabilityManifest, load_manifest
+
+from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+from nthlayer_generate.validation.promtool import run_rule_tests
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+WORKER = V2_EXAMPLES / "services" / "worker.yaml"
+ANALYTICS_STREAM = EXAMPLES / "services" / "analytics-stream.yaml"
+SEARCH_API = EXAMPLES / "services" / "search-api.yaml"
+BATCH_REPORTS = EXAMPLES / "services" / "batch-reports.yaml"
+ADMIN_DASHBOARD = EXAMPLES / "services" / "admin-dashboard-api.yaml"
+UAT_PAYMENT_API = EXAMPLES / "uat" / "payment-api.yaml"
+
+EVAL_TIME = "30m"
+
+
+def test_the_fixtures_exist() -> None:
+    for path in (WORKER, ANALYTICS_STREAM, SEARCH_API, BATCH_REPORTS, ADMIN_DASHBOARD):
+        assert path.is_file(), path
+    assert UAT_PAYMENT_API.is_file(), UAT_PAYMENT_API
+
+
+def _load(path: Path) -> ReliabilityManifest:
+    return load_manifest(path, suppress_deprecation_warning=True)
+
+
+def _events(manifest: ReliabilityManifest, slo_name: str, out: Path) -> dict[str, str]:
+    """The ``sli.events`` of ``slo_name`` in the Sloth spec generate writes."""
+    result = generate_sloth_from_manifest(manifest, out)
+    assert result.success, result.error
+    assert result.output_file is not None
+    spec = yaml.safe_load(result.output_file.read_text(encoding="utf-8"))
+    (slo,) = [s for s in spec["slos"] if s["name"] == slo_name]
+    events: dict[str, str] = slo["sli"]["events"]
+    return events
+
+
+def _counter(series: str, per_minute: int) -> dict[str, str]:
+    return {"series": series, "values": f"0+{per_minute}x30"}
+
+
+def _assert_error_ratio(
+    events: dict[str, str], series: list[dict[str, str]], expected: float
+) -> None:
+    """``error_query / total_query`` is ``expected`` under ``series``.
+
+    promtool compares samples exactly, and 3/100 computed from two rates is
+    0.030000000000000027, so the test asks whether the ratio is within 1e-9
+    of ``expected`` (1) rather than for the ratio itself. An absent ratio
+    gives no sample, which fails as well.
+    """
+    ratio = f"({events['error_query']}\n) / ({events['total_query']}\n)"
+    expr = f"abs({ratio} - {expected}) < bool 1e-9"
+    result = run_rule_tests(
+        [{"name": "none", "rules": []}],
+        [
+            {
+                "interval": "1m",
+                "input_series": series,
+                "promql_expr_test": [
+                    {
+                        "expr": expr,
+                        "eval_time": EVAL_TIME,
+                        "exp_samples": [{"labels": "{}", "value": 1}],
+                    }
+                ],
+            }
+        ],
+    )
+    assert result.passed, f"{result.status.value}: {result.reason}\n{result.output}\n{expr}"
+
+
+@dataclass(frozen=True)
+class Case:
+    manifest: Path
+    slo: str
+    series: tuple[dict[str, str], ...]
+    error_ratio: float
+
+
+CASES = [
+    # OpenSLO ratioMetric good/total (v2): 90 of 100 jobs succeed.
+    Case(
+        WORKER,
+        "reconciliation-success-rate",
+        (
+            _counter('reconciliation_jobs_total{outcome="success"}', 90),
+            _counter('reconciliation_jobs_total{outcome="failure"}', 10),
+        ),
+        0.1,
+    ),
+    # The same, as a latency SLO: 95 of 100 jobs within 900s.
+    Case(
+        WORKER,
+        "reconciliation-processing-time",
+        (
+            _counter('reconciliation_job_duration_seconds_bucket{le="900.0"}', 95),
+            _counter('reconciliation_job_duration_seconds_bucket{le="+Inf"}', 100),
+            _counter("reconciliation_job_duration_seconds_count", 100),
+        ),
+        0.05,
+    ),
+    # Legacy indicators[].success_ratio with total_query and good_query.
+    Case(
+        ANALYTICS_STREAM,
+        "processing-availability",
+        (
+            _counter('events_processed_total{service="analytics-stream",status="success"}', 98),
+            _counter('events_processed_total{service="analytics-stream",status="error"}', 2),
+        ),
+        0.02,
+    ),
+    # One query, good over total, good selected by a negative status matcher.
+    Case(
+        SEARCH_API,
+        "search-availability",
+        (
+            _counter('http_requests_total{service="search-api",status="200"}', 97),
+            _counter('http_requests_total{service="search-api",status="503"}', 3),
+        ),
+        0.03,
+    ),
+    # One query, good over total, good selected by a positive matcher.
+    Case(
+        BATCH_REPORTS,
+        "report-success-rate",
+        (
+            _counter('reports_generated_total{service="batch-reports",status="success"}', 92),
+            _counter('reports_generated_total{service="batch-reports",status="failed"}', 8),
+        ),
+        0.08,
+    ),
+    # The same with a status class regex.
+    Case(
+        UAT_PAYMENT_API,
+        "availability",
+        (
+            _counter('http_requests_total{service="payment-api",status="200"}', 96),
+            _counter('http_requests_total{service="payment-api",status="500"}', 4),
+        ),
+        0.04,
+    ),
+    # The `code!~` shape the converter already handled: it must keep working.
+    Case(
+        ADMIN_DASHBOARD,
+        "availability",
+        (
+            _counter('http_requests_total{service="admin-dashboard-api",code="200"}', 99),
+            _counter('http_requests_total{service="admin-dashboard-api",code="500"}', 1),
+        ),
+        0.01,
+    ),
+]
+assert CASES
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c.manifest.stem}-{c.slo}")
+def test_error_query_counts_the_bad_events(case: Case, tmp_path: Path) -> None:
+    events = _events(_load(case.manifest), case.slo, tmp_path)
+    _assert_error_ratio(events, list(case.series), case.error_ratio)
+
+
+def test_no_good_events_is_every_event_bad(tmp_path: Path) -> None:
+    # A good query that matches nothing (a typo, or no success yet) is zero
+    # good, as in the recording rules, not an absent error ratio.
+    events = _events(_load(WORKER), "reconciliation-success-rate", tmp_path)
+    failures_only = [_counter('reconciliation_jobs_total{outcome="failure"}', 10)]
+    _assert_error_ratio(events, failures_only, 1.0)
+
+
+def _worker_with_a_bad_source(directory: Path) -> Path:
+    """worker.yaml with the success SLO's ratioMetric ``good`` source written
+    as ``bad``, counting failures. The SLOs are OpenSLO documents listed
+    under the ServiceManifest's ``spec.slo``."""
+    manifest = yaml.safe_load(WORKER.read_text(encoding="utf-8"))
+    changed = 0
+    for doc in manifest["spec"]["slo"]:
+        if doc["metadata"]["name"] != "reconciliation-success-rate":
+            continue
+        ratio = doc["spec"]["indicator"]["spec"]["ratioMetric"]
+        bad = ratio.pop("good")
+        bad["metricSource"]["spec"]["query"] = (
+            'sum(rate(reconciliation_jobs_total{outcome="failure"}[5m]))'
+        )
+        ratio["bad"] = bad
+        changed += 1
+    assert changed == 1, "worker.yaml no longer has the success SLO this fixture rewrites"
+    path = directory / "worker.yaml"
+    path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def test_the_bad_source_form_is_the_bad_events(tmp_path: Path) -> None:
+    manifest = _load(_worker_with_a_bad_source(tmp_path))
+    (slo,) = [s for s in manifest.slos if s.name == "reconciliation-success-rate"]
+    assert slo.bad_query and not slo.good_query, "the fixture did not produce a bad source"
+    events = _events(manifest, "reconciliation-success-rate", tmp_path / "out")
+    series = [
+        _counter('reconciliation_jobs_total{outcome="success"}', 90),
+        _counter('reconciliation_jobs_total{outcome="failure"}', 10),
+    ]
+    _assert_error_ratio(events, series, 0.1)
+
+
+def test_no_bad_events_yet_is_a_clean_window(tmp_path: Path) -> None:
+    # A bad counter with no series yet (no failure since the exporter
+    # started) is zero bad, not an absent error ratio.
+    manifest = _load(_worker_with_a_bad_source(tmp_path))
+    events = _events(manifest, "reconciliation-success-rate", tmp_path / "out")
+    _assert_error_ratio(events, [_counter('reconciliation_jobs_total{outcome="success"}', 90)], 0.0)

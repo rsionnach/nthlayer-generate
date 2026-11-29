@@ -32,14 +32,16 @@ def _python(script: str) -> subprocess.CompletedProcess[str]:
 
 def test_warnings_on_stderr_have_their_arguments_filled_in(tmp_path: Path) -> None:
     # generators/sloth.py logs "SLO '%s' in manifest '%s' has no
-    # indicator_query..." for each analytics-stream SLO.
+    # indicator_query..." for an analytics-stream SLO with no query of any
+    # kind: event-latency-p99. (processing-availability declares its own
+    # good and total queries, which Sloth reads since opensrm-2no9.)
     result = run_nthlayer(
         "apply", ANALYTICS_STREAM, "--output", "json", "--output-dir", str(tmp_path)
     )
     assert result.exit_code == 0, result
     json.loads(result.stdout)
     assert (
-        "SLO 'processing-availability' in manifest 'analytics-stream' has no indicator_query"
+        "SLO 'event-latency-p99' in manifest 'analytics-stream' has no indicator_query"
         in result.stderr
     ), result.stderr
     assert "positional_args" not in result.stderr, result.stderr

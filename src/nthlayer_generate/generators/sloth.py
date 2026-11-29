@@ -16,6 +16,7 @@ from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceF
 
 from nthlayer_generate.core.placeholders import substitute_manifest_placeholders
 from nthlayer_generate.core.slo_kind import slo_kind
+from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
 
 logger = structlog.get_logger()
 
@@ -142,7 +143,7 @@ def _convert_slo_definition_to_sloth(
         )
 
     query = slo.indicator_query or ""
-    if not query:
+    if not query and not has_own_queries(slo):
         logger.warning(
             "SLO '%s' in manifest '%s' has no indicator_query. "
             "Generated Sloth spec will have empty PromQL queries.",
@@ -168,7 +169,14 @@ def _convert_slo_definition_to_sloth(
         elif manifest.source_format != SourceFormat.LEGACY:
             indicator["threshold_ms"] = slo.target
 
-    sli = convert_indicator_to_sli(indicator)
+    # The SLO's own good (or bad) and total queries, when it declares them,
+    # are the events Sloth counts: the same ones the recording rules read
+    # (ruling Z3). Only without them is one indicator query taken apart.
+    sli = (
+        _own_query_events(slo, manifest)
+        if has_own_queries(slo)
+        else convert_indicator_to_sli(indicator)
+    )
 
     # Build alerting config
     alerting = generate_alerting_config(
@@ -241,12 +249,44 @@ def convert_indicator_to_sli(indicator: dict[str, Any]) -> dict[str, Any]:
         }
 
 
+def _summed(query: str, manifest: ReliabilityManifest) -> str:
+    """``sum(<author query>)``, placeholders substituted, the closing paren on
+    its own line so a trailing ``# comment`` in the query cannot swallow it
+    (as the recording rules write it)."""
+    return f"sum({substitute_manifest_placeholders(query, manifest)}\n)"
+
+
+def _bad_events(good: str, total: str) -> str:
+    """Total minus good. A good query that matches nothing is zero good
+    (``or (0 * total)``), so every event counts as bad rather than the error
+    ratio having no sample, as in the recording rules."""
+    return f"({total}) - (({good}) or (0 * ({total})))"
+
+
+def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
+    """Sloth events from an SLO's own total and good or bad queries.
+
+    nthlayer-common fills them from OpenSLO's ratioMetric or the legacy
+    indicators[].success_ratio, and refuses good and bad together.
+    """
+    total = _summed(slo.total_query or "", manifest)
+    if slo.good_query:
+        error = _bad_events(_summed(slo.good_query, manifest), total)
+    else:
+        # A bad counter with no series yet (no failure since the exporter
+        # started) is zero bad, not an error ratio with no sample.
+        error = f"({_summed(slo.bad_query or '', manifest)} or (0 * {total}))"
+    return {"events": {"error_query": error, "total_query": total}}
+
+
 def _extract_error_query(availability_query: str) -> str:
     """
     Extract error query from availability query.
 
     Input: sum(rate(http[code!~"5.."]])) / sum(rate(http))
     Output: sum(rate(http[code=~"5.."]))
+
+    Any other good-over-total query: total minus good.
     """
     if not availability_query:
         return ""
@@ -258,7 +298,11 @@ def _extract_error_query(availability_query: str) -> str:
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    # Default: assume numerator is good events, need to invert
+    if len(parts) == 2:
+        # Good over total: the bad events are total minus good. Returning the
+        # numerator here made the good events Sloth's errors (opensrm-2no9).
+        return _bad_events(parts[0].strip(), parts[1].strip())
+
     return parts[0].strip()
 
 

@@ -1,0 +1,69 @@
+{
+  "labels": {
+    "team": "finance-platform",
+    "tier": "standard",
+    "type": "worker"
+  },
+  "service": "invoice-reconciler",
+  "slos": [
+    {
+      "alerting": {
+        "annotations": {
+          "summary": "SLO reconciliation-success-rate for invoice-reconciler"
+        },
+        "labels": {
+          "service": "invoice-reconciler",
+          "tier": "standard"
+        },
+        "name": "InvoiceReconcilerReconciliationSuccessRate",
+        "ticket_alert": {
+          "annotations": {
+            "summary": "Error budget burn on invoice-reconciler"
+          },
+          "labels": {
+            "severity": "warning"
+          }
+        }
+      },
+      "description": "99.5% of reconciliation jobs complete without error",
+      "name": "reconciliation-success-rate",
+      "objective": 99.5,
+      "sli": {
+        "events": {
+          "error_query": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m])))",
+          "total_query": "(sum(rate(reconciliation_jobs_total[5m])))"
+        }
+      }
+    },
+    {
+      "alerting": {
+        "annotations": {
+          "summary": "SLO reconciliation-processing-time for invoice-reconciler"
+        },
+        "labels": {
+          "service": "invoice-reconciler",
+          "tier": "standard"
+        },
+        "name": "InvoiceReconcilerReconciliationProcessingTime",
+        "ticket_alert": {
+          "annotations": {
+            "summary": "Error budget burn on invoice-reconciler"
+          },
+          "labels": {
+            "severity": "warning"
+          }
+        }
+      },
+      "description": "95% of jobs finish within 15 minutes of enqueue",
+      "name": "reconciliation-processing-time",
+      "objective": 95.0,
+      "sli": {
+        "events": {
+          "error_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))) > 0.095",
+          "total_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))))"
+        }
+      }
+    }
+  ],
+  "version": "prometheus/v1"
+}

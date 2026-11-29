@@ -1,0 +1,57 @@
+{
+  "exit": 0,
+  "topology": {
+    "edges": [
+      {
+        "confidence": 1.0,
+        "critical": false,
+        "dep_type": "service",
+        "providers": [
+          "manifest"
+        ],
+        "slo_contract": {
+          "availability": 0.999
+        },
+        "source": "invoice-reconciler",
+        "target": "payment-service"
+      },
+      {
+        "confidence": 1.0,
+        "critical": false,
+        "dep_type": "service",
+        "providers": [
+          "manifest"
+        ],
+        "slo_contract": {
+          "availability": 0.9995,
+          "latency_p99": "50ms"
+        },
+        "source": "invoice-reconciler",
+        "target": "invoices-postgres"
+      }
+    ],
+    "exported_at": "<masked>",
+    "metadata": {
+      "providers_used": []
+    },
+    "nodes": [
+      {
+        "name": "invoice-reconciler",
+        "team": "finance-platform",
+        "tier": "standard",
+        "type": "worker"
+      },
+      {
+        "name": "payment-service"
+      },
+      {
+        "name": "invoices-postgres"
+      }
+    ],
+    "stats": {
+      "edge_count": 2,
+      "node_count": 3
+    },
+    "version": "1.0"
+  }
+}

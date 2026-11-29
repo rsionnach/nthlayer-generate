@@ -1,0 +1,75 @@
+{
+  "recommended": [
+    {
+      "description": "Current number of connections in pool by state",
+      "found_as": null,
+      "match_confidence": 0.0,
+      "name": "db.client.connections.usage",
+      "requirement_level": "recommended",
+      "slo_usage": [
+        "saturation"
+      ],
+      "status": "unknown",
+      "type": "updown_counter",
+      "unit": "{connection}"
+    },
+    {
+      "description": "Time to establish new connections",
+      "found_as": null,
+      "match_confidence": 0.0,
+      "name": "db.client.connection.create_time",
+      "requirement_level": "recommended",
+      "slo_usage": [],
+      "status": "unknown",
+      "type": "histogram",
+      "unit": "seconds"
+    },
+    {
+      "description": "Time spent waiting for a connection from pool",
+      "found_as": null,
+      "match_confidence": 0.0,
+      "name": "db.client.connection.wait_time",
+      "requirement_level": "recommended",
+      "slo_usage": [],
+      "status": "unknown",
+      "type": "histogram",
+      "unit": "seconds"
+    },
+    {
+      "description": "Maximum number of connections allowed in pool",
+      "found_as": null,
+      "match_confidence": 0.0,
+      "name": "db.client.connection.max",
+      "requirement_level": "recommended",
+      "slo_usage": [],
+      "status": "unknown",
+      "type": "gauge",
+      "unit": "{connection}"
+    }
+  ],
+  "required": [
+    {
+      "description": "Duration of database operations",
+      "found_as": null,
+      "match_confidence": 0.0,
+      "name": "db.client.operation.duration",
+      "requirement_level": "required",
+      "slo_usage": [
+        "latency"
+      ],
+      "status": "unknown",
+      "type": "histogram",
+      "unit": "seconds"
+    }
+  ],
+  "runtime": null,
+  "runtime_metrics": [],
+  "service": "ledger-primary",
+  "service_type": "database-client",
+  "summary": {
+    "recommended_coverage": 0.0,
+    "required_coverage": 0.0,
+    "slo_ready": false
+  },
+  "tier": "critical"
+}

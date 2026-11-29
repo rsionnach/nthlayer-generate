@@ -1,13 +1,94 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "sloth/invoice-reconciler.yaml": {
+      "labels": {
+        "team": "finance-platform",
+        "tier": "standard",
+        "type": "worker"
+      },
+      "service": "invoice-reconciler",
+      "slos": [
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO reconciliation-success-rate for invoice-reconciler"
+            },
+            "labels": {
+              "service": "invoice-reconciler",
+              "tier": "standard"
+            },
+            "name": "InvoiceReconcilerReconciliationSuccessRate",
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on invoice-reconciler"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "99.5% of reconciliation jobs complete without error",
+          "name": "reconciliation-success-rate",
+          "objective": 99.5,
+          "sli": {
+            "events": {
+              "error_query": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m])))",
+              "total_query": "(sum(rate(reconciliation_jobs_total[5m])))"
+            }
+          }
+        },
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO reconciliation-processing-time for invoice-reconciler"
+            },
+            "labels": {
+              "service": "invoice-reconciler",
+              "tier": "standard"
+            },
+            "name": "InvoiceReconcilerReconciliationProcessingTime",
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on invoice-reconciler"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "95% of jobs finish within 15 minutes of enqueue",
+          "name": "reconciliation-processing-time",
+          "objective": 95.0,
+          "sli": {
+            "events": {
+              "error_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))) > 0.095",
+              "total_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))))"
+            }
+          }
+        }
+      ],
+      "version": "prometheus/v1"
+    }
+  },
   "text": [
     "",
     "╭──╮",
     "│ Generate SLOs  │",
     "╰──╯",
     "",
-    "✗ Generation failed: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation.",
+    "✓ Generated SLOs for invoice-reconciler",
+    "  SLO count: 2",
+    "  Output: <tmp>/out/sloth/invoice-reconciler.yaml",
+    "",
+    "Generated SLOs:",
+    "  • invoice-reconciler-reconciliation-success-rate (99.5%)",
+    "  • invoice-reconciler-reconciliation-processing-time (95.0%)",
+    "",
+    "Next steps:",
+    "  1. Review generated spec: <tmp>/out/sloth/invoice-reconciler.yaml",
+    "  2. Generate Prometheus rules: sloth generate -i <tmp>/out/sloth/invoice-reconciler.yaml",
+    "  3. Deploy rules to Prometheus",
     ""
   ]
 }

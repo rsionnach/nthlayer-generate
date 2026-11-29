@@ -1,0 +1,23 @@
+{
+  "exit": 0,
+  "topology": {
+    "edges": [],
+    "exported_at": "<masked>",
+    "metadata": {
+      "providers_used": []
+    },
+    "nodes": [
+      {
+        "name": "ledger-primary",
+        "team": "sre-finance",
+        "tier": "critical",
+        "type": "database"
+      }
+    ],
+    "stats": {
+      "edge_count": 0,
+      "node_count": 1
+    },
+    "version": "1.0"
+  }
+}

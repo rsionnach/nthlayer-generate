@@ -1,0 +1,7 @@
+{
+  "errors": [
+    "Filename mismatch: expected 'invoice-reconciler.yaml' for service 'invoice-reconciler', got 'worker.yaml'"
+  ],
+  "valid": false,
+  "warnings": []
+}

@@ -1,0 +1,54 @@
+{
+  "json": [
+    {
+      "enabled": true,
+      "name": "budget-warning",
+      "severity": "warning",
+      "slo": "reconciliation-success-rate",
+      "threshold": 0.8,
+      "type": "budget_threshold"
+    },
+    {
+      "enabled": true,
+      "name": "budget-warning",
+      "severity": "warning",
+      "slo": "reconciliation-processing-time",
+      "threshold": 0.8,
+      "type": "budget_threshold"
+    },
+    {
+      "enabled": true,
+      "name": "budget-critical",
+      "severity": "critical",
+      "slo": "reconciliation-success-rate",
+      "threshold": 0.95,
+      "type": "budget_threshold"
+    },
+    {
+      "enabled": true,
+      "name": "budget-critical",
+      "severity": "critical",
+      "slo": "reconciliation-processing-time",
+      "threshold": 0.95,
+      "type": "budget_threshold"
+    },
+    {
+      "enabled": true,
+      "name": "burn-rate-warning",
+      "severity": "warning",
+      "slo": "reconciliation-success-rate",
+      "threshold": 5.0,
+      "type": "burn_rate"
+    },
+    {
+      "enabled": true,
+      "name": "burn-rate-warning",
+      "severity": "warning",
+      "slo": "reconciliation-processing-time",
+      "threshold": 5.0,
+      "type": "burn_rate"
+    }
+  ],
+  "json_exit": 0,
+  "table_exit": 0
+}

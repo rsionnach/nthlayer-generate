@@ -1,0 +1,7 @@
+{
+  "errors": [
+    "Filename mismatch: expected 'ledger-primary.yaml' for service 'ledger-primary', got 'database.yaml'"
+  ],
+  "valid": false,
+  "warnings": []
+}

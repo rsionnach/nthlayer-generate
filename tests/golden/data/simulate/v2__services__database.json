@@ -1,0 +1,6 @@
+{
+  "error": [
+    "ValueError",
+    "Service 'ledger-primary' has no availability SLO — required for simulation"
+  ]
+}

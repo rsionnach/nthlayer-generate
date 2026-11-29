@@ -1,6 +1,67 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "loki-alerts.yaml": {
+      "groups": [
+        {
+          "name": "ledger-primary",
+          "rules": [
+            {
+              "alert": "ledger-primary_ApplicationError",
+              "annotations": {
+                "description": "Error-level log entries detected in application logs.",
+                "summary": "[ledger-primary] Application errors detected"
+              },
+              "expr": "sum(count_over_time({app=\"ledger-primary\"} |~ \"(?i)error|exception|fatal\" [5m])) > 10",
+              "for": "5m",
+              "labels": {
+                "service": "ledger-primary",
+                "severity": "warning",
+                "source": "service",
+                "team": "sre-finance",
+                "technology": "database",
+                "tier": "critical"
+              }
+            },
+            {
+              "alert": "ledger-primary_ApplicationHighErrorRate",
+              "annotations": {
+                "description": "Application is experiencing a high rate of errors.",
+                "summary": "[ledger-primary] High error rate in application"
+              },
+              "expr": "sum(count_over_time({app=\"ledger-primary\"} |~ \"(?i)error|exception\" [5m])) > 100",
+              "for": "5m",
+              "labels": {
+                "service": "ledger-primary",
+                "severity": "critical",
+                "source": "service",
+                "team": "sre-finance",
+                "technology": "database",
+                "tier": "critical"
+              }
+            },
+            {
+              "alert": "ledger-primary_ApplicationPanic",
+              "annotations": {
+                "description": "Application appears to have crashed or panicked.",
+                "summary": "[ledger-primary] Application panic/crash detected"
+              },
+              "expr": "count_over_time({app=\"ledger-primary\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+              "for": "0m",
+              "labels": {
+                "service": "ledger-primary",
+                "severity": "critical",
+                "source": "service",
+                "team": "sre-finance",
+                "technology": "database",
+                "tier": "critical"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -13,6 +74,19 @@
     "",
     "Service: <opensrm>/spec/v2/examples/services/database.yaml",
     "",
-    "✗ Error generating Loki alerts: metadata.labels.tier is required. Set to: critical, high, standard, or low"
+    "Service: ledger-primary",
+    "Type: database",
+    "Tier: critical",
+    "Dependencies: none",
+    "",
+    "✓ Generated 3 Loki alerts",
+    "",
+    "Alert breakdown:",
+    "  Service alerts: 3",
+    "  Dependency alerts: 0",
+    "",
+    "✓ Wrote alerts to: <tmp>/out/loki-alerts.yaml",
+    "",
+    "✓ Done!"
   ]
 }

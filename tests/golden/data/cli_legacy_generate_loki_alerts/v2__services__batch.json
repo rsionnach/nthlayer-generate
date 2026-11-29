@@ -1,6 +1,67 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "loki-alerts.yaml": {
+      "groups": [
+        {
+          "name": "nightly-reconciliation",
+          "rules": [
+            {
+              "alert": "nightly-reconciliation_ApplicationError",
+              "annotations": {
+                "description": "Error-level log entries detected in application logs.",
+                "summary": "[nightly-reconciliation] Application errors detected"
+              },
+              "expr": "sum(count_over_time({app=\"nightly-reconciliation\"} |~ \"(?i)error|exception|fatal\" [5m])) > 10",
+              "for": "5m",
+              "labels": {
+                "service": "nightly-reconciliation",
+                "severity": "warning",
+                "source": "service",
+                "team": "sre-finance",
+                "technology": "batch",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "nightly-reconciliation_ApplicationHighErrorRate",
+              "annotations": {
+                "description": "Application is experiencing a high rate of errors.",
+                "summary": "[nightly-reconciliation] High error rate in application"
+              },
+              "expr": "sum(count_over_time({app=\"nightly-reconciliation\"} |~ \"(?i)error|exception\" [5m])) > 100",
+              "for": "5m",
+              "labels": {
+                "service": "nightly-reconciliation",
+                "severity": "critical",
+                "source": "service",
+                "team": "sre-finance",
+                "technology": "batch",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "nightly-reconciliation_ApplicationPanic",
+              "annotations": {
+                "description": "Application appears to have crashed or panicked.",
+                "summary": "[nightly-reconciliation] Application panic/crash detected"
+              },
+              "expr": "count_over_time({app=\"nightly-reconciliation\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+              "for": "0m",
+              "labels": {
+                "service": "nightly-reconciliation",
+                "severity": "critical",
+                "source": "service",
+                "team": "sre-finance",
+                "technology": "batch",
+                "tier": "standard"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -13,6 +74,19 @@
     "",
     "Service: <opensrm>/spec/v2/examples/services/batch.yaml",
     "",
-    "✗ Error generating Loki alerts: metadata.labels.tier is required. Set to: critical, high, standard, or low"
+    "Service: nightly-reconciliation",
+    "Type: batch",
+    "Tier: standard",
+    "Dependencies: none",
+    "",
+    "✓ Generated 3 Loki alerts",
+    "",
+    "Alert breakdown:",
+    "  Service alerts: 3",
+    "  Dependency alerts: 0",
+    "",
+    "✓ Wrote alerts to: <tmp>/out/loki-alerts.yaml",
+    "",
+    "✓ Done!"
   ]
 }

@@ -1,6 +1,59 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "recording-rules.yaml": {
+      "groups": [
+        {
+          "interval": "30s",
+          "name": "refund-triage_health_metrics",
+          "rules": [
+            {
+              "expr": "sum(rate(ai_gate_decisions_total{service=\"refund-triage\"}[5m]))",
+              "labels": {
+                "service": "refund-triage"
+              },
+              "record": "service:ai_gate_decisions:rate5m"
+            },
+            {
+              "expr": "avg(ai_gate_confidence_score{service=\"refund-triage\"})",
+              "labels": {
+                "service": "refund-triage"
+              },
+              "record": "service:ai_gate_confidence:avg"
+            },
+            {
+              "expr": "sum(rate(http_requests_total{service=\"refund-triage\"}[5m]))",
+              "labels": {
+                "service": "refund-triage"
+              },
+              "record": "service:http_requests:rate5m"
+            },
+            {
+              "expr": "(sum(rate(http_requests_total{service=\"refund-triage\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"refund-triage\"}[5m])))) / (sum(rate(http_requests_total{service=\"refund-triage\"}[5m])) > 0)",
+              "labels": {
+                "service": "refund-triage"
+              },
+              "record": "service:http_errors:rate5m"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"refund-triage\"}[5m]))",
+              "labels": {
+                "service": "refund-triage"
+              },
+              "record": "service:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"refund-triage\"}[5m]))",
+              "labels": {
+                "service": "refund-triage"
+              },
+              "record": "service:http_request_duration_seconds:p99"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -11,6 +64,31 @@
     "Output: <tmp>/out/recording-rules.yaml",
     "",
     "Parsing service specification...",
-    "✗ Error generating recording rules: metadata.labels.tier is required. Set to: critical, high, standard, or low"
+    "  Service: refund-triage",
+    "  Team: payments",
+    "  Tier: standard",
+    "  Type: ai-gate",
+    "  SLOs: 0",
+    "",
+    "Building recording rules...",
+    "  Groups: 1",
+    "  Rules: 6",
+    "  • refund-triage_health_metrics: 6 rules (interval: 30s)",
+    "",
+    "Writing recording rules to <tmp>/out/recording-rules.yaml...",
+    "",
+    "✓ Recording rules generated successfully!",
+    "",
+    "Next steps:",
+    "  1. Add to Prometheus configuration:",
+    "  rule_files:",
+    "  - <tmp>/out/recording-rules.yaml",
+    "",
+    "  2. Reload Prometheus:",
+    "  curl -X POST http://prometheus:9090/-/reload",
+    "",
+    "  3. Verify rules are loaded:",
+    "  curl http://prometheus:9090/api/v1/rules",
+    ""
   ]
 }

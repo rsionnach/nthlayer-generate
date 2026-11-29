@@ -1,6 +1,50 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "alerts.yaml": {
+      "groups": [
+        {
+          "name": "invoice-reconciler-slo",
+          "rules": [
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "invoice-reconciler: SLO reconciliation-processing-time not evaluable"
+              },
+              "expr": "absent(slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"}) or (slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"} != slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "invoice-reconciler",
+                "severity": "info",
+                "slo": "reconciliation-processing-time",
+                "team": "finance-platform",
+                "tier": "standard"
+              }
+            },
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "invoice-reconciler: SLO reconciliation-success-rate not evaluable"
+              },
+              "expr": "absent(slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"}) or (slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"} != slo:sli:ratio{service=\"invoice-reconciler\",slo=\"reconciliation-success-rate\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "invoice-reconciler",
+                "severity": "info",
+                "slo": "reconciliation-success-rate",
+                "team": "finance-platform",
+                "tier": "standard"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -14,6 +58,12 @@
     "Service: <opensrm>/spec/v2/examples/services/worker.yaml",
     "Output: <tmp>/out/alerts.yaml",
     "",
-    "✗ Error generating alerts: Error parsing OpenSLO documents: Cannot infer slo_type for OpenSLO 'reconciliation-success-rate'. The indicator shape is ambiguous. Add an opensrm.nthlayer.io/slo-type annotation."
+    "✅ Added 2 SLO not-evaluable alerts",
+    "  Written to: <tmp>/out/alerts.yaml",
+    "",
+    "Next steps:",
+    "  1. Review generated alerts: cat <tmp>/out/alerts.yaml",
+    "  2. Deploy to Prometheus: kubectl apply -f <tmp>/out/alerts.yaml",
+    "  3. Verify alerts are firing: check Prometheus UI"
   ]
 }

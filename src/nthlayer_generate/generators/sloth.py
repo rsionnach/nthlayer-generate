@@ -275,9 +275,9 @@ def _bad_events(good: str, total: str) -> str:
     matched some series, or good has none at all (``absent``). Otherwise
     good and total carry different labels, so no series of one can ever
     match the other, and the author's own ratio has no sample: neither
-    does this. A plain ``or`` read that mismatch as every event bad; an
-    ``or on()`` dropped a group failing every request whenever another
-    group had good events.
+    does this. A plain ``or`` would read that mismatch as every event bad,
+    and an ``or on()`` would drop a group failing every request whenever
+    another group had good events.
     """
     matched = f"({total}) - ({good})"
     fill_applies = f"({matched}) or on() absent({good})"
@@ -342,7 +342,8 @@ def _extract_error_query(availability_query: str) -> str:
     Input: sum(rate(http[code!~"5.."]])) / sum(rate(http))
     Output: sum(rate(http[code=~"5.."]))
 
-    Any other good-over-total query: total minus good.
+    A two-part good-over-total query with no scalar side: total minus
+    good. Anything else: the numerator, unchanged.
     """
     if not availability_query:
         return ""
@@ -360,6 +361,7 @@ def _extract_error_query(availability_query: str) -> str:
         # A scalar on either side scales a series; there is no total there.
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
+    # Not a two-part ratio of vectors: the numerator, as before opensrm-2no9.
     return parts[0].strip()
 
 

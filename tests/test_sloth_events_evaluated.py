@@ -81,11 +81,11 @@ def _assert_error_ratio(
     """``error_query / total_query`` is ``expected`` under ``series``.
 
     promtool compares samples exactly, and 3/100 computed from two rates is
-    0.030000000000000027, so the test asks whether the ratio is within 1e-9
-    of ``expected`` (1) rather than for the ratio itself. An absent ratio
-    gives no sample, which fails as well. Each query is wrapped on its own
-    line's terms, with no newline added, so a query that leaves a trailing
-    comment open fails here as it would in any one-line wrapper.
+    0.030000000000000027, so the test does not compare the ratio itself: it
+    asks for ``abs(ratio - expected) < bool 1e-9`` and expects that to be 1.
+    An absent ratio gives no sample, which fails as well. The queries are
+    wrapped in parentheses with no newline added, on purpose: a query that
+    leaves a trailing comment open fails here, as in any one-line wrapper.
     """
     ratio = f"({events['error_query']}) / ({events['total_query']})"
     expr = f"abs({ratio} - {expected}) < bool 1e-9"
@@ -348,11 +348,11 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
 def test_a_number_on_one_side_is_not_a_good_total_ratio(number: str, side: str) -> None:
     # `sum(...) / 100` (or `100 / sum(...)`) scales a series by a number: no
     # total events to take the good from, on either side. Its error query
-    # stays the numerator, as before. PromQL
-    # number literals include scientific and hexadecimal forms (Prometheus
-    # "Querying basics", Float literals); scalar() and time() return a
-    # scalar too (Prometheus "Query functions"), and set operators such as
-    # `unless` take no scalar (Prometheus "Operators", Logical/set).
+    # stays the numerator, as before. PromQL number literals include
+    # scientific and hexadecimal forms (Prometheus "Querying basics", Float
+    # literals); scalar(), time() and pi() return a scalar too (Prometheus
+    # "Query functions"), and set operators such as `unless` take no scalar
+    # (Prometheus "Operators", Logical/set).
     series = 'sum(rate(http_requests_total{status="200"}[5m]))'
     numerator, denominator = (series, number) if side == "denominator" else (number, series)
     events = _one_query_events(f"{numerator} / {denominator}")

@@ -33,7 +33,10 @@ import yaml
 from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 
-from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+from nthlayer_generate.generators.sloth import (
+    convert_indicator_to_sli,
+    generate_sloth_from_manifest,
+)
 from nthlayer_generate.validation.promtool import run_rule_tests
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -199,6 +202,22 @@ def test_no_good_events_is_every_event_bad(tmp_path: Path) -> None:
     events = _events(_load(WORKER), "reconciliation-success-rate", tmp_path)
     failures_only = [_counter('reconciliation_jobs_total{outcome="failure"}', 10)]
     _assert_error_ratio(events, failures_only, 1.0)
+
+
+def test_a_trailing_comment_does_not_swallow_the_query() -> None:
+    # PromQL comments run from `#` to the end of the line (Prometheus
+    # "Querying basics", Comments). A one-line good/total indicator that ends
+    # in one must still give an error query that parses and counts the bad.
+    query = (
+        'sum(rate(http_requests_total{service="api",status="200"}[5m]))'
+        ' / sum(rate(http_requests_total{service="api"}[5m]))  # 2xx over all'
+    )
+    sli = convert_indicator_to_sli({"type": "availability", "query": query})
+    series = [
+        _counter('http_requests_total{service="api",status="200"}', 95),
+        _counter('http_requests_total{service="api",status="500"}', 5),
+    ]
+    _assert_error_ratio(sli["events"], series, 0.05)
 
 
 def _worker_with_a_bad_source(directory: Path) -> Path:

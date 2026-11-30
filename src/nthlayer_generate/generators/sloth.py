@@ -256,6 +256,17 @@ def _summed(query: str, manifest: ReliabilityManifest) -> str:
     return f"sum({substitute_manifest_placeholders(query, manifest)}\n)"
 
 
+def _comment_safe(query: str) -> str:
+    """``query`` stripped, ending in a newline when it holds a ``#``.
+
+    A PromQL comment runs to the end of the line, so a query that ends in one
+    would swallow a closing paren written after it. A ``#`` inside a label
+    value only gains a harmless newline; a query without one is unchanged.
+    """
+    query = query.strip()
+    return f"{query}\n" if "#" in query else query
+
+
 def _bad_events(good: str, total: str) -> str:
     """Total minus good. A good query that matches nothing is zero good
     (``or (0 * total)``), so every event counts as bad rather than the error
@@ -301,7 +312,7 @@ def _extract_error_query(availability_query: str) -> str:
     if len(parts) == 2:
         # Good over total: the bad events are total minus good. Returning the
         # numerator here made the good events Sloth's errors (opensrm-2no9).
-        return _bad_events(parts[0].strip(), parts[1].strip())
+        return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
     return parts[0].strip()
 

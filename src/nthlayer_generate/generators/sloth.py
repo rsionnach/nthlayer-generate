@@ -289,8 +289,9 @@ def _bad_events(good: str, total: str) -> str:
 _SCALAR_FUNCTIONS = ("scalar(", "time(", "pi(")
 
 
-# Characters of an expression built from decimal numbers alone.
-_NUMBER_ARITHMETIC = frozenset("0123456789.eE+-*/%^()")
+# Characters of an expression built from decimal numbers alone. No `/`: the
+# query is split at `/` before a side is read.
+_NUMBER_ARITHMETIC = frozenset("0123456789.eE+-*%^()")
 
 
 def _is_scalar(query: str) -> bool:

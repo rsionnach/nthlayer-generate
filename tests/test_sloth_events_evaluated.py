@@ -337,6 +337,15 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
         "scalar (sum(rate(http_requests_total[5m])))",
         "100  # per cent",
         "(1) + (2)",
+        # Parenthesised arithmetic of numbers has no operator outside its
+        # parentheses, so only _is_scalar sends it to the fallback.
+        "(1 + 2)",
+        "(3 - 4)",
+        "(5 * 6)",
+        "(7 % 8)",
+        "(9 ^ 0.5)",
+        "(1e3 * 2E1)",
+        "((60) * (5))",
         "Inf",
         "NaN",
         "(0x64)",
@@ -379,6 +388,42 @@ def _worker_with_a_bad_source(directory: Path) -> Path:
     path = directory / "worker.yaml"
     path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
     return path
+
+
+def test_operator_words_inside_a_metric_name_are_not_operators() -> None:
+    # Recording-rule names (Prometheus "Recording rules", naming:
+    # level:metric:operations) may hold `_or_` or `_and_`; a bare one is a
+    # single operand, so the split applies.
+    query = "jobs_or_tasks:good:rate5m / jobs_and_tasks:total:rate5m"
+    series = [
+        _counter("jobs_or_tasks:good:rate5m", 95),
+        _counter("jobs_and_tasks:total:rate5m", 100),
+    ]
+    _assert_error_ratio(_one_query_events(query), series, 0.05)
+
+
+def test_a_trailing_comment_in_an_own_query_does_not_swallow_it(tmp_path: Path) -> None:
+    # PromQL comments run to the end of the line (Prometheus "Querying
+    # basics", Comments). worker.yaml's success SLO with its own good and
+    # total queries each ending in one.
+    manifest = yaml.safe_load(WORKER.read_text(encoding="utf-8"))
+    changed = 0
+    for doc in manifest["spec"]["slo"]:
+        if doc["metadata"]["name"] != "reconciliation-success-rate":
+            continue
+        ratio = doc["spec"]["indicator"]["spec"]["ratioMetric"]
+        for side in ("good", "total"):
+            ratio[side]["metricSource"]["spec"]["query"] += "  # per worker"
+        changed += 1
+    assert changed == 1, "worker.yaml no longer has the success SLO this fixture rewrites"
+    path = tmp_path / "worker.yaml"
+    path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
+    events = _events(_load(path), "reconciliation-success-rate", tmp_path / "out")
+    series = [
+        _counter('reconciliation_jobs_total{outcome="success"}', 90),
+        _counter('reconciliation_jobs_total{outcome="failure"}', 10),
+    ]
+    _assert_error_ratio(events, series, 0.1)
 
 
 def test_own_queries_have_their_placeholders_filled(tmp_path: Path) -> None:
@@ -434,6 +479,10 @@ TOTAL = 'sum(rate(http_requests_total{service="api"}[5m]))'
         # The operator follows a `#` inside a quoted label value, an
         # escaped quote, or a comment that ended at its newline.
         f'sum(rate(x{{p="#1"}}[5m])) + 0 / {TOTAL}',
+        # PromQL strings may also be single-quoted or backtick-quoted
+        # (Prometheus "Querying basics", String literals).
+        f"sum(rate(x{{p='#1'}}[5m])) + 0 / {TOTAL}",
+        f"sum(rate(x{{p=`#1`}}[5m])) + 0 / {TOTAL}",
         f'sum(rate(x{{p="a\\"#"}}[5m])) + 0 / {TOTAL}',
         f"{GOOD}  # good\n* 1 / {TOTAL}",
     ],

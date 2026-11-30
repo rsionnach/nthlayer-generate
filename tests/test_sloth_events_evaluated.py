@@ -344,16 +344,19 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
         "(scalar(sum(rate(http_requests_total[5m]))))",
     ],
 )
-def test_a_number_on_one_side_is_not_a_good_total_ratio(number: str) -> None:
-    # `sum(...) / 100` scales a series by a number: no total events to take
-    # the good from. Its error query stays the numerator, as before. PromQL
+@pytest.mark.parametrize("side", ["denominator", "numerator"])
+def test_a_number_on_one_side_is_not_a_good_total_ratio(number: str, side: str) -> None:
+    # `sum(...) / 100` (or `100 / sum(...)`) scales a series by a number: no
+    # total events to take the good from, on either side. Its error query
+    # stays the numerator, as before. PromQL
     # number literals include scientific and hexadecimal forms (Prometheus
     # "Querying basics", Float literals); scalar() and time() return a
     # scalar too (Prometheus "Query functions"), and set operators such as
     # `unless` take no scalar (Prometheus "Operators", Logical/set).
-    query = f'sum(rate(http_requests_total{{status="200"}}[5m])) / {number}'
-    events = _one_query_events(query)
-    assert events["error_query"] == 'sum(rate(http_requests_total{status="200"}[5m]))'
+    series = 'sum(rate(http_requests_total{status="200"}[5m]))'
+    numerator, denominator = (series, number) if side == "denominator" else (number, series)
+    events = _one_query_events(f"{numerator} / {denominator}")
+    assert events["error_query"] == numerator.strip()
 
 
 def _worker_with_a_bad_source(directory: Path) -> Path:

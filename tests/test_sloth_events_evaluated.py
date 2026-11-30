@@ -412,6 +412,59 @@ def test_own_queries_have_their_placeholders_filled(tmp_path: Path) -> None:
     _assert_error_ratio(events, series, 0.1)
 
 
+GOOD = 'sum(rate(http_requests_total{service="api",status="200"}[5m]))'
+TOTAL = 'sum(rate(http_requests_total{service="api"}[5m]))'
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        f"{GOOD} / {TOTAL} * 100",
+        f"{GOOD} / {TOTAL} + 0",
+        f"1 - {GOOD} / {TOTAL}",
+        f"{GOOD} / {TOTAL} % 2",
+        f"{GOOD} / {TOTAL} ^ 1",
+        f"{GOOD} / {TOTAL} > 0",
+        f"{GOOD} / {TOTAL} < 2",
+        f"{GOOD} / {TOTAL} == 1",
+        f"{GOOD} / {TOTAL} or vector(1)",
+        f"{GOOD} / {TOTAL} and vector(1)",
+        f"{GOOD} / {TOTAL} unless vector(1)",
+        f"{GOOD} / {TOTAL} atan2 vector(1)",
+        # The operator follows a `#` inside a quoted label value, an
+        # escaped quote, or a comment that ended at its newline.
+        f'sum(rate(x{{p="#1"}}[5m])) + 0 / {TOTAL}',
+        f'sum(rate(x{{p="a\\"#"}}[5m])) + 0 / {TOTAL}',
+        f"{GOOD}  # good\n* 1 / {TOTAL}",
+    ],
+)
+def test_an_operator_outside_the_division_is_not_a_good_total_split(query: str) -> None:
+    # PromQL binds `G / T * 100` as `(G / T) * 100`, `G / T or vector(1)` as
+    # `(G / T) or vector(1)` and `1 - G / T` as `1 - (G / T)` (Prometheus
+    # "Operators", Binary operator precedence), so splitting at `/` does not
+    # give good and total. The error query stays the base numerator fallback.
+    assert _one_query_events(query)["error_query"] == query.split("/")[0].strip()
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        # A `-` inside a quoted label value is not an operator.
+        'sum(rate(http_requests_total{service="api",region="eu-west",status="200"}[5m]))'
+        ' / sum(rate(http_requests_total{service="api",region="eu-west"}[5m]))',
+        # Nor is one inside a trailing comment.
+        f"{GOOD} / {TOTAL}  # 2xx - all",
+    ],
+    ids=["dash-in-label", "dash-in-comment"],
+)
+def test_text_that_is_not_an_operator_keeps_the_good_total_split(query: str) -> None:
+    series = [
+        _counter('http_requests_total{service="api",region="eu-west",status="200"}', 95),
+        _counter('http_requests_total{service="api",region="eu-west",status="500"}', 5),
+    ]
+    _assert_error_ratio(_one_query_events(query), series, 0.05)
+
+
 def test_a_slash_in_a_label_value_is_not_a_good_total_split() -> None:
     # A `/` inside a label value (Prometheus's own `handler="/api/v1/query"`)
     # splits the query into more than two parts, so it is not read as

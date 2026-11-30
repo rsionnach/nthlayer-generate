@@ -319,6 +319,54 @@ def _is_scalar(query: str) -> bool:
     return False
 
 
+# PromQL binary operators other than `/` (Prometheus "Operators"): a side of
+# the split holding one at its top level is not a single good or total
+# operand. `!=` and `>=`/`<=` are caught by their `=`, `>` and `<`.
+_OPERATOR_CHARS = frozenset("+-*%^<>=")
+_OPERATOR_WORDS = frozenset({"and", "or", "unless", "atan2"})
+
+
+def _top_level(query: str) -> str:
+    """``query`` outside any parentheses, braces, brackets, quoted string
+    or ``#`` comment: the text an operator binding the whole side sits in."""
+    out: list[str] = []
+    depth = 0
+    quote = ""
+    comment = False
+    escaped = False
+    for char in query:
+        if comment:
+            comment = char != "\n"
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in "\"'`":
+            quote = char
+        elif char == "#":
+            comment = True
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif depth == 0:
+            out.append(char)
+    return "".join(out)
+
+
+def _has_top_level_operator(query: str) -> bool:
+    """Whether a binary operator binds the whole of ``query``, so that the
+    split at ``/`` cut through a larger expression (``G / T * 100``)."""
+    text = _top_level(query)
+    if set(text) & _OPERATOR_CHARS:
+        return True
+    words = "".join(c if c.isalnum() or c == "_" else " " for c in text).split()
+    return bool(set(words) & _OPERATOR_WORDS)
+
+
 def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
     """Sloth events from an SLO's own total and good or bad queries.
 
@@ -342,7 +390,8 @@ def _extract_error_query(availability_query: str) -> str:
     Input: sum(rate(http[code!~"5.."]])) / sum(rate(http))
     Output: sum(rate(http[code=~"5.."]))
 
-    A two-part good-over-total query with no scalar side: total minus
+    A two-part good-over-total query whose sides are single vector
+    operands (no scalar, no operator outside parentheses): total minus
     good. Anything else: the numerator, unchanged.
     """
     if not availability_query:
@@ -355,10 +404,14 @@ def _extract_error_query(availability_query: str) -> str:
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    if len(parts) == 2 and not any(_is_scalar(part) for part in parts):
+    if len(parts) == 2 and not any(
+        _is_scalar(part) or _has_top_level_operator(part) for part in parts
+    ):
         # Good over total: the bad events are total minus good. Returning the
         # numerator here made the good events Sloth's errors (opensrm-2no9).
         # A scalar on either side scales a series; there is no total there.
+        # An operator outside parentheses binds more than the side it sits
+        # in (`G / T * 100` is `(G / T) * 100`), so the split is not G and T.
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
     # Not a two-part ratio of vectors: the numerator, as before opensrm-2no9.

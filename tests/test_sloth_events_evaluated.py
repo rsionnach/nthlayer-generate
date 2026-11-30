@@ -340,6 +340,7 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
         "Inf",
         "NaN",
         "(0x64)",
+        "((0x64))",
         "(scalar(sum(rate(http_requests_total[5m]))))",
     ],
 )
@@ -375,6 +376,48 @@ def _worker_with_a_bad_source(directory: Path) -> Path:
     path = directory / "worker.yaml"
     path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
     return path
+
+
+def test_own_queries_have_their_placeholders_filled(tmp_path: Path) -> None:
+    # ${service} in a query is the manifest's name (core/placeholders.py,
+    # as the recording rules read it). worker.yaml's success SLO with its
+    # good and total queries scoped to `job="${service}"`; another job's
+    # failures must not count.
+    manifest = yaml.safe_load(WORKER.read_text(encoding="utf-8"))
+    changed = 0
+    for doc in manifest["spec"]["slo"]:
+        if doc["metadata"]["name"] != "reconciliation-success-rate":
+            continue
+        ratio = doc["spec"]["indicator"]["spec"]["ratioMetric"]
+        ratio["good"]["metricSource"]["spec"]["query"] = (
+            'sum(rate(reconciliation_jobs_total{job="${service}",outcome="success"}[5m]))'
+        )
+        ratio["total"]["metricSource"]["spec"]["query"] = (
+            'sum(rate(reconciliation_jobs_total{job="${service}"}[5m]))'
+        )
+        changed += 1
+    assert changed == 1, "worker.yaml no longer has the success SLO this fixture rewrites"
+    path = tmp_path / "worker.yaml"
+    path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
+    loaded = _load(path)
+    events = _events(loaded, "reconciliation-success-rate", tmp_path / "out")
+    series = [
+        _counter(f'reconciliation_jobs_total{{job="{loaded.name}",outcome="success"}}', 90),
+        _counter(f'reconciliation_jobs_total{{job="{loaded.name}",outcome="failure"}}', 10),
+        _counter('reconciliation_jobs_total{job="other",outcome="failure"}', 50),
+    ]
+    _assert_error_ratio(events, series, 0.1)
+
+
+def test_a_slash_in_a_label_value_is_not_a_good_total_split() -> None:
+    # A `/` inside a label value (Prometheus's own `handler="/api/v1/query"`)
+    # splits the query into more than two parts, so it is not read as
+    # good over total: the error query stays the base numerator fallback.
+    query = (
+        'sum(rate(http_requests_total{handler="/api/v1/query",status="200"}[5m]))'
+        ' / sum(rate(http_requests_total{handler="/api/v1/query"}[5m]))'
+    )
+    assert _one_query_events(query)["error_query"] == query.split("/")[0].strip()
 
 
 def test_the_bad_source_form_is_the_bad_events(tmp_path: Path) -> None:

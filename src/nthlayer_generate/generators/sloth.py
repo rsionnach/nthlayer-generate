@@ -268,20 +268,32 @@ def _comment_safe(query: str) -> str:
 
 
 def _bad_events(good: str, total: str) -> str:
-    """Total minus good. A good query that matches nothing is zero good
-    (``or on() (0 * total)``), so every event counts as bad rather than the
-    error ratio having no sample, as in the recording rules. ``on()`` fills
-    only when good has no series at all: good and total with different
-    labels stay unmatched, no sample, as the author's own ratio has none."""
-    return f"({total}) - (({good}) or on() (0 * ({total})))"
+    """Total minus good, per series, where a total with no matching good
+    counts every event as bad, rather than having no sample.
+
+    That fill (``total unless good``) applies only when ``total - good``
+    matched some series, or good has none at all (``absent``). Otherwise
+    good and total carry different labels, so no series of one can ever
+    match the other, and the author's own ratio has no sample: neither
+    does this. A plain ``or`` read that mismatch as every event bad; an
+    ``or on()`` dropped a group failing every request whenever another
+    group had good events.
+    """
+    matched = f"({total}) - ({good})"
+    fill_applies = f"({matched}) or on() absent({good})"
+    return f"({matched}) or ((({total}) unless ({good})) and on() ({fill_applies}))"
 
 
 def _is_number(query: str) -> bool:
-    try:
-        float(query.strip())
-    except ValueError:
-        return False
-    return True
+    """A PromQL number literal: decimal, scientific, Inf/NaN, or hex."""
+    text = query.strip()
+    for parse in (float, lambda s: int(s, 0)):
+        try:
+            parse(text)
+        except ValueError:
+            continue
+        return True
+    return False
 
 
 def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:

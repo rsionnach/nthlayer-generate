@@ -269,6 +269,42 @@ def test_sides_whose_labels_differ_give_no_error_ratio(query: str) -> None:
     _assert_no_error_ratio(_one_query_events(query), API_SERIES)
 
 
+def test_a_group_with_no_good_events_is_every_event_bad() -> None:
+    # Both sides grouped alike: a route failing every request has no good
+    # series, and its error ratio is 1, while other routes keep their own.
+    # Ratios are compared in thousandths, rounded (promtool is exact).
+    query = (
+        'sum by (route) (rate(http_requests_total{status="200"}[5m]))'
+        " / sum by (route) (rate(http_requests_total[5m]))"
+    )
+    events = _one_query_events(query)
+    ratio = f"({events['error_query']}\n) / ({events['total_query']}\n)"
+    result = run_rule_tests(
+        [{"name": "none", "rules": []}],
+        [
+            {
+                "interval": "1m",
+                "input_series": [
+                    _counter('http_requests_total{route="/a",status="200"}', 95),
+                    _counter('http_requests_total{route="/a",status="500"}', 5),
+                    _counter('http_requests_total{route="/b",status="500"}', 10),
+                ],
+                "promql_expr_test": [
+                    {
+                        "expr": f"round(1000 * {ratio})",
+                        "eval_time": EVAL_TIME,
+                        "exp_samples": [
+                            {"labels": '{route="/a"}', "value": 50},
+                            {"labels": '{route="/b"}', "value": 1000},
+                        ],
+                    }
+                ],
+            }
+        ],
+    )
+    assert result.passed, f"{result.status.value}: {result.reason}\n{result.output}\n{ratio}"
+
+
 def test_one_query_with_no_good_events_is_every_event_bad() -> None:
     query = (
         'sum(rate(http_requests_total{service="api",status="200"}[5m]))'
@@ -278,10 +314,13 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
     _assert_error_ratio(_one_query_events(query), errors_only, 1.0)
 
 
-def test_a_number_on_one_side_is_not_a_good_total_ratio() -> None:
+@pytest.mark.parametrize("number", ["100", "1e2", "0x64"])
+def test_a_number_on_one_side_is_not_a_good_total_ratio(number: str) -> None:
     # `sum(...) / 100` scales a series by a number: no total events to take
-    # the good from. Its error query stays the numerator, as before.
-    query = 'sum(rate(http_requests_total{status="200"}[5m])) / 100'
+    # the good from. Its error query stays the numerator, as before. PromQL
+    # number literals include scientific and hexadecimal forms (Prometheus
+    # "Querying basics", Float literals).
+    query = f'sum(rate(http_requests_total{{status="200"}}[5m])) / {number}'
     events = _one_query_events(query)
     assert events["error_query"] == 'sum(rate(http_requests_total{status="200"}[5m]))'
 

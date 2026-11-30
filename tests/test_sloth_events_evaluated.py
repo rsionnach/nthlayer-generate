@@ -206,14 +206,22 @@ def test_no_good_events_is_every_event_bad(tmp_path: Path) -> None:
     _assert_error_ratio(events, failures_only, 1.0)
 
 
-def test_a_trailing_comment_does_not_swallow_the_query() -> None:
-    # PromQL comments run from `#` to the end of the line (Prometheus
-    # "Querying basics", Comments). A one-line good/total indicator that ends
-    # in one must still give an error query that parses and counts the bad.
-    query = (
+@pytest.mark.parametrize(
+    "query",
+    [
         'sum(rate(http_requests_total{service="api",status="200"}[5m]))'
-        ' / sum(rate(http_requests_total{service="api"}[5m]))  # 2xx over all'
-    )
+        ' / sum(rate(http_requests_total{service="api"}[5m]))  # 2xx over all',
+        'sum(rate(http_requests_total{service="api",status="200"}[5m]))  # 2xx\n'
+        '/ sum(rate(http_requests_total{service="api"}[5m]))',
+    ],
+    ids=["comment-on-total", "comment-on-good"],
+)
+def test_a_trailing_comment_does_not_swallow_the_query(query: str) -> None:
+    # PromQL comments run from `#` to the end of the line (Prometheus
+    # "Querying basics", Comments). A good/total indicator with one at the
+    # end of either side's line (a multi-line `query: |` block, as in
+    # examples/services/batch-reports.yaml) must still give an error query
+    # that parses and counts the bad.
     sli = convert_indicator_to_sli({"type": "availability", "query": query})
     series = [
         _counter('http_requests_total{service="api",status="200"}', 95),
@@ -325,6 +333,7 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
         "(100)",
         "scalar(sum(rate(http_requests_total[5m])))",
         "time()",
+        "pi()",
         "scalar (sum(rate(http_requests_total[5m])))",
         "100  # per cent",
         "(1) + (2)",

@@ -352,7 +352,7 @@ def _extract_error_query(availability_query: str) -> str:
     parts = availability_query.split("/")
     if "code!~" in availability_query:
         # Has error exclusion - convert to inclusion
-        return parts[0].strip().replace("code!~", "code=~")
+        return _comment_safe(parts[0]).replace("code!~", "code=~")
 
     if len(parts) == 2 and not any(_is_scalar(part) for part in parts):
         # Good over total: the bad events are total minus good. Returning the
@@ -360,7 +360,7 @@ def _extract_error_query(availability_query: str) -> str:
         # A scalar on either side scales a series; there is no total there.
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
-    return parts[0].strip()
+    return _comment_safe(parts[0])
 
 
 def _extract_total_query(availability_query: str) -> str:
@@ -375,9 +375,9 @@ def _extract_total_query(availability_query: str) -> str:
 
     parts = availability_query.split("/")
     if len(parts) > 1:
-        return parts[1].strip()
+        return _comment_safe(parts[1])
 
-    return availability_query
+    return _comment_safe(availability_query)
 
 
 def generate_alerting_config(

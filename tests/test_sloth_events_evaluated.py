@@ -83,9 +83,11 @@ def _assert_error_ratio(
     promtool compares samples exactly, and 3/100 computed from two rates is
     0.030000000000000027, so the test asks whether the ratio is within 1e-9
     of ``expected`` (1) rather than for the ratio itself. An absent ratio
-    gives no sample, which fails as well.
+    gives no sample, which fails as well. Each query is wrapped on its own
+    line's terms, with no newline added, so a query that leaves a trailing
+    comment open fails here as it would in any one-line wrapper.
     """
-    ratio = f"({events['error_query']}\n) / ({events['total_query']}\n)"
+    ratio = f"({events['error_query']}) / ({events['total_query']})"
     expr = f"abs({ratio} - {expected}) < bool 1e-9"
     result = run_rule_tests(
         [{"name": "none", "rules": []}],
@@ -229,7 +231,7 @@ def _one_query_events(query: str) -> dict[str, str]:
 
 def _assert_no_error_ratio(events: dict[str, str], series: list[dict[str, str]]) -> None:
     """``error_query / total_query`` has no sample under ``series``."""
-    ratio = f"({events['error_query']}\n) / ({events['total_query']}\n)"
+    ratio = f"({events['error_query']}) / ({events['total_query']})"
     result = run_rule_tests(
         [{"name": "none", "rules": []}],
         [
@@ -278,7 +280,7 @@ def test_a_group_with_no_good_events_is_every_event_bad() -> None:
         " / sum by (route) (rate(http_requests_total[5m]))"
     )
     events = _one_query_events(query)
-    ratio = f"({events['error_query']}\n) / ({events['total_query']}\n)"
+    ratio = f"({events['error_query']}) / ({events['total_query']})"
     result = run_rule_tests(
         [{"name": "none", "rules": []}],
         [
@@ -326,6 +328,10 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
         "scalar (sum(rate(http_requests_total[5m])))",
         "100  # per cent",
         "(1) + (2)",
+        "Inf",
+        "NaN",
+        "(0x64)",
+        "(scalar(sum(rate(http_requests_total[5m]))))",
     ],
 )
 def test_a_number_on_one_side_is_not_a_good_total_ratio(number: str) -> None:

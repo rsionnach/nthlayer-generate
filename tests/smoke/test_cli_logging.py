@@ -44,6 +44,7 @@ def test_warnings_on_stderr_have_their_arguments_filled_in(tmp_path: Path) -> No
         "SLO 'event-latency-p99' in manifest 'analytics-stream' has no indicator_query"
         in result.stderr
     ), result.stderr
+    assert "SLO 'processing-availability'" not in result.stderr, result.stderr
     assert "positional_args" not in result.stderr, result.stderr
 
 

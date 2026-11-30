@@ -356,7 +356,7 @@
           "objective": 99.95,
           "sli": {
             "events": {
-              "error_query": "(sum(sum(rate(http_requests_total{service=\"checkout-service\"}[5m]))\n)) - ((sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[5m]))\n)) or on() (0 * (sum(sum(rate(http_requests_total{service=\"checkout-service\"}[5m]))\n))))",
+              "error_query": "((sum(sum(rate(http_requests_total{service=\"checkout-service\"}[5m]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[5m]))\n))) or (((sum(sum(rate(http_requests_total{service=\"checkout-service\"}[5m]))\n)) unless (sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[5m]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"checkout-service\"}[5m]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[5m]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[5m]))\n))))",
               "total_query": "sum(sum(rate(http_requests_total{service=\"checkout-service\"}[5m]))\n)"
             }
           }

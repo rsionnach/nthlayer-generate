@@ -33,7 +33,7 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "sum(rate(pipeline_success_total{service=\"analytics-pipeline\"}[5m]))",
+              "error_query": "(sum(rate(pipeline_runs_total{service=\"analytics-pipeline\"}[5m]))) - ((sum(rate(pipeline_success_total{service=\"analytics-pipeline\"}[5m]))) or (0 * (sum(rate(pipeline_runs_total{service=\"analytics-pipeline\"}[5m])))))",
               "total_query": "sum(rate(pipeline_runs_total{service=\"analytics-pipeline\"}[5m]))"
             }
           }
@@ -91,7 +91,7 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "sum(rate(pipeline_valid_records_total{service=\"analytics-pipeline\"}[5m]))",
+              "error_query": "(sum(rate(pipeline_processed_records_total{service=\"analytics-pipeline\"}[5m]))) - ((sum(rate(pipeline_valid_records_total{service=\"analytics-pipeline\"}[5m]))) or (0 * (sum(rate(pipeline_processed_records_total{service=\"analytics-pipeline\"}[5m])))))",
               "total_query": "sum(rate(pipeline_processed_records_total{service=\"analytics-pipeline\"}[5m]))"
             }
           }

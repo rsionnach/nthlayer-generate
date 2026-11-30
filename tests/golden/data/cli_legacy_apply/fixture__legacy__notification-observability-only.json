@@ -351,8 +351,8 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "",
-              "total_query": ""
+              "error_query": "(sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[5m]))\n)) - ((sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[5m]))\n)) or (0 * (sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[5m]))\n))))",
+              "total_query": "sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[5m]))\n)"
             }
           }
         }

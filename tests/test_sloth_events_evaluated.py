@@ -220,6 +220,72 @@ def test_a_trailing_comment_does_not_swallow_the_query() -> None:
     _assert_error_ratio(sli["events"], series, 0.05)
 
 
+def _one_query_events(query: str) -> dict[str, str]:
+    events: dict[str, str] = convert_indicator_to_sli({"type": "availability", "query": query})[
+        "events"
+    ]
+    return events
+
+
+def _assert_no_error_ratio(events: dict[str, str], series: list[dict[str, str]]) -> None:
+    """``error_query / total_query`` has no sample under ``series``."""
+    ratio = f"({events['error_query']}\n) / ({events['total_query']}\n)"
+    result = run_rule_tests(
+        [{"name": "none", "rules": []}],
+        [
+            {
+                "interval": "1m",
+                "input_series": series,
+                "promql_expr_test": [{"expr": ratio, "eval_time": EVAL_TIME, "exp_samples": []}],
+            }
+        ],
+    )
+    assert result.passed, f"{result.status.value}: {result.reason}\n{result.output}\n{ratio}"
+
+
+API_SERIES = [
+    _counter('http_requests_total{service="api",status="200"}', 95),
+    _counter('http_requests_total{service="api",status="500"}', 5),
+]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        'sum by (service) (rate(http_requests_total{status="200"}[5m]))'
+        " / sum(rate(http_requests_total[5m]))",
+        'sum(rate(http_requests_total{status="200"}[5m]))'
+        " / sum by (service) (rate(http_requests_total[5m]))",
+    ],
+    ids=["grouped-good", "grouped-total"],
+)
+def test_sides_whose_labels_differ_give_no_error_ratio(query: str) -> None:
+    # PromQL matches the two sides of `/` and `-` on their labels (Prometheus
+    # "Operators", Vector matching): when they differ, the author's ratio has
+    # no sample, and neither may the error ratio, rather than read as every
+    # event bad. The control: the same series give the author's ratio no
+    # sample either.
+    _assert_no_error_ratio({"error_query": query, "total_query": "vector(1)"}, API_SERIES)
+    _assert_no_error_ratio(_one_query_events(query), API_SERIES)
+
+
+def test_one_query_with_no_good_events_is_every_event_bad() -> None:
+    query = (
+        'sum(rate(http_requests_total{service="api",status="200"}[5m]))'
+        ' / sum(rate(http_requests_total{service="api"}[5m]))'
+    )
+    errors_only = [_counter('http_requests_total{service="api",status="500"}', 5)]
+    _assert_error_ratio(_one_query_events(query), errors_only, 1.0)
+
+
+def test_a_number_on_one_side_is_not_a_good_total_ratio() -> None:
+    # `sum(...) / 100` scales a series by a number: no total events to take
+    # the good from. Its error query stays the numerator, as before.
+    query = 'sum(rate(http_requests_total{status="200"}[5m])) / 100'
+    events = _one_query_events(query)
+    assert events["error_query"] == 'sum(rate(http_requests_total{status="200"}[5m]))'
+
+
 def _worker_with_a_bad_source(directory: Path) -> Path:
     """worker.yaml with the success SLO's ratioMetric ``good`` source written
     as ``bad``, counting failures. The SLOs are OpenSLO documents listed

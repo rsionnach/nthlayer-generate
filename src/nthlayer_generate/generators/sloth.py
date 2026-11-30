@@ -269,9 +269,19 @@ def _comment_safe(query: str) -> str:
 
 def _bad_events(good: str, total: str) -> str:
     """Total minus good. A good query that matches nothing is zero good
-    (``or (0 * total)``), so every event counts as bad rather than the error
-    ratio having no sample, as in the recording rules."""
-    return f"({total}) - (({good}) or (0 * ({total})))"
+    (``or on() (0 * total)``), so every event counts as bad rather than the
+    error ratio having no sample, as in the recording rules. ``on()`` fills
+    only when good has no series at all: good and total with different
+    labels stay unmatched, no sample, as the author's own ratio has none."""
+    return f"({total}) - (({good}) or on() (0 * ({total})))"
+
+
+def _is_number(query: str) -> bool:
+    try:
+        float(query.strip())
+    except ValueError:
+        return False
+    return True
 
 
 def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
@@ -309,9 +319,10 @@ def _extract_error_query(availability_query: str) -> str:
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    if len(parts) == 2:
+    if len(parts) == 2 and not any(_is_number(part) for part in parts):
         # Good over total: the bad events are total minus good. Returning the
         # numerator here made the good events Sloth's errors (opensrm-2no9).
+        # A number on either side scales a series; there is no total there.
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
     return parts[0].strip()

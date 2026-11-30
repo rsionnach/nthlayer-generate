@@ -33,7 +33,7 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m]))",
+              "error_query": "((sum(rate(http_requests_total{service=\"search-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))) or (((sum(rate(http_requests_total{service=\"search-api\"}[5m]))) unless (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))) and on() (((sum(rate(http_requests_total{service=\"search-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))) or on() absent(sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))))",
               "total_query": "sum(rate(http_requests_total{service=\"search-api\"}[5m]))"
             }
           }

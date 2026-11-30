@@ -16,6 +16,7 @@ from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceF
 
 from nthlayer_generate.core.placeholders import substitute_manifest_placeholders
 from nthlayer_generate.core.slo_kind import slo_kind
+from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
 
 logger = structlog.get_logger()
 
@@ -142,7 +143,7 @@ def _convert_slo_definition_to_sloth(
         )
 
     query = slo.indicator_query or ""
-    if not query:
+    if not query and not has_own_queries(slo):
         logger.warning(
             "SLO '%s' in manifest '%s' has no indicator_query. "
             "Generated Sloth spec will have empty PromQL queries.",
@@ -168,7 +169,14 @@ def _convert_slo_definition_to_sloth(
         elif manifest.source_format != SourceFormat.LEGACY:
             indicator["threshold_ms"] = slo.target
 
-    sli = convert_indicator_to_sli(indicator)
+    # The SLO's own good (or bad) and total queries, when it declares them,
+    # are the events Sloth counts: the same ones the recording rules read
+    # (ruling Z3). Only without them is one indicator query taken apart.
+    sli = (
+        _own_query_events(slo, manifest)
+        if has_own_queries(slo)
+        else convert_indicator_to_sli(indicator)
+    )
 
     # Build alerting config
     alerting = generate_alerting_config(
@@ -241,12 +249,151 @@ def convert_indicator_to_sli(indicator: dict[str, Any]) -> dict[str, Any]:
         }
 
 
+def _summed(query: str, manifest: ReliabilityManifest) -> str:
+    """``sum(<author query>)``, placeholders substituted, the closing paren on
+    its own line so a trailing ``# comment`` in the query cannot swallow it
+    (as the recording rules write it)."""
+    return f"sum({substitute_manifest_placeholders(query, manifest)}\n)"
+
+
+def _comment_safe(query: str) -> str:
+    """``query`` stripped, ending in a newline when it holds a ``#``.
+
+    A PromQL comment runs to the end of the line, so a query that ends in one
+    would swallow a closing paren written after it. A ``#`` inside a label
+    value only gains a harmless newline; a query without one is unchanged.
+    """
+    query = query.strip()
+    return f"{query}\n" if "#" in query else query
+
+
+def _bad_events(good: str, total: str) -> str:
+    """Total minus good, per series, where a total with no matching good
+    counts every event as bad, rather than having no sample.
+
+    That fill (``total unless good``) applies only when ``total - good``
+    matched some series, or good has none at all (``absent``). Otherwise
+    good and total carry different labels, so no series of one can ever
+    match the other, and the author's own ratio has no sample: neither
+    does this. A plain ``or`` would read that mismatch as every event bad,
+    and an ``or on()`` would drop a group failing every request whenever
+    another group had good events.
+    """
+    matched = f"({total}) - ({good})"
+    fill_applies = f"({matched}) or on() absent({good})"
+    return f"({matched}) or ((({total}) unless ({good})) and on() ({fill_applies}))"
+
+
+# PromQL functions that return a scalar, not a vector (Prometheus "Query
+# functions"); `unless` and `absent` in _bad_events take only vectors.
+_SCALAR_FUNCTIONS = ("scalar(", "time(", "pi(")
+
+
+# Characters of an expression built from decimal numbers alone. No `/`: the
+# query is split at `/` before a side is read.
+_NUMBER_ARITHMETIC = frozenset("0123456789.eE+-*%^()")
+
+
+def _is_scalar(query: str) -> bool:
+    """A scalar side: a number literal (decimal, scientific, Inf/NaN or
+    hex), arithmetic of decimal numbers, or one starting with a call to a
+    scalar function, read with comments and whitespace removed.
+
+    Textual, not a parse: a vector that starts with a scalar function
+    (``time() - x``) also reads as a scalar, which only keeps the
+    numerator fallback, as before opensrm-2no9.
+    """
+    lines = (line.split("#", 1)[0] for line in query.splitlines())
+    text = "".join("".join(lines).split())
+    while text.startswith("(") and text.endswith(")"):
+        text = text[1:-1]
+    if text.startswith(_SCALAR_FUNCTIONS):
+        return True
+    if text and set(text) <= _NUMBER_ARITHMETIC:
+        return True
+    for parse in (float, lambda s: int(s, 0)):
+        try:
+            parse(text)
+        except ValueError:
+            continue
+        return True
+    return False
+
+
+# PromQL binary operators other than `/` (Prometheus "Operators"): a side of
+# the split holding one at its top level is not a single good or total
+# operand. `!=` and `>=`/`<=` are caught by their `=`, `>` and `<`.
+_OPERATOR_CHARS = frozenset("+-*%^<>=")
+_OPERATOR_WORDS = frozenset({"and", "or", "unless", "atan2"})
+
+
+def _top_level(query: str) -> str:
+    """``query`` outside any parentheses, braces, brackets, quoted string
+    or ``#`` comment: the text an operator binding the whole side sits in."""
+    out: list[str] = []
+    depth = 0
+    quote = ""
+    comment = False
+    escaped = False
+    for char in query:
+        if comment:
+            comment = char != "\n"
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in "\"'`":
+            quote = char
+        elif char == "#":
+            comment = True
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif depth == 0:
+            out.append(char)
+    return "".join(out)
+
+
+def _has_top_level_operator(query: str) -> bool:
+    """Whether a binary operator binds the whole of ``query``, so that the
+    split at ``/`` cut through a larger expression (``G / T * 100``)."""
+    text = _top_level(query)
+    if set(text) & _OPERATOR_CHARS:
+        return True
+    words = "".join(c if c.isalnum() or c == "_" else " " for c in text).split()
+    return bool(set(words) & _OPERATOR_WORDS)
+
+
+def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
+    """Sloth events from an SLO's own total and good or bad queries.
+
+    nthlayer-common fills them from OpenSLO's ratioMetric or the legacy
+    indicators[].success_ratio, and refuses good and bad together.
+    """
+    total = _summed(slo.total_query or "", manifest)
+    if slo.good_query:
+        error = _bad_events(_summed(slo.good_query, manifest), total)
+    else:
+        # A bad counter with no series yet (no failure since the exporter
+        # started) is zero bad, not an error ratio with no sample.
+        error = f"({_summed(slo.bad_query or '', manifest)} or (0 * {total}))"
+    return {"events": {"error_query": error, "total_query": total}}
+
+
 def _extract_error_query(availability_query: str) -> str:
     """
     Extract error query from availability query.
 
     Input: sum(rate(http[code!~"5.."]])) / sum(rate(http))
     Output: sum(rate(http[code=~"5.."]))
+
+    A two-part good-over-total query whose sides are single vector
+    operands (no scalar, no operator outside parentheses): total minus
+    good. Anything else: the numerator, unchanged.
     """
     if not availability_query:
         return ""
@@ -258,7 +405,17 @@ def _extract_error_query(availability_query: str) -> str:
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    # Default: assume numerator is good events, need to invert
+    if len(parts) == 2 and not any(
+        _is_scalar(part) or _has_top_level_operator(part) for part in parts
+    ):
+        # Good over total: the bad events are total minus good. Returning the
+        # numerator here made the good events Sloth's errors (opensrm-2no9).
+        # A scalar on either side scales a series; there is no total there.
+        # An operator outside parentheses binds more than the side it sits
+        # in (`G / T * 100` is `(G / T) * 100`), so the split is not G and T.
+        return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
+
+    # Not a two-part ratio of vectors: the numerator, as before opensrm-2no9.
     return parts[0].strip()
 
 
@@ -274,7 +431,7 @@ def _extract_total_query(availability_query: str) -> str:
 
     parts = availability_query.split("/")
     if len(parts) > 1:
-        return parts[1].strip()
+        return _comment_safe(parts[1])
 
     return availability_query
 

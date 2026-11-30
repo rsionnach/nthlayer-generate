@@ -514,8 +514,8 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m])))",
-              "total_query": "(sum(rate(reconciliation_jobs_total[5m])))"
+              "error_query": "((sum(sum(rate(reconciliation_jobs_total[5m]))\n)) - (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))) or (((sum(sum(rate(reconciliation_jobs_total[5m]))\n)) unless (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))) and on() (((sum(sum(rate(reconciliation_jobs_total[5m]))\n)) - (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))) or on() absent(sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))))",
+              "total_query": "sum(sum(rate(reconciliation_jobs_total[5m]))\n)"
             }
           }
         },
@@ -543,8 +543,8 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))) > 0.095",
-              "total_query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m]))))"
+              "error_query": "((sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) - (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))) or (((sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) unless (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))) and on() (((sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) - (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))) or on() absent(sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))))",
+              "total_query": "sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)"
             }
           }
         }

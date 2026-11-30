@@ -163,7 +163,7 @@ class ManifestRecordingRuleBuilder:
         # gets its budget from them, whatever its request-ratio kind; the
         # kind's canned rules are still written, for dashboards, but without
         # a budget, so no SLO has two.
-        own_queries = _has_own_queries(slo)
+        own_queries = has_own_queries(slo)
         canned_budget = not own_queries
 
         if kind == "availability":
@@ -203,7 +203,7 @@ class ManifestRecordingRuleBuilder:
         """
         objective = slo.target
         window = slo.window
-        # _has_own_queries guarantees total and one of good/bad.
+        # has_own_queries guarantees total and one of good/bad.
         # sum(): one series per (service, slo) whatever labels the author's
         # query leaves, so the ratio's `/` always matches exactly one pair.
         total = self._summed(slo.total_query)
@@ -933,7 +933,7 @@ def slo_value_series(manifest: ReliabilityManifest) -> list[tuple[str, str]]:
     for slo in manifest.get_standard_slos():
         kind = slo_kind(slo)
         if kind in CANNED_RATIO_RECORDS:
-            record = OWN_QUERY_RATIO_RECORD if _has_own_queries(slo) else CANNED_RATIO_RECORDS[kind]
+            record = OWN_QUERY_RATIO_RECORD if has_own_queries(slo) else CANNED_RATIO_RECORDS[kind]
         elif kind == "throughput":
             record = THROUGHPUT_COMPLIANCE_RECORD
         else:
@@ -970,7 +970,7 @@ def prometheus_le(value: float) -> str:
     return f"{mantissa}e{'+' if exponent >= 0 else '-'}{abs(exponent):02d}"
 
 
-def _has_own_queries(slo: SLODefinition) -> bool:
+def has_own_queries(slo: SLODefinition) -> bool:
     """True when the SLO declares its own total query and a good or bad one.
 
     nthlayer-common fills these from OpenSLO's ratioMetric or the legacy
@@ -1036,7 +1036,7 @@ def _budget_skip_reason(slo: SLODefinition) -> str | None:
     # "under 200ms", opensrm-8jpp) or to 500ms (a legacy SLO that declares
     # no threshold_ms). A budget on a guessed bound is confidently
     # wrong. An SLO with its own queries carries its bound in the good query.
-    if slo_kind(slo) == "latency" and slo.threshold_ms is None and not _has_own_queries(slo):
+    if slo_kind(slo) == "latency" and slo.threshold_ms is None and not has_own_queries(slo):
         return "latency_bound_not_declared"
     return None
 

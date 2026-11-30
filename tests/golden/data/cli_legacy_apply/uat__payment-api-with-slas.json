@@ -1410,7 +1410,7 @@
           "objective": 99.9,
           "sli": {
             "events": {
-              "error_query": "sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m]))",
+              "error_query": "((sum(rate(http_requests_total{service=\"payment-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))) or (((sum(rate(http_requests_total{service=\"payment-api\"}[5m]))) unless (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))) and on() (((sum(rate(http_requests_total{service=\"payment-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))) or on() absent(sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))))",
               "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))"
             }
           }

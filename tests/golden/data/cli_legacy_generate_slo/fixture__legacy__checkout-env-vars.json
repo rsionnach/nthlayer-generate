@@ -41,7 +41,7 @@
           "objective": 99.95,
           "sli": {
             "events": {
-              "error_query": "(sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)) - ((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[5m]))\n)) or (0 * (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n))))",
+              "error_query": "(sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)) - ((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[5m]))\n)) or on() (0 * (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n))))",
               "total_query": "sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)"
             }
           }

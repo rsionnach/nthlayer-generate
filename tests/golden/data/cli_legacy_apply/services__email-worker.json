@@ -1208,7 +1208,7 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "(sum(rate(job_total{service=\"email-worker\"}[5m]))) - ((sum(rate(job_success_total{service=\"email-worker\"}[5m]))) or (0 * (sum(rate(job_total{service=\"email-worker\"}[5m])))))",
+              "error_query": "(sum(rate(job_total{service=\"email-worker\"}[5m]))) - ((sum(rate(job_success_total{service=\"email-worker\"}[5m]))) or on() (0 * (sum(rate(job_total{service=\"email-worker\"}[5m])))))",
               "total_query": "sum(rate(job_total{service=\"email-worker\"}[5m]))"
             }
           }

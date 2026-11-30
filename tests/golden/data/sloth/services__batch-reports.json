@@ -88,7 +88,7 @@
       "objective": 95.0,
       "sli": {
         "events": {
-          "error_query": "(sum(rate(reports_generated_total{service=\"batch-reports\"}[5m]))) - ((sum(rate(reports_generated_total{service=\"batch-reports\",status=\"success\"}[5m]))) or (0 * (sum(rate(reports_generated_total{service=\"batch-reports\"}[5m])))))",
+          "error_query": "(sum(rate(reports_generated_total{service=\"batch-reports\"}[5m]))) - ((sum(rate(reports_generated_total{service=\"batch-reports\",status=\"success\"}[5m]))) or on() (0 * (sum(rate(reports_generated_total{service=\"batch-reports\"}[5m])))))",
           "total_query": "sum(rate(reports_generated_total{service=\"batch-reports\"}[5m]))"
         }
       }

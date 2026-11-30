@@ -33,7 +33,7 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "(sum(sum(rate(reconciliation_jobs_total[5m]))\n)) - ((sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n)) or (0 * (sum(sum(rate(reconciliation_jobs_total[5m]))\n))))",
+              "error_query": "(sum(sum(rate(reconciliation_jobs_total[5m]))\n)) - ((sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n)) or on() (0 * (sum(sum(rate(reconciliation_jobs_total[5m]))\n))))",
               "total_query": "sum(sum(rate(reconciliation_jobs_total[5m]))\n)"
             }
           }
@@ -62,7 +62,7 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "(sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) - ((sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n)) or (0 * (sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n))))",
+              "error_query": "(sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) - ((sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n)) or on() (0 * (sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n))))",
               "total_query": "sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)"
             }
           }

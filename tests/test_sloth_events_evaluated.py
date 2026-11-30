@@ -314,12 +314,17 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
     _assert_error_ratio(_one_query_events(query), errors_only, 1.0)
 
 
-@pytest.mark.parametrize("number", ["100", "1e2", "0x64"])
+@pytest.mark.parametrize(
+    "number",
+    ["100", "1e2", "0x64", "(100)", "scalar(sum(rate(http_requests_total[5m])))", "time()"],
+)
 def test_a_number_on_one_side_is_not_a_good_total_ratio(number: str) -> None:
     # `sum(...) / 100` scales a series by a number: no total events to take
     # the good from. Its error query stays the numerator, as before. PromQL
     # number literals include scientific and hexadecimal forms (Prometheus
-    # "Querying basics", Float literals).
+    # "Querying basics", Float literals); scalar() and time() return a
+    # scalar too (Prometheus "Query functions"), and set operators such as
+    # `unless` take no scalar (Prometheus "Operators", Logical/set).
     query = f'sum(rate(http_requests_total{{status="200"}}[5m])) / {number}'
     events = _one_query_events(query)
     assert events["error_query"] == 'sum(rate(http_requests_total{status="200"}[5m]))'

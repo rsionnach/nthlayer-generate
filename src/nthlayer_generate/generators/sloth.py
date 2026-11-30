@@ -284,9 +284,19 @@ def _bad_events(good: str, total: str) -> str:
     return f"({matched}) or ((({total}) unless ({good})) and on() ({fill_applies}))"
 
 
-def _is_number(query: str) -> bool:
-    """A PromQL number literal: decimal, scientific, Inf/NaN, or hex."""
+# PromQL functions that return a scalar, not a vector (Prometheus "Query
+# functions"); `unless` and `absent` in _bad_events take only vectors.
+_SCALAR_FUNCTIONS = ("scalar(", "time(", "pi(")
+
+
+def _is_scalar(query: str) -> bool:
+    """A scalar side: a number literal (decimal, scientific, Inf/NaN or
+    hex), in parentheses or not, or a call to a scalar function."""
     text = query.strip()
+    while text.startswith("(") and text.endswith(")"):
+        text = text[1:-1].strip()
+    if text.startswith(_SCALAR_FUNCTIONS):
+        return True
     for parse in (float, lambda s: int(s, 0)):
         try:
             parse(text)
@@ -331,10 +341,10 @@ def _extract_error_query(availability_query: str) -> str:
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    if len(parts) == 2 and not any(_is_number(part) for part in parts):
+    if len(parts) == 2 and not any(_is_scalar(part) for part in parts):
         # Good over total: the bad events are total minus good. Returning the
         # numerator here made the good events Sloth's errors (opensrm-2no9).
-        # A number on either side scales a series; there is no total there.
+        # A scalar on either side scales a series; there is no total there.
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
     return parts[0].strip()

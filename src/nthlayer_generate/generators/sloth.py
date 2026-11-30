@@ -289,13 +289,26 @@ def _bad_events(good: str, total: str) -> str:
 _SCALAR_FUNCTIONS = ("scalar(", "time(", "pi(")
 
 
+# Characters of an expression built from decimal numbers alone.
+_NUMBER_ARITHMETIC = frozenset("0123456789.eE+-*/%^()")
+
+
 def _is_scalar(query: str) -> bool:
     """A scalar side: a number literal (decimal, scientific, Inf/NaN or
-    hex), in parentheses or not, or a call to a scalar function."""
-    text = query.strip()
+    hex), arithmetic of decimal numbers, or one starting with a call to a
+    scalar function, read with comments and whitespace removed.
+
+    Textual, not a parse: a vector that starts with a scalar function
+    (``time() - x``) also reads as a scalar, which only keeps the
+    numerator fallback, as before opensrm-2no9.
+    """
+    lines = (line.split("#", 1)[0] for line in query.splitlines())
+    text = "".join("".join(lines).split())
     while text.startswith("(") and text.endswith(")"):
-        text = text[1:-1].strip()
+        text = text[1:-1]
     if text.startswith(_SCALAR_FUNCTIONS):
+        return True
+    if text and set(text) <= _NUMBER_ARITHMETIC:
         return True
     for parse in (float, lambda s: int(s, 0)):
         try:

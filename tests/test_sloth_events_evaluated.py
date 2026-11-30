@@ -316,7 +316,17 @@ def test_one_query_with_no_good_events_is_every_event_bad() -> None:
 
 @pytest.mark.parametrize(
     "number",
-    ["100", "1e2", "0x64", "(100)", "scalar(sum(rate(http_requests_total[5m])))", "time()"],
+    [
+        "100",
+        "1e2",
+        "0x64",
+        "(100)",
+        "scalar(sum(rate(http_requests_total[5m])))",
+        "time()",
+        "scalar (sum(rate(http_requests_total[5m])))",
+        "100  # per cent",
+        "(1) + (2)",
+    ],
 )
 def test_a_number_on_one_side_is_not_a_good_total_ratio(number: str) -> None:
     # `sum(...) / 100` scales a series by a number: no total events to take

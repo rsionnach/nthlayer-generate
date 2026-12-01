@@ -5,14 +5,14 @@
       "name": "refund-triage_health_metrics",
       "rules": [
         {
-          "expr": "sum(rate(ai_gate_decisions_total{service=\"refund-triage\"}[5m]))",
+          "expr": "sum(rate(nthlayer_decisions_total{service=\"refund-triage\"}[5m]))",
           "labels": {
             "service": "refund-triage"
           },
           "record": "service:ai_gate_decisions:rate5m"
         },
         {
-          "expr": "avg(ai_gate_confidence_score{service=\"refund-triage\"})",
+          "expr": "avg(nthlayer_decision_confidence{service=\"refund-triage\"})",
           "labels": {
             "service": "refund-triage"
           },

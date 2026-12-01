@@ -16,15 +16,14 @@ shape (``input_series``, expanding notation, ``promql_expr_test``,
 ``exp_samples``) is the Prometheus "Unit testing for rules" documentation.
 An expression test with no ``exp_samples`` expects no sample at all.
 
-The AI-gate source series (``ai_gate_decisions_total`` with ``reversed``,
-``confidence_bucket`` and ``outcome`` labels, and the
-``ai_gate_feedback_latency_seconds`` histogram) have no exposition document
-to copy: the series here are the ones the generated rules select, with the
-label values those rules do NOT select (``reversed="false"``,
-``outcome="correct"``) chosen as the plain opposites. opensrm/spec/v1
-§11.5's example reads a separate ``ai_gate_reversals_total`` counter, and
-nthlayer-common's THRESHOLD_SERIES names ``gen_ai_feedback_latency_seconds``;
-neither difference is settled here.
+The AI-gate source series are named by OPENSRM-TELEMETRY-ADDENDUM-v2 §4.5
+(opensrm-wo62.3.1): ``nthlayer_decisions_total`` and its own
+``nthlayer_reversals_total`` counter (Rob's ruling: not a ``reversed`` label),
+and the ``nthlayer_feedback_latency_seconds`` histogram, each with
+``service`` (N3). high_confidence_failure still reads the pre-A1
+``ai_gate_decisions_total`` with ``confidence_bucket`` and ``outcome``
+labels until opensrm-9v3o; the label values those rules do NOT select
+(``outcome="correct"``, ``confidence_bucket="low"``) are the plain opposites.
 """
 
 from __future__ import annotations
@@ -170,31 +169,22 @@ RATIOS = {
     ),
     "reversal_rate": Ratio(
         AI_GATE,
-        (
-            _counter(
-                'ai_gate_decisions_total{service="fraud-detector",reversed="false",'
-                'confidence_bucket="high",outcome="correct"}',
-                50,
-            ),
-        ),
+        (_counter('nthlayer_decisions_total{service="fraud-detector"}', 50),),
         {"ai_gate:reversal_rate:ratio": 0},
-        failures=(
-            'ai_gate_decisions_total{service="fraud-detector",reversed="true",'
-            'confidence_bucket="high",outcome="incorrect"}'
-        ),
+        failures='nthlayer_reversals_total{service="fraud-detector"}',
     ),
     "high_confidence_failure": Ratio(
         AI_GATE,
         (
             _counter(
-                'ai_gate_decisions_total{service="fraud-detector",reversed="false",'
+                'ai_gate_decisions_total{service="fraud-detector",'
                 'confidence_bucket="high",outcome="correct"}',
                 50,
             ),
         ),
         {"ai_gate:high_confidence_failure:ratio": 0},
         failures=(
-            'ai_gate_decisions_total{service="fraud-detector",reversed="true",'
+            'ai_gate_decisions_total{service="fraud-detector",'
             'confidence_bucket="high",outcome="incorrect"}'
         ),
     ),
@@ -203,12 +193,12 @@ RATIOS = {
         AI_GATE,
         (
             _counter(
-                'ai_gate_feedback_latency_seconds_bucket{service="fraud-detector",le="3600.0"}', 10
+                'nthlayer_feedback_latency_seconds_bucket{service="fraud-detector",le="3600.0"}', 10
             ),
             _counter(
-                'ai_gate_feedback_latency_seconds_bucket{service="fraud-detector",le="+Inf"}', 10
+                'nthlayer_feedback_latency_seconds_bucket{service="fraud-detector",le="+Inf"}', 10
             ),
-            _counter('ai_gate_feedback_latency_seconds_count{service="fraud-detector"}', 10),
+            _counter('nthlayer_feedback_latency_seconds_count{service="fraud-detector"}', 10),
         ),
         {
             "ai_gate:feedback_latency:bucket": 1,
@@ -304,11 +294,12 @@ def test_no_request_under_the_bound_is_zero_latency_compliance() -> None:
 
 
 def test_ai_gate_ratios_count_reversals_and_confident_failures() -> None:
-    # 50 decisions a minute: 5 reversed, and of the 20 high-confidence ones
-    # 4 were wrong.
-    def decisions(reversed_: str, bucket: str, outcome: str, per_minute: int) -> dict[str, str]:
+    # 50 decisions a minute, 5 of them reversed (§4.5's two counters); and,
+    # on the pre-A1 series high_confidence_failure still reads, of the 20
+    # high-confidence decisions 4 were wrong.
+    def pre_a1(bucket: str, outcome: str, per_minute: int) -> dict[str, str]:
         return _counter(
-            f'ai_gate_decisions_total{{service="fraud-detector",reversed="{reversed_}",'
+            f'ai_gate_decisions_total{{service="fraud-detector",'
             f'confidence_bucket="{bucket}",outcome="{outcome}"}}',
             per_minute,
         )
@@ -316,10 +307,12 @@ def test_ai_gate_ratios_count_reversals_and_confident_failures() -> None:
     _evaluate(
         _load(AI_GATE),
         [
-            decisions("false", "low", "correct", 29),
-            decisions("true", "low", "incorrect", 1),
-            decisions("false", "high", "correct", 16),
-            decisions("true", "high", "incorrect", 4),
+            _counter('nthlayer_decisions_total{service="fraud-detector"}', 50),
+            _counter('nthlayer_reversals_total{service="fraud-detector"}', 5),
+            pre_a1("low", "correct", 29),
+            pre_a1("low", "incorrect", 1),
+            pre_a1("high", "correct", 16),
+            pre_a1("high", "incorrect", 4),
         ],
         [
             _expect("sum(ai_gate:reversal_rate:ratio)", [_value(0.1)]),

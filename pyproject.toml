@@ -82,6 +82,8 @@ dependencies = [
     # threshold_ms from a plural indicators[] list (opensrm-wo62.4.24),
     # which the goldens pin. The AttributeError and TypeError catches at
     # the load boundaries stay until opensrm-wo62.4.29.
+    # 5.15.0 (opensrm-wo62.3.1): THRESHOLD_SERIES carries the A1 §4.5
+    # nthlayer_* names, which the judgment recording rules read.
     # Rule 10: the floor is the installed sibling, so bump it on every
     # nthlayer-common release, patches included; the floor guard fails until
     # you do.
@@ -90,7 +92,7 @@ dependencies = [
     # (`nthlayer-generate migrate-manifest`), not the bare `nthlayer` that
     # another package may own; the opensrm_v1 conversion it points at landed in
     # 5.3.0 (opensrm-pnmv).
-    "nthlayer-common>=5.14.0,<6.0.0",
+    "nthlayer-common>=5.15.0,<6.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",
     "pydantic-settings>=2.2.1,<3.0.0",

@@ -138,6 +138,34 @@ $ nthlayer validate service.yaml --policies policies.yaml
 
 ---
 
+## ⚠️ Upgrading to 5.0.0: judgment rules read the `nthlayer_*` series
+
+The AI-gate recording rules now read the Prometheus series OpenSRM's
+Telemetry Addendum (A1 §4.5) names, the same ones nthlayer-workers reads.
+There is no fallback: **export the new names**, or these rules read no data
+and their `SLONotEvaluable` alerts fire (opensrm-wo62.3.1).
+
+| Quantity | Rules read before | Rules read now |
+|---|---|---|
+| Decisions | `ai_gate_decisions_total` | `nthlayer_decisions_total` |
+| Reversals | `ai_gate_decisions_total{reversed="true"}` | `nthlayer_reversals_total`, a counter of its own |
+| Decision confidence | `ai_gate_confidence_score` | `nthlayer_decision_confidence` |
+| Expected calibration error | `ai_gate_calibration_error` | `nthlayer_calibration_ece` |
+| Brier score | `ai_gate_calibration_brier` | `nthlayer_calibration_brier` |
+| Feedback latency | `ai_gate_feedback_latency_seconds` | `nthlayer_feedback_latency_seconds` |
+
+Labels are unchanged, and every series carries `service`. Two things do NOT
+change:
+
+- **Recording-rule output names** (`ai_gate:...`, `service:ai_gate_...`) stay
+  as they are, so dashboards and alerts that read them keep working.
+- **`high_confidence_failure`** still reads `ai_gate_decisions_total` with its
+  `confidence_bucket` and `outcome` labels. A1 redefines it over outcomes, which
+  is a later change; keep exporting that series while you use it.
+
+The calibration and feedback-latency names come from `nthlayer-common`
+5.15.0's `THRESHOLD_SERIES`.
+
 ## ⚠️ Upgrading: `validate --registry-dir` reports a registry manifest that does not load
 
 A manifest in the registry directory that failed to load used to be left out

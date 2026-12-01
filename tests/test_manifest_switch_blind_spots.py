@@ -74,6 +74,7 @@ API_CRITICAL = EX / "opensrm" / "api-critical.reliability.yaml"  # f252974
 LEGACY_WITH_DEPS = EX / "services" / "payment-api-with-deps.yaml"  # 0331eff
 V2_API_FULL = OPENSRM / "spec" / "v2" / "examples" / "migration" / "api-full-v2.yaml"  # 0530688
 
+
 def load(path: Path) -> Any:
     """Load *path* with nthlayer-common's loader, which every consumer now uses."""
     from nthlayer_common.manifest import load_manifest
@@ -695,7 +696,9 @@ def test_sloth_availability_sli_does_not_depend_on_an_explicit_type(tmp_path: Pa
     # Documented availability form (docs-site/commands/generate-slo.md): an
     # events SLI whose total_query is the ratio's denominator.
     query = _read(UAT_SRM)["spec"]["slos"]["availability"]["indicator"]["query"]
-    assert explicit["availability"]["total_query"].strip() == query.split("/")[1].strip()
+    # Its range is Sloth's per-window variable (opensrm-t6rb).
+    denominator = query.split("/")[1].strip().replace("[5m]", "[{{.window}}]")
+    assert explicit["availability"]["total_query"].strip() == denominator
 
 
 def test_sloth_latency_sli_with_and_without_an_explicit_type(tmp_path: Path) -> None:

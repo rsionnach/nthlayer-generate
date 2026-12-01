@@ -101,6 +101,21 @@ def generate_sloth_from_manifest(
                     )
                     continue
             sloth_slo = _convert_slo_definition_to_sloth(slo, manifest)
+            # Sloth reads each query over each of its windows, and refuses
+            # one with no {{.window}} (opensrm-t6rb): every range is the
+            # window. An SLO left with a query that has no range to template
+            # (none at all, only subqueries, or empty) is one Sloth rejects.
+            events = sloth_slo["sli"]["events"]
+            for key in ("error_query", "total_query"):
+                events[key] = _window_templated(events[key])
+            if not all(_WINDOW in events[key] for key in ("error_query", "total_query")):
+                logger.warning(
+                    "sloth_slo_skipped",
+                    slo=slo.name,
+                    manifest=manifest.name,
+                    reason="no_window_range",
+                )
+                continue
             slos.append(sloth_slo)
 
         if not slos:
@@ -387,6 +402,73 @@ def _top_level(query: str, *, brackets: bool = True) -> str:
     return "".join(out)
 
 
+# Sloth's per-window range variable. Sloth rejects an events query that does
+# not contain it (pkg/common/validation/slo.go, isValidSLIQueryTemplate, matched
+# by `{{ *\.window *}}`), and substitutes each SLI window for it when it builds
+# its multi-window, multi-burn-rate rules.
+_WINDOW = "{{.window}}"
+
+# PromQL duration units (Prometheus "Querying basics", Time durations).
+_DURATION_UNITS = ("ms", "s", "m", "h", "d", "w", "y")
+
+
+def _is_duration(text: str) -> bool:
+    """Whether ``text`` is a PromQL duration: one or more number-unit pairs,
+    largest unit first, such as ``5m``, ``1h30m`` or ``500ms``."""
+    if not text:
+        return False
+    i = 0
+    while i < len(text):
+        start = i
+        while i < len(text) and text[i].isdigit():
+            i += 1
+        if i == start:
+            return False
+        unit = next((u for u in _DURATION_UNITS if text.startswith(u, i)), None)
+        if unit is None:
+            return False
+        i += len(unit)
+    return True
+
+
+def _window_templated(query: str) -> str:
+    """``query`` with every range-vector duration (``[5m]``) as ``[{{.window}}]``.
+
+    Only a bracket outside any quoted string or ``#`` comment is a range;
+    one in a label value (``status=~"[45].."``) is text. A subquery range
+    (``[1h:5m]``) is not a range-vector duration and stays as written.
+    """
+    out: list[str] = []
+    quote = ""
+    comment = False
+    escaped = False
+    i = 0
+    while i < len(query):
+        char = query[i]
+        if comment:
+            comment = char != "\n"
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\" and quote != "`":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in "\"'`":
+            quote = char
+        elif char == "#":
+            comment = True
+        elif char == "[":
+            close = query.find("]", i)
+            if close != -1 and _is_duration(query[i + 1 : close].strip()):
+                out.append(f"[{_WINDOW}]")
+                i = close + 1
+                continue
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
 def _has_top_level_operator(query: str) -> bool:
     """Whether a binary operator binds the whole of ``query``, so that the
     split at ``/`` cut through a larger expression (``G / T * 100``)."""
@@ -446,14 +528,12 @@ def _canned_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[st
     if slo_kind(slo) == "latency":
         # budget_skip_reason passed, so threshold_ms is declared.
         le = prometheus_le((slo.threshold_ms or 0) / 1000)
-        total = f'sum(rate(http_request_duration_seconds_count{{service="{service}"}}[5m]))'
-        fast = (
-            f'sum(rate(http_request_duration_seconds_bucket{{service="{service}",le="{le}"}}[5m]))'
-        )
+        total = f'sum(rate(http_request_duration_seconds_count{{service="{service}"}}[{_WINDOW}]))'
+        fast = f'sum(rate(http_request_duration_seconds_bucket{{service="{service}",le="{le}"}}[{_WINDOW}]))'
         return {"events": {"error_query": _bad_events(fast, total), "total_query": total}}
-    total = f'sum(rate(http_requests_total{{service="{service}"}}[5m]))'
+    total = f'sum(rate(http_requests_total{{service="{service}"}}[{_WINDOW}]))'
     # No 5xx series yet (no failure since the exporter started) is zero bad.
-    errors = f'sum(rate(http_requests_total{{service="{service}",status=~"5.."}}[5m]))'
+    errors = f'sum(rate(http_requests_total{{service="{service}",status=~"5.."}}[{_WINDOW}]))'
     return {"events": {"error_query": f"({errors} or (0 * {total}))", "total_query": total}}
 
 

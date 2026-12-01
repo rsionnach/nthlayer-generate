@@ -155,7 +155,9 @@ class TestGenerateSlothFromManifest:
                     target=99.9,
                     window="30d",
                     slo_type="availability",
-                    indicator_query="http_requests{service='${service}',team='${team}'}",
+                    # A range to template: Sloth refuses a query without one
+                    # (opensrm-t6rb).
+                    indicator_query="rate(http_requests{service='${service}',team='${team}'}[5m])",
                 ),
             ],
         )
@@ -191,7 +193,7 @@ class TestLatencySloWithoutQuery:
         slos = {s["name"]: s for s in yaml.safe_load(result.output_file.read_text())["slos"]}
         events = slos["latency-p95"]["sli"]["events"]
         assert events["total_query"] == (
-            'sum(rate(http_request_duration_seconds_count{service="auth-api"}[5m]))'
+            'sum(rate(http_request_duration_seconds_count{service="auth-api"}[{{.window}}]))'
         )
         assert (
             'http_request_duration_seconds_bucket{service="auth-api",le="0.2"}'

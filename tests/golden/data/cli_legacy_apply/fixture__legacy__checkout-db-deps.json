@@ -913,8 +913,8 @@
           "objective": 99.95,
           "sli": {
             "events": {
-              "error_query": "((sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[5m]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[5m]))\n))) or (((sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[5m]))\n)) unless (sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[5m]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[5m]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[5m]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[5m]))\n))))",
-              "total_query": "sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[5m]))\n)"
+              "error_query": "((sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[{{.window}}]))\n))) or (((sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[{{.window}}]))\n)) unless (sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"checkout-db-deps\",status!~\"5..\"}[{{.window}}]))\n))))",
+              "total_query": "sum(sum(rate(http_requests_total{service=\"checkout-db-deps\"}[{{.window}}]))\n)"
             }
           }
         }

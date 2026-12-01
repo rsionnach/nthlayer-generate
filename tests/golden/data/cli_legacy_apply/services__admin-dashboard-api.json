@@ -255,8 +255,8 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "sum(rate(http_requests_total{service=\"admin-dashboard-api\",code=~\"5..\"}[5m]))",
-              "total_query": "sum(rate(http_requests_total{service=\"admin-dashboard-api\"}[5m]))"
+              "error_query": "sum(rate(http_requests_total{service=\"admin-dashboard-api\",code=~\"5..\"}[{{.window}}]))",
+              "total_query": "sum(rate(http_requests_total{service=\"admin-dashboard-api\"}[{{.window}}]))"
             }
           }
         },
@@ -284,8 +284,8 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"admin-dashboard-api\"}[5m])\n)\n > 1.0",
-              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"admin-dashboard-api\"}[5m])\n)\n)"
+              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"admin-dashboard-api\"}[{{.window}}])\n)\n > 1.0",
+              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"admin-dashboard-api\"}[{{.window}}])\n)\n)"
             }
           }
         }

@@ -41,8 +41,8 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "((sum(rate(http_requests_total{service=\"search-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))) or (((sum(rate(http_requests_total{service=\"search-api\"}[5m]))) unless (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))) and on() (((sum(rate(http_requests_total{service=\"search-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))) or on() absent(sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m])))))",
-              "total_query": "sum(rate(http_requests_total{service=\"search-api\"}[5m]))"
+              "error_query": "((sum(rate(http_requests_total{service=\"search-api\"}[{{.window}}]))) - (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[{{.window}}])))) or (((sum(rate(http_requests_total{service=\"search-api\"}[{{.window}}]))) unless (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[{{.window}}])))) and on() (((sum(rate(http_requests_total{service=\"search-api\"}[{{.window}}]))) - (sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[{{.window}}])))) or on() absent(sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[{{.window}}])))))",
+              "total_query": "sum(rate(http_requests_total{service=\"search-api\"}[{{.window}}]))"
             }
           }
         },
@@ -78,8 +78,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"search-api\"}[5m])\n)\n > 0.3",
-              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"search-api\"}[5m])\n)\n)"
+              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"search-api\"}[{{.window}}])\n)\n > 0.3",
+              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"search-api\"}[{{.window}}])\n)\n)"
             }
           }
         },
@@ -115,8 +115,8 @@
           "objective": 99.9,
           "sli": {
             "events": {
-              "error_query": "(sum(rate(http_requests_total{service=\"search-api\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"search-api\"}[5m]))))",
-              "total_query": "sum(rate(http_requests_total{service=\"search-api\"}[5m]))"
+              "error_query": "(sum(rate(http_requests_total{service=\"search-api\",status=~\"5..\"}[{{.window}}])) or (0 * sum(rate(http_requests_total{service=\"search-api\"}[{{.window}}]))))",
+              "total_query": "sum(rate(http_requests_total{service=\"search-api\"}[{{.window}}]))"
             }
           }
         },
@@ -152,8 +152,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[5m])))))",
-              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))"
+              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[{{.window}}])))) or (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[{{.window}}])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[{{.window}}])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"0.8\"}[{{.window}}])))))",
+              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))"
             }
           }
         },
@@ -189,8 +189,8 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[5m])))))",
-              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[5m]))"
+              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[{{.window}}])))) or (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[{{.window}}])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[{{.window}}])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"search-api\",le=\"2.0\"}[{{.window}}])))))",
+              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"search-api\"}[{{.window}}]))"
             }
           }
         }

@@ -1128,8 +1128,8 @@
           "objective": 99.95,
           "sli": {
             "events": {
-              "error_query": "sum(rate(http_requests{service=\"payment-api\",code=~\"5..\"}[5m]))",
-              "total_query": "sum(rate(http_requests{service=\"payment-api\"}[5m]))"
+              "error_query": "sum(rate(http_requests{service=\"payment-api\",code=~\"5..\"}[{{.window}}]))",
+              "total_query": "sum(rate(http_requests{service=\"payment-api\"}[{{.window}}]))"
             }
           }
         },
@@ -1165,8 +1165,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])\n)\n > 0.5",
-              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])\n)\n)"
+              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])\n)\n > 0.5",
+              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])\n)\n)"
             }
           }
         },
@@ -1202,8 +1202,8 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[5m])))))",
-              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[5m]))"
+              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[{{.window}}])))) or (((sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[{{.window}}]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[{{.window}}])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[{{.window}}])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"1.0\"}[{{.window}}])))))",
+              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"payment-api\"}[{{.window}}]))"
             }
           }
         }

@@ -41,8 +41,8 @@
           "objective": 99.9,
           "sli": {
             "events": {
-              "error_query": "((sum(rate(http_requests_total{service=\"payment-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))) or (((sum(rate(http_requests_total{service=\"payment-api\"}[5m]))) unless (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))) and on() (((sum(rate(http_requests_total{service=\"payment-api\"}[5m]))) - (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))) or on() absent(sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m])))))",
-              "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))"
+              "error_query": "((sum(rate(http_requests_total{service=\"payment-api\"}[{{.window}}]))) - (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[{{.window}}])))) or (((sum(rate(http_requests_total{service=\"payment-api\"}[{{.window}}]))) unless (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[{{.window}}])))) and on() (((sum(rate(http_requests_total{service=\"payment-api\"}[{{.window}}]))) - (sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[{{.window}}])))) or on() absent(sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[{{.window}}])))))",
+              "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[{{.window}}]))"
             }
           }
         },
@@ -78,8 +78,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "histogram_quantile(0.95,\n  sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])) by (le)\n)\n > 0.099",
-              "total_query": "sum(rate(0.95,\n  sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])) by (le)\n)\n)"
+              "error_query": "histogram_quantile(0.95,\n  sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])) by (le)\n)\n > 0.099",
+              "total_query": "sum(rate(0.95,\n  sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])) by (le)\n)\n)"
             }
           }
         }

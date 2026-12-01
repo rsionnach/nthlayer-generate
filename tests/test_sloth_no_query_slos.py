@@ -12,7 +12,8 @@ writes error_rate targets as maxima (``0.01``) and latency targets as bounds
 (``200``), which budget_skip_reason refuses; the OpenSRM spec's v2
 api-full-v2.yaml declares a latency SLO with no threshold_ms and a
 throughput SLO; ai-gate's reversal_rate is a judgment SLO, its target
-also set to 60 in one case. The agreement test reads every manifest the golden corpus
+also set to 60 in one case;
+checkout-service's legacy success_ratio SLO is set to 0.999. The agreement test reads every manifest the golden corpus
 generates from.
 """
 
@@ -44,11 +45,12 @@ API_BASIC = EXAMPLES / "opensrm" / "api-basic.reliability.yaml"
 STREAM = EXAMPLES / "opensrm" / "stream.reliability.yaml"
 API_FULL_V2 = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
 AI_GATE = EXAMPLES / "opensrm" / "ai-gate.reliability.yaml"
+CHECKOUT = EXAMPLES / "services" / "checkout-service.yaml"
 EVENT = "sloth_slo_skipped"
 
 
 def test_the_fixtures_exist() -> None:
-    for path in (API_BASIC, STREAM, API_FULL_V2, AI_GATE):
+    for path in (API_BASIC, STREAM, API_FULL_V2, AI_GATE, CHECKOUT):
         assert path.is_file(), path
 
 
@@ -57,7 +59,11 @@ def _load(path: Path) -> ReliabilityManifest:
 
 
 def _generate(manifest: ReliabilityManifest, out: Path) -> tuple[set[str], list[dict[str, Any]]]:
-    """The SLO names in the Sloth spec, and the skip events logged."""
+    """The SLO names in the Sloth spec, and every warning logged.
+
+    Every warning, not only the skip events: the "has no indicator_query"
+    warning this bead removed must not come back for a canned SLO.
+    """
     with structlog.testing.capture_logs() as logs:
         result = generate_sloth_from_manifest(manifest, out)
     assert result.success, result.error
@@ -65,7 +71,7 @@ def _generate(manifest: ReliabilityManifest, out: Path) -> tuple[set[str], list[
     if result.output_file is not None:
         spec = yaml.safe_load(result.output_file.read_text(encoding="utf-8"))
         names = {s["name"] for s in spec["slos"]}
-    return names, [entry for entry in logs if entry["event"] == EVENT]
+    return names, [entry for entry in logs if entry["log_level"] == "warning"]
 
 
 @pytest.mark.parametrize(
@@ -132,7 +138,29 @@ def test_a_judgment_slo_is_left_out_whatever_its_target(
     names, events = _generate(manifest, tmp_path)
     assert "reversal_rate" not in names
     assert "reversal_rate" not in _budgeted_slos(manifest)
-    assert {e["slo"]: e["reason"] for e in events}["reversal_rate"] == "judgment_slo"
+    skips = {e["slo"]: e["reason"] for e in events if e["event"] == EVENT}
+    assert skips["reversal_rate"] == "judgment_slo"
+
+
+def test_an_slo_with_its_own_queries_is_not_screened(tmp_path: Path) -> None:
+    # The screen applies only to an SLO with no query at all; one with its
+    # own good and total queries keeps them, whatever its target. Here
+    # checkout-service's legacy success_ratio SLO (good and total, no
+    # indicator query) at a target of 0.999: the recording rules give it no
+    # budget (budget_skip_reason), yet Sloth keeps it, as it has since
+    # opensrm-2no9. That mismatch is filed separately; this pins that the
+    # no-query screen does not reach it.
+    shipped = _load(CHECKOUT)
+    slos = [
+        dataclasses.replace(s, target=0.999) if s.name == "availability" else s
+        for s in shipped.slos
+    ]
+    manifest = dataclasses.replace(shipped, slos=slos)
+    (slo,) = [s for s in manifest.slos if s.name == "availability"]
+    assert has_own_queries(slo) and not slo.indicator_query
+    names, warnings = _generate(manifest, tmp_path)
+    assert "availability" in names
+    assert [w for w in warnings if w["event"] == EVENT] == []
 
 
 def _sloth_events(manifest: ReliabilityManifest, out: Path) -> dict[str, Any]:
@@ -189,7 +217,18 @@ def _loadable_cases() -> list[tuple[str, Path]]:
 
 
 LOADABLE = _loadable_cases()
-assert LOADABLE
+# The corpus manifests common refuses (v2 files that are not one service's
+# manifest, or that this parser does not read); pinned so the agreement test
+# cannot quietly cover fewer manifests.
+REFUSED = {
+    "v2__minimal",
+    "v2__service-manifest-full",
+    "v2__services__ai-gate",
+    "v2__services__api",
+    "v2__template-extension",
+    "v2__x-service-type",
+}
+assert {case_id for case_id, _ in CASES} - {case_id for case_id, _ in LOADABLE} == REFUSED
 
 
 @pytest.mark.parametrize(("case_id", "path"), LOADABLE, ids=[i for i, _ in LOADABLE])

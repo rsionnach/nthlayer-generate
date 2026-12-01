@@ -135,8 +135,34 @@ def test_a_judgment_slo_is_left_out_whatever_its_target(
     assert {e["slo"]: e["reason"] for e in events}["reversal_rate"] == "judgment_slo"
 
 
+def _sloth_events(manifest: ReliabilityManifest, out: Path) -> dict[str, Any]:
+    result = generate_sloth_from_manifest(manifest, out)
+    assert result.success and result.output_file is not None, result.error
+    spec = yaml.safe_load(result.output_file.read_text(encoding="utf-8"))
+    return {s["name"]: s["sli"]["events"] for s in spec["slos"]}
+
+
+@pytest.mark.parametrize("blank", [" ", "\n", "\t \n"], ids=["space", "newline", "mixed"])
+def test_a_blank_indicator_query_is_no_query(blank: str, tmp_path: Path) -> None:
+    # A YAML `query: " "` (or a block scalar left empty) is a string, so
+    # common keeps it; it holds no PromQL. The recording rules budget the
+    # SLO from its canned series, and so must Sloth; latency (target 200, a
+    # bound) stays left out, blank or not.
+    shipped = _load(API_BASIC)
+    slos = [dataclasses.replace(s, indicator_query=blank) for s in shipped.slos]
+    blanked = dataclasses.replace(shipped, slos=slos)
+    canned = _sloth_events(shipped, tmp_path / "shipped")
+    assert set(canned) == {"availability"}
+    assert canned["availability"]["error_query"] and canned["availability"]["total_query"]
+    assert _sloth_events(blanked, tmp_path / "blank") == canned
+
+
 def _no_query_slos(manifest: ReliabilityManifest) -> set[str]:
-    return {s.name for s in manifest.slos if not s.indicator_query and not has_own_queries(s)}
+    return {
+        s.name
+        for s in manifest.slos
+        if not (s.indicator_query or "").strip() and not has_own_queries(s)
+    }
 
 
 def _budgeted_slos(manifest: ReliabilityManifest) -> set[str]:

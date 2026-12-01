@@ -86,7 +86,8 @@ def generate_sloth_from_manifest(
                     manifest.name,
                 )
                 continue
-            if not slo.indicator_query and not has_own_queries(slo):
+            # A blank query is no query (opensrm-u8l4 edge-cases).
+            if not (slo.indicator_query or "").strip() and not has_own_queries(slo):
                 reason = _canned_skip_reason(slo)
                 if reason is not None:
                     # No query to read and no canned series the recording
@@ -186,7 +187,7 @@ def _convert_slo_definition_to_sloth(
     # them (the generate loop has already left out SLOs without those).
     if has_own_queries(slo):
         sli = _own_query_events(slo, manifest)
-    elif not query:
+    elif not query.strip():
         sli = _canned_events(slo, manifest)
     else:
         sli = convert_indicator_to_sli(indicator)

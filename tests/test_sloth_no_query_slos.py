@@ -13,7 +13,8 @@ writes error_rate targets as maxima (``0.01``) and latency targets as bounds
 api-full-v2.yaml declares a latency SLO with no threshold_ms and a
 throughput SLO; ai-gate's reversal_rate is a judgment SLO, its target
 also set to 60 in one case;
-checkout-service's legacy success_ratio SLO is set to 0.999. The agreement test reads every manifest the golden corpus
+checkout-service's legacy success_ratio SLO is set to 0.999. The uat
+payment-api.reliability.yaml latency-p95 is shipped as is. The agreement test reads every manifest the golden corpus
 generates from.
 """
 
@@ -36,6 +37,7 @@ from nthlayer_common.manifest import (
 
 from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
 from nthlayer_generate.recording_rules.manifest_builder import (
+    budget_skip_reason,
     build_recording_rules_from_manifest,
     has_own_queries,
 )
@@ -46,11 +48,12 @@ STREAM = EXAMPLES / "opensrm" / "stream.reliability.yaml"
 API_FULL_V2 = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
 AI_GATE = EXAMPLES / "opensrm" / "ai-gate.reliability.yaml"
 CHECKOUT = EXAMPLES / "services" / "checkout-service.yaml"
+UAT_PAYMENT_API = EXAMPLES / "uat" / "payment-api.reliability.yaml"
 EVENT = "sloth_slo_skipped"
 
 
 def test_the_fixtures_exist() -> None:
-    for path in (API_BASIC, STREAM, API_FULL_V2, AI_GATE, CHECKOUT):
+    for path in (API_BASIC, STREAM, API_FULL_V2, AI_GATE, CHECKOUT, UAT_PAYMENT_API):
         assert path.is_file(), path
 
 
@@ -160,6 +163,20 @@ def test_an_slo_with_its_own_queries_is_not_screened(tmp_path: Path) -> None:
     assert has_own_queries(slo) and not slo.indicator_query
     names, warnings = _generate(manifest, tmp_path)
     assert "availability" in names
+    assert [w for w in warnings if w["event"] == EVENT] == []
+
+
+def test_an_slo_with_an_indicator_query_is_not_screened(tmp_path: Path) -> None:
+    # The uat payment-api's latency-p95 declares an indicator query but no
+    # threshold_ms, so budget_skip_reason refuses it; the screen is for SLOs
+    # with no query at all, so Sloth keeps it on the indicator path (the
+    # mismatch with the recording rules is opensrm-h66s).
+    manifest = _load(UAT_PAYMENT_API)
+    (slo,) = [s for s in manifest.slos if s.name == "latency-p95"]
+    assert (slo.indicator_query or "").strip() and not has_own_queries(slo)
+    assert budget_skip_reason(slo) == "latency_bound_not_declared"
+    names, warnings = _generate(manifest, tmp_path)
+    assert "latency-p95" in names
     assert [w for w in warnings if w["event"] == EVENT] == []
 
 

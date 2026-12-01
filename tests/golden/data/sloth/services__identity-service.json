@@ -75,8 +75,8 @@
       "objective": 99.5,
       "sli": {
         "events": {
-          "error_query": "",
-          "total_query": ""
+          "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.2\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.2\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.2\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.2\"}[5m])))))",
+          "total_query": "sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))"
         }
       }
     },
@@ -112,8 +112,8 @@
       "objective": 98.0,
       "sli": {
         "events": {
-          "error_query": "",
-          "total_query": ""
+          "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.5\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.5\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.5\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.5\"}[5m])))))",
+          "total_query": "sum(rate(http_request_duration_seconds_count{service=\"identity-service\"}[5m]))"
         }
       }
     }

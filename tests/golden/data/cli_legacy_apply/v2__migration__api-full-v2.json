@@ -615,45 +615,8 @@
           "objective": 99.95,
           "sli": {
             "events": {
-              "error_query": "",
-              "total_query": ""
-            }
-          }
-        },
-        {
-          "alerting": {
-            "annotations": {
-              "summary": "SLO payment-api-latency for payment-api"
-            },
-            "labels": {
-              "service": "payment-api",
-              "tier": "critical"
-            },
-            "name": "PaymentApiPaymentApiLatency",
-            "page_alert": {
-              "annotations": {
-                "summary": "High error budget burn on payment-api"
-              },
-              "labels": {
-                "severity": "critical"
-              }
-            },
-            "ticket_alert": {
-              "annotations": {
-                "summary": "Error budget burn on payment-api"
-              },
-              "labels": {
-                "severity": "warning"
-              }
-            }
-          },
-          "description": "99% of requests under 200ms p99 over 30 days",
-          "name": "payment-api-latency",
-          "objective": 99.0,
-          "sli": {
-            "events": {
-              "error_query": "",
-              "total_query": ""
+              "error_query": "(sum(rate(http_requests_total{service=\"payment-api\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"payment-api\"}[5m]))))",
+              "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))"
             }
           }
         },
@@ -689,45 +652,8 @@
           "objective": 99.9,
           "sli": {
             "events": {
-              "error_query": "",
-              "total_query": ""
-            }
-          }
-        },
-        {
-          "alerting": {
-            "annotations": {
-              "summary": "SLO payment-api-throughput for payment-api"
-            },
-            "labels": {
-              "service": "payment-api",
-              "tier": "critical"
-            },
-            "name": "PaymentApiPaymentApiThroughput",
-            "page_alert": {
-              "annotations": {
-                "summary": "High error budget burn on payment-api"
-              },
-              "labels": {
-                "severity": "critical"
-              }
-            },
-            "ticket_alert": {
-              "annotations": {
-                "summary": "Error budget burn on payment-api"
-              },
-              "labels": {
-                "severity": "warning"
-              }
-            }
-          },
-          "description": "Sustains 1000 rps over a 1 hour window",
-          "name": "payment-api-throughput",
-          "objective": 99.0,
-          "sli": {
-            "events": {
-              "error_query": "",
-              "total_query": ""
+              "error_query": "(sum(rate(http_requests_total{service=\"payment-api\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"payment-api\"}[5m]))))",
+              "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))"
             }
           }
         }
@@ -744,11 +670,11 @@
       "backstage": 1,
       "dashboard": 1,
       "recording-rules": 20,
-      "slos": 4
+      "slos": 2
     },
     "service_name": "payment-api",
     "success": true,
-    "total_resources": 30
+    "total_resources": 28
   },
   "preamble": [],
   "stray": []

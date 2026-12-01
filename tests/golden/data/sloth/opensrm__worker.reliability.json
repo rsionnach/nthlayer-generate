@@ -30,66 +30,8 @@
       "objective": 99.9,
       "sli": {
         "events": {
-          "error_query": "",
-          "total_query": ""
-        }
-      }
-    },
-    {
-      "alerting": {
-        "annotations": {
-          "summary": "SLO throughput for email-sender"
-        },
-        "labels": {
-          "service": "email-sender",
-          "tier": "standard"
-        },
-        "name": "EmailSenderThroughput",
-        "ticket_alert": {
-          "annotations": {
-            "summary": "Error budget burn on email-sender"
-          },
-          "labels": {
-            "severity": "warning"
-          }
-        }
-      },
-      "description": "Sustained processing rate",
-      "name": "throughput",
-      "objective": 100.0,
-      "sli": {
-        "events": {
-          "error_query": "",
-          "total_query": ""
-        }
-      }
-    },
-    {
-      "alerting": {
-        "annotations": {
-          "summary": "SLO error_rate for email-sender"
-        },
-        "labels": {
-          "service": "email-sender",
-          "tier": "standard"
-        },
-        "name": "EmailSenderError_rate",
-        "ticket_alert": {
-          "annotations": {
-            "summary": "Error budget burn on email-sender"
-          },
-          "labels": {
-            "severity": "warning"
-          }
-        }
-      },
-      "description": "Job failure rate",
-      "name": "error_rate",
-      "objective": 0.5,
-      "sli": {
-        "events": {
-          "error_query": "",
-          "total_query": ""
+          "error_query": "(sum(rate(http_requests_total{service=\"email-sender\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"email-sender\"}[5m]))))",
+          "total_query": "sum(rate(http_requests_total{service=\"email-sender\"}[5m]))"
         }
       }
     }

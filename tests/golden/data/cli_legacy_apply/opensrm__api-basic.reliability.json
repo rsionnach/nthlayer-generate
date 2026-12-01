@@ -228,37 +228,8 @@
           "objective": 99.9,
           "sli": {
             "events": {
-              "error_query": "",
-              "total_query": ""
-            }
-          }
-        },
-        {
-          "alerting": {
-            "annotations": {
-              "summary": "SLO latency for user-api"
-            },
-            "labels": {
-              "service": "user-api",
-              "tier": "standard"
-            },
-            "name": "UserApiLatency",
-            "ticket_alert": {
-              "annotations": {
-                "summary": "Error budget burn on user-api"
-              },
-              "labels": {
-                "severity": "warning"
-              }
-            }
-          },
-          "description": "200.0% latency",
-          "name": "latency",
-          "objective": 200.0,
-          "sli": {
-            "events": {
-              "error_query": "",
-              "total_query": ""
+              "error_query": "(sum(rate(http_requests_total{service=\"user-api\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"user-api\"}[5m]))))",
+              "total_query": "sum(rate(http_requests_total{service=\"user-api\"}[5m]))"
             }
           }
         }
@@ -273,11 +244,11 @@
     "resources_created": {
       "backstage": 1,
       "recording-rules": 14,
-      "slos": 2
+      "slos": 1
     },
     "service_name": "user-api",
     "success": true,
-    "total_resources": 17
+    "total_resources": 16
   },
   "preamble": [],
   "stray": []

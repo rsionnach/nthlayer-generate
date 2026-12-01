@@ -96,8 +96,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "",
-              "total_query": ""
+              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"0.8\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"0.8\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"0.8\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"0.8\"}[5m])))))",
+              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))"
             }
           }
         },
@@ -133,8 +133,8 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "",
-              "total_query": ""
+              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"1.5\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"1.5\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"1.5\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-service\",le=\"1.5\"}[5m])))))",
+              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"checkout-service\"}[5m]))"
             }
           }
         }

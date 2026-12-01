@@ -428,37 +428,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "",
-              "total_query": ""
-            }
-          }
-        },
-        {
-          "alerting": {
-            "annotations": {
-              "summary": "SLO error_rate for daily-report-generator"
-            },
-            "labels": {
-              "service": "daily-report-generator",
-              "tier": "standard"
-            },
-            "name": "DailyReportGeneratorError_rate",
-            "ticket_alert": {
-              "annotations": {
-                "summary": "Error budget burn on daily-report-generator"
-              },
-              "labels": {
-                "severity": "warning"
-              }
-            }
-          },
-          "description": "Job failure rate (allow some retries)",
-          "name": "error_rate",
-          "objective": 1.0,
-          "sli": {
-            "events": {
-              "error_query": "",
-              "total_query": ""
+              "error_query": "(sum(rate(http_requests_total{service=\"daily-report-generator\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"daily-report-generator\"}[5m]))))",
+              "total_query": "sum(rate(http_requests_total{service=\"daily-report-generator\"}[5m]))"
             }
           }
         }
@@ -475,11 +446,11 @@
       "backstage": 1,
       "dashboard": 1,
       "recording-rules": 11,
-      "slos": 2
+      "slos": 1
     },
     "service_name": "daily-report-generator",
     "success": true,
-    "total_resources": 17
+    "total_resources": 16
   },
   "preamble": [],
   "stray": []

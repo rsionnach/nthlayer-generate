@@ -1007,7 +1007,7 @@ def _slo_selector(record: str, service: str, slo_name: str) -> str:
     return f'{record}{{service="{service}",slo="{slo_name}"}}'
 
 
-def _budget_skip_reason(slo: SLODefinition) -> str | None:
+def budget_skip_reason(slo: SLODefinition) -> str | None:
     """Why ``slo`` must get no error budget, or None when it may have one.
 
     Applies to every manifest format. (a) An objective outside [50, 100)
@@ -1047,14 +1047,14 @@ def _error_budget_rules(
     """The error budget remaining for one SLO, from its GOOD ratio, or none.
 
     Every path writes its budget here, so the formula, the labels and the
-    guard against unusable targets (``_budget_skip_reason``) live once.
+    guard against unusable targets (``budget_skip_reason``) live once.
     The name is nthlayer-common's contract, which measure, correlate and
     drift read back (opensrm-h0at); the label keys must stay the
     contract's labels, pinned by
     test_error_budget_rule_follows_the_shared_contract. ``ratio_selector``
     must evaluate to the fraction of good events, 0-1.
     """
-    reason = _budget_skip_reason(slo)
+    reason = budget_skip_reason(slo)
     if reason is not None:
         logger.debug(
             "error budget skipped",

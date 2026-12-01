@@ -448,11 +448,14 @@ def _falls_back_to_numerator(availability_query: str) -> bool:
     The numerator of a good-over-total query is the good events, so Sloth
     would count every success as an error and burn the whole budget.
     """
-    return (
-        bool(availability_query)
-        and "code!~" not in availability_query
-        and not _is_good_over_total(availability_query.split("/"))
-    )
+    if not availability_query:
+        return False
+    parts = availability_query.split("/")
+    if "code!~" in availability_query:
+        # The `code!~` branch rewrites only the numerator: a `code!~` in the
+        # total alone leaves the good events as they were.
+        return "code!~" not in parts[0]
+    return not _is_good_over_total(parts)
 
 
 def _extract_total_query(availability_query: str) -> str:

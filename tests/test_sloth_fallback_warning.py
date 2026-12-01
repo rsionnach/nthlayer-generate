@@ -74,6 +74,11 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
         'sum(rate(http_requests_total{handler="/api/v1/query",status="200"}[5m]))'
         ' / sum(rate(http_requests_total{handler="/api/v1/query"}[5m]))',
         "service:availability:ratio_rate5m",
+        # The `code!~` conversion rewrites the numerator only, so a `code!~`
+        # in the total (or in a comment after it) leaves the good events.
+        'sum(rate(http_requests_total{code=~"2.."}[5m]))'
+        ' / sum(rate(http_requests_total{code!~"4.."}[5m]))',
+        f"{GOOD} / {TOTAL} * 100  # not code!~",
     ],
     ids=[
         "times-100",
@@ -84,6 +89,8 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
         "arithmetic-denominator",
         "slash-in-label",
         "no-division",
+        "code-exclusion-in-total",
+        "code-exclusion-in-comment",
     ],
 )
 def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None:

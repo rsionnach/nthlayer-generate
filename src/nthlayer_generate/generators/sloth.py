@@ -177,6 +177,19 @@ def _convert_slo_definition_to_sloth(
         if has_own_queries(slo)
         else convert_indicator_to_sli(indicator)
     )
+    if (
+        not has_own_queries(slo)
+        and indicator_type == "availability"
+        and _falls_back_to_numerator(query)
+    ):
+        # The error query is the query's numerator, not its bad events: say
+        # so, naming the SLO, rather than ship a spec that burns its budget.
+        logger.warning(
+            "sloth_error_query_is_the_numerator",
+            slo=slo.name,
+            manifest=manifest.name,
+            query=query,
+        )
 
     # Build alerting config
     alerting = generate_alerting_config(
@@ -327,9 +340,12 @@ _OPERATOR_CHARS = frozenset("+-*%^<>=")
 _OPERATOR_WORDS = frozenset({"and", "or", "unless", "atan2"})
 
 
-def _top_level(query: str) -> str:
+def _top_level(query: str, *, brackets: bool = True) -> str:
     """``query`` outside any parentheses, braces, brackets, quoted string
-    or ``#`` comment: the text an operator binding the whole side sits in."""
+    or ``#`` comment: the text an operator binding the whole side sits in.
+
+    With ``brackets=False`` only strings and comments are left out: the
+    query's own code, label matchers included."""
     out: list[str] = []
     depth = 0
     quote = ""
@@ -341,7 +357,9 @@ def _top_level(query: str) -> str:
         elif quote:
             if escaped:
                 escaped = False
-            elif char == "\\":
+            elif char == "\\" and quote != "`":
+                # Backtick strings are raw: no escapes (Prometheus "Querying
+                # basics", String literals).
                 escaped = True
             elif char == quote:
                 quote = ""
@@ -349,9 +367,9 @@ def _top_level(query: str) -> str:
             quote = char
         elif char == "#":
             comment = True
-        elif char in "([{":
+        elif brackets and char in "([{":
             depth += 1
-        elif char in ")]}":
+        elif brackets and char in ")]}":
             depth -= 1
         elif depth == 0:
             out.append(char)
@@ -405,18 +423,45 @@ def _extract_error_query(availability_query: str) -> str:
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    if len(parts) == 2 and not any(
-        _is_scalar(part) or _has_top_level_operator(part) for part in parts
-    ):
+    if _is_good_over_total(parts):
         # Good over total: the bad events are total minus good. Returning the
         # numerator here made the good events Sloth's errors (opensrm-2no9).
-        # A scalar on either side scales a series; there is no total there.
-        # An operator outside parentheses binds more than the side it sits
-        # in (`G / T * 100` is `(G / T) * 100`), so the split is not G and T.
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
     # Not a two-part ratio of vectors: the numerator, as before opensrm-2no9.
+    # The caller warns about it (_falls_back_to_numerator, opensrm-7wzp).
     return parts[0].strip()
+
+
+def _is_good_over_total(parts: list[str]) -> bool:
+    """Whether a query split at ``/`` is one good vector over one total.
+
+    A scalar on either side scales a series; there is no total there. An
+    operator outside any bracket, string or comment (see ``_top_level``)
+    binds more than the side it sits in (`G / T * 100` is `(G / T) * 100`),
+    so the split is not G and T. Three or more parts (a `/` in a label
+    value) are not a split at all.
+    """
+    return len(parts) == 2 and not any(
+        _is_scalar(part) or _has_top_level_operator(part) for part in parts
+    )
+
+
+def _falls_back_to_numerator(availability_query: str) -> bool:
+    """Whether ``_extract_error_query`` returns the numerator unchanged.
+
+    The numerator of a good-over-total query is the good events, so Sloth
+    would count every success as an error and burn the whole budget.
+    """
+    if not availability_query:
+        return False
+    parts = availability_query.split("/")
+    if "code!~" in availability_query:
+        # The `code!~` branch rewrites only the numerator: a `code!~` in the
+        # total alone leaves the good events as they were. Nor is one in a
+        # comment or a label value a matcher to turn into the errors.
+        return "code!~" not in _top_level(parts[0], brackets=False)
+    return not _is_good_over_total(parts)
 
 
 def _extract_total_query(availability_query: str) -> str:

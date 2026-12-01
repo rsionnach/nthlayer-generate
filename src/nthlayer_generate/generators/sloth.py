@@ -426,7 +426,11 @@ def _canned_skip_reason(slo: SLODefinition) -> str | None:
     not a request ratio (throughput), or a budget_skip_reason (a target that
     is not a success percentage, a latency bound never declared). A Sloth
     objective and burn-rate alerts on those would be as wrong as the budget.
+    A judgment SLO gets no canned rules at all: the recording rules read only
+    get_standard_slos(), and its events are decisions, not HTTP requests.
     """
+    if slo.is_judgment_slo():
+        return "judgment_slo"
     if slo_kind(slo) not in _CANNED_KINDS:
         return "not_a_request_ratio"
     return budget_skip_reason(slo)

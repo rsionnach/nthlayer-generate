@@ -11,12 +11,14 @@ Fixture provenance: shipped manifests, unmodified. examples/opensrm (srm/v1)
 writes error_rate targets as maxima (``0.01``) and latency targets as bounds
 (``200``), which budget_skip_reason refuses; the OpenSRM spec's v2
 api-full-v2.yaml declares a latency SLO with no threshold_ms and a
-throughput SLO. The agreement test reads every manifest the golden corpus
+throughput SLO; ai-gate's reversal_rate is a judgment SLO, its target
+also set to 60 in one case. The agreement test reads every manifest the golden corpus
 generates from.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -41,11 +43,12 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 API_BASIC = EXAMPLES / "opensrm" / "api-basic.reliability.yaml"
 STREAM = EXAMPLES / "opensrm" / "stream.reliability.yaml"
 API_FULL_V2 = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
+AI_GATE = EXAMPLES / "opensrm" / "ai-gate.reliability.yaml"
 EVENT = "sloth_slo_skipped"
 
 
 def test_the_fixtures_exist() -> None:
-    for path in (API_BASIC, STREAM, API_FULL_V2):
+    for path in (API_BASIC, STREAM, API_FULL_V2, AI_GATE):
         assert path.is_file(), path
 
 
@@ -107,6 +110,29 @@ def test_slos_without_a_budget_are_left_out_with_a_warning(
         }
         for name, reason in skipped.items()
     ]
+
+
+@pytest.mark.parametrize("target", [None, 60.0], ids=["shipped-target", "success-percentage"])
+def test_a_judgment_slo_is_left_out_whatever_its_target(
+    target: float | None, tmp_path: Path
+) -> None:
+    # ai-gate's reversal_rate is a judgment SLO (decisions a human
+    # reversed): the recording rules give it no canned rules, so neither
+    # may Sloth. Its shipped target (0.05) would be refused anyway; at 60,
+    # a success percentage, only the judgment check leaves it out.
+    manifest = _load(AI_GATE)
+    if target is not None:
+        slos = [
+            dataclasses.replace(s, target=target) if s.name == "reversal_rate" else s
+            for s in manifest.slos
+        ]
+        manifest = dataclasses.replace(manifest, slos=slos)
+    (slo,) = [s for s in manifest.slos if s.name == "reversal_rate"]
+    assert slo.is_judgment_slo() and not slo.indicator_query and not has_own_queries(slo)
+    names, events = _generate(manifest, tmp_path)
+    assert "reversal_rate" not in names
+    assert "reversal_rate" not in _budgeted_slos(manifest)
+    assert {e["slo"]: e["reason"] for e in events}["reversal_rate"] == "judgment_slo"
 
 
 def _no_query_slos(manifest: ReliabilityManifest) -> set[str]:

@@ -191,19 +191,16 @@ def _convert_slo_definition_to_sloth(
         sli = _canned_events(slo, manifest)
     else:
         sli = convert_indicator_to_sli(indicator)
-    if (
-        not has_own_queries(slo)
-        and indicator_type == "availability"
-        and _falls_back_to_numerator(query)
-    ):
-        # The error query is the query's numerator, not its bad events: say
-        # so, naming the SLO, rather than ship a spec that burns its budget.
-        logger.warning(
-            "sloth_error_query_is_the_numerator",
-            slo=slo.name,
-            manifest=manifest.name,
-            query=query,
-        )
+        if indicator_type == "availability" and _falls_back_to_numerator(query):
+            # The error query is the query's numerator, not its bad events:
+            # say so, naming the SLO, rather than ship a spec that burns its
+            # budget. Only this path takes a query apart.
+            logger.warning(
+                "sloth_error_query_is_the_numerator",
+                slo=slo.name,
+                manifest=manifest.name,
+                query=query,
+            )
 
     # Build alerting config
     alerting = generate_alerting_config(

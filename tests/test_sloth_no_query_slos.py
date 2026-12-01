@@ -154,7 +154,10 @@ def test_a_blank_indicator_query_is_no_query(blank: str, tmp_path: Path) -> None
     canned = _sloth_events(shipped, tmp_path / "shipped")
     assert set(canned) == {"availability"}
     assert canned["availability"]["error_query"] and canned["availability"]["total_query"]
-    assert _sloth_events(blanked, tmp_path / "blank") == canned
+    with structlog.testing.capture_logs() as logs:
+        assert _sloth_events(blanked, tmp_path / "blank") == canned
+    # Canned events are no numerator fallback: no warning says they are.
+    assert [e for e in logs if e["event"] == "sloth_error_query_is_the_numerator"] == []
 
 
 def _no_query_slos(manifest: ReliabilityManifest) -> set[str]:

@@ -139,6 +139,26 @@ def test_a_code_exclusion_after_a_raw_string_backslash_is_not_warned(tmp_path: P
     assert _fallback_events(manifest, tmp_path) == []
 
 
+def test_a_code_exclusion_after_a_grouping_clause_is_not_warned(tmp_path: Path) -> None:
+    # The `code!~` matcher follows the `by (service)` clause's closing
+    # parenthesis; it is still a matcher, so the numerator is converted.
+    query = (
+        'sum by (service) (rate(http_requests_total{code!~"5.."}[5m]))'
+        " / sum by (service) (rate(http_requests_total[5m]))"
+    )
+    manifest = _with_query(_load(SEARCH_API), "search-availability", query)
+    assert _fallback_events(manifest, tmp_path) == []
+
+
+def test_the_warned_query_has_its_placeholders_substituted(tmp_path: Path) -> None:
+    # `${service}` as examples/services/payment-api.yaml writes it: the
+    # warning shows the query Sloth is given, with the service filled in.
+    query = 'sum(rate(http_requests_total{service="${service}"}[5m])) / 100'
+    manifest = _with_query(_load(SEARCH_API), "search-availability", query)
+    (event,) = _fallback_events(manifest, tmp_path)
+    assert event["query"] == 'sum(rate(http_requests_total{service="search-api"}[5m])) / 100'
+
+
 def test_an_slo_with_its_own_queries_is_not_warned(tmp_path: Path) -> None:
     # Its good and total queries are what Sloth reads; its indicator query is
     # not taken apart, so its shape does not matter.

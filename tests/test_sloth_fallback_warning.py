@@ -1,0 +1,133 @@
+"""The warning for an error query that is still the numerator (opensrm-7wzp).
+
+generators/sloth.py splits a one-query availability indicator into good and
+total only when it is one vector over one vector (opensrm-2no9). Any other
+shape keeps the base fallback: the numerator, which for a good-over-total
+query is the good events, so Sloth counts every success as an error. These
+tests pin that the fallback is reported, as a structured event naming the SLO
+and manifest, and that nothing else is.
+
+Fixture provenance: the manifests are shipped examples (generate's
+examples/services/search-api.yaml and the OpenSRM spec's worker.yaml). The
+fallback shapes are the ones tests/test_sloth_events_evaluated.py derives from
+Prometheus's binary-operator precedence, string literals and number literals;
+each is written into a shipped SLO with dataclasses.replace.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from pathlib import Path
+from typing import Any
+
+import pytest
+import structlog
+from golden._corpus import V2_EXAMPLES
+from nthlayer_common.manifest import ReliabilityManifest, load_manifest
+
+from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+SEARCH_API = EXAMPLES / "services" / "search-api.yaml"
+ADMIN_DASHBOARD = EXAMPLES / "services" / "admin-dashboard-api.yaml"
+WORKER = V2_EXAMPLES / "services" / "worker.yaml"
+EVENT = "sloth_error_query_is_the_numerator"
+
+GOOD = 'sum(rate(http_requests_total{service="search-api",status="200"}[5m]))'
+TOTAL = 'sum(rate(http_requests_total{service="search-api"}[5m]))'
+
+
+def test_the_fixtures_exist() -> None:
+    for path in (SEARCH_API, ADMIN_DASHBOARD, WORKER):
+        assert path.is_file(), path
+
+
+def _load(path: Path) -> ReliabilityManifest:
+    return load_manifest(path, suppress_deprecation_warning=True)
+
+
+def _with_query(manifest: ReliabilityManifest, slo_name: str, query: str) -> ReliabilityManifest:
+    slos = [
+        dataclasses.replace(s, indicator_query=query) if s.name == slo_name else s
+        for s in manifest.slos
+    ]
+    assert [s.name for s in slos if s.indicator_query == query] == [slo_name]
+    return dataclasses.replace(manifest, slos=slos)
+
+
+def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str, Any]]:
+    with structlog.testing.capture_logs() as logs:
+        result = generate_sloth_from_manifest(manifest, out)
+    assert result.success, result.error
+    return [entry for entry in logs if entry["event"] == EVENT]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        f"{GOOD} / {TOTAL} * 100",
+        f"{GOOD} / {TOTAL} or vector(1)",
+        f"1 - {GOOD} / {TOTAL}",
+        f"{GOOD} / 100",
+        f"100 / {TOTAL}",
+        f"{GOOD} / (60 * 5)",
+        'sum(rate(http_requests_total{handler="/api/v1/query",status="200"}[5m]))'
+        ' / sum(rate(http_requests_total{handler="/api/v1/query"}[5m]))',
+        "service:availability:ratio_rate5m",
+    ],
+    ids=[
+        "times-100",
+        "or-vector",
+        "one-minus",
+        "scalar-denominator",
+        "scalar-numerator",
+        "arithmetic-denominator",
+        "slash-in-label",
+        "no-division",
+    ],
+)
+def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None:
+    manifest = _with_query(_load(SEARCH_API), "search-availability", query)
+    assert _fallback_events(manifest, tmp_path) == [
+        {
+            "event": EVENT,
+            "log_level": "warning",
+            "slo": "search-availability",
+            "manifest": "search-api",
+            "query": query,
+        }
+    ]
+
+
+def test_a_good_over_total_split_is_not_warned(tmp_path: Path) -> None:
+    manifest = _with_query(_load(SEARCH_API), "search-availability", f"{GOOD} / {TOTAL}")
+    assert _fallback_events(manifest, tmp_path) == []
+
+
+def test_the_shipped_code_exclusion_is_not_warned(tmp_path: Path) -> None:
+    # admin-dashboard-api's `code!~` query is converted to its errors.
+    manifest = _load(ADMIN_DASHBOARD)
+    assert any("code!~" in (s.indicator_query or "") for s in manifest.slos)
+    assert _fallback_events(manifest, tmp_path) == []
+
+
+def test_an_slo_with_its_own_queries_is_not_warned(tmp_path: Path) -> None:
+    # Its good and total queries are what Sloth reads; its indicator query is
+    # not taken apart, so its shape does not matter.
+    manifest = _with_query(_load(WORKER), "reconciliation-success-rate", f"{GOOD} / 100")
+    (slo,) = [s for s in manifest.slos if s.name == "reconciliation-success-rate"]
+    assert slo.good_query and slo.total_query
+    assert _fallback_events(manifest, tmp_path) == []
+
+
+def test_a_non_availability_slo_is_not_warned(tmp_path: Path) -> None:
+    # search-quality is `custom`: the generic branch, not the numerator split.
+    manifest = _with_query(_load(SEARCH_API), "search-quality", f"{GOOD} / 100")
+    (slo,) = [s for s in manifest.slos if s.name == "search-quality"]
+    assert slo.slo_type == "custom"
+    assert _fallback_events(manifest, tmp_path) == []
+
+
+def test_an_empty_query_is_left_to_its_own_warning(tmp_path: Path) -> None:
+    manifest = _with_query(_load(SEARCH_API), "search-availability", "")
+    assert _fallback_events(manifest, tmp_path) == []

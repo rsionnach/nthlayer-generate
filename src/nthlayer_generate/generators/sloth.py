@@ -177,6 +177,19 @@ def _convert_slo_definition_to_sloth(
         if has_own_queries(slo)
         else convert_indicator_to_sli(indicator)
     )
+    if (
+        not has_own_queries(slo)
+        and indicator_type == "availability"
+        and _falls_back_to_numerator(query)
+    ):
+        # The error query is the query's numerator, not its bad events: say
+        # so, naming the SLO, rather than ship a spec that burns its budget.
+        logger.warning(
+            "sloth_error_query_is_the_numerator",
+            slo=slo.name,
+            manifest=manifest.name,
+            query=query,
+        )
 
     # Build alerting config
     alerting = generate_alerting_config(
@@ -405,18 +418,41 @@ def _extract_error_query(availability_query: str) -> str:
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    if len(parts) == 2 and not any(
-        _is_scalar(part) or _has_top_level_operator(part) for part in parts
-    ):
+    if _is_good_over_total(parts):
         # Good over total: the bad events are total minus good. Returning the
         # numerator here made the good events Sloth's errors (opensrm-2no9).
-        # A scalar on either side scales a series; there is no total there.
-        # An operator outside parentheses binds more than the side it sits
-        # in (`G / T * 100` is `(G / T) * 100`), so the split is not G and T.
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
     # Not a two-part ratio of vectors: the numerator, as before opensrm-2no9.
+    # The caller warns about it (_falls_back_to_numerator, opensrm-7wzp).
     return parts[0].strip()
+
+
+def _is_good_over_total(parts: list[str]) -> bool:
+    """Whether a query split at ``/`` is one good vector over one total.
+
+    A scalar on either side scales a series; there is no total there. An
+    operator outside any bracket, string or comment (see ``_top_level``)
+    binds more than the side it sits in (`G / T * 100` is `(G / T) * 100`),
+    so the split is not G and T. Three or more parts (a `/` in a label
+    value) are not a split at all.
+    """
+    return len(parts) == 2 and not any(
+        _is_scalar(part) or _has_top_level_operator(part) for part in parts
+    )
+
+
+def _falls_back_to_numerator(availability_query: str) -> bool:
+    """Whether ``_extract_error_query`` returns the numerator unchanged.
+
+    The numerator of a good-over-total query is the good events, so Sloth
+    would count every success as an error and burn the whole budget.
+    """
+    return (
+        bool(availability_query)
+        and "code!~" not in availability_query
+        and not _is_good_over_total(availability_query.split("/"))
+    )
 
 
 def _extract_total_query(availability_query: str) -> str:

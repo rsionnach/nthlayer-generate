@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from _helpers import ANALYTICS_STREAM, PAYMENT_API, PROJECT_ROOT, run_nthlayer
+from _helpers import PAYMENT_API, PAYMENT_API_OPENSRM, PROJECT_ROOT, run_nthlayer
 
 pytestmark = pytest.mark.smoke
 
@@ -31,20 +31,19 @@ def _python(script: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_warnings_on_stderr_have_their_arguments_filled_in(tmp_path: Path) -> None:
-    # generators/sloth.py logs "SLO '%s' in manifest '%s' has no
-    # indicator_query..." for an analytics-stream SLO with no query of any
-    # kind: event-latency-p99. (processing-availability declares its own
-    # good and total queries, which Sloth reads since opensrm-2no9.)
+    # specs/helpers.py logs "Could not infer queue technology for dependency
+    # '%s'..." for the uat payment-api's `redpanda` queue, which names no
+    # technology it knows. (Sloth's "has no indicator_query" warning, the
+    # trigger here until opensrm-u8l4, is gone: an SLO with no query now
+    # gets canned series or is left out with a structured warning.)
     result = run_nthlayer(
-        "apply", ANALYTICS_STREAM, "--output", "json", "--output-dir", str(tmp_path)
+        "apply", PAYMENT_API_OPENSRM, "--output", "json", "--output-dir", str(tmp_path)
     )
     assert result.exit_code == 0, result
     json.loads(result.stdout)
-    assert (
-        "SLO 'event-latency-p99' in manifest 'analytics-stream' has no indicator_query"
-        in result.stderr
-    ), result.stderr
-    assert "SLO 'processing-availability'" not in result.stderr, result.stderr
+    assert "Could not infer queue technology for dependency 'redpanda'" in result.stderr, (
+        result.stderr
+    )
     assert "positional_args" not in result.stderr, result.stderr
 
 

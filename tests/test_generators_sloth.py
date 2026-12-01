@@ -170,20 +170,30 @@ class TestGenerateSlothFromManifest:
 
 
 class TestLatencySloWithoutQuery:
-    """A latency SLO that declares no query yields no SLI queries (opensrm-wo62.1).
+    """A latency SLO that declares no query reads the canned histogram.
 
-    Fixture: examples/services/auth-api.yaml @0331eff. Its ``latency-p95``
-    resource declares only ``threshold_ms`` and ``objective`` (no indicator
-    query), and its name gives it the latency type. Before the fix the
+    Fixture: examples/services/auth-api.yaml. Its ``latency-p95`` resource
+    declares only ``threshold_ms`` (200) and ``objective`` (no indicator
+    query), and its name gives it the latency type. Before opensrm-wo62.1 the
     latency branch built ``"{query} > t"`` / ``query + ")"`` from the empty
-    query — strings that are not PromQL.
+    query, strings that are not PromQL; until opensrm-u8l4 it wrote empty
+    queries, which Sloth cannot run. It now counts the recording rules'
+    canned series: requests over the 0.2s bucket, of all requests.
+    tests/test_sloth_events_evaluated.py evaluates them.
     """
 
-    def test_latency_slo_without_query_emits_empty_events(self, tmp_path):
+    def test_latency_slo_without_query_reads_the_canned_histogram(self, tmp_path):
         example = Path(__file__).resolve().parents[1] / "examples/services/auth-api.yaml"
         manifest = load_manifest(example, suppress_deprecation_warning=True)
         result = generate_sloth_from_manifest(manifest, tmp_path)
         assert result.success
 
         slos = {s["name"]: s for s in yaml.safe_load(result.output_file.read_text())["slos"]}
-        assert slos["latency-p95"]["sli"] == {"events": {"error_query": "", "total_query": ""}}
+        events = slos["latency-p95"]["sli"]["events"]
+        assert events["total_query"] == (
+            'sum(rate(http_request_duration_seconds_count{service="auth-api"}[5m]))'
+        )
+        assert (
+            'http_request_duration_seconds_bucket{service="auth-api",le="0.2"}'
+            in (events["error_query"])
+        )

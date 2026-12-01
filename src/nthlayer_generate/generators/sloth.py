@@ -16,7 +16,11 @@ from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceF
 
 from nthlayer_generate.core.placeholders import substitute_manifest_placeholders
 from nthlayer_generate.core.slo_kind import slo_kind
-from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
+from nthlayer_generate.recording_rules.manifest_builder import (
+    budget_skip_reason,
+    has_own_queries,
+    prometheus_le,
+)
 
 logger = structlog.get_logger()
 
@@ -82,6 +86,19 @@ def generate_sloth_from_manifest(
                     manifest.name,
                 )
                 continue
+            if not slo.indicator_query and not has_own_queries(slo):
+                reason = _canned_skip_reason(slo)
+                if reason is not None:
+                    # No query to read and no canned series the recording
+                    # rules would budget: an SLO with empty queries is one
+                    # Sloth cannot run (opensrm-u8l4).
+                    logger.warning(
+                        "sloth_slo_skipped",
+                        slo=slo.name,
+                        manifest=manifest.name,
+                        reason=reason,
+                    )
+                    continue
             sloth_slo = _convert_slo_definition_to_sloth(slo, manifest)
             slos.append(sloth_slo)
 
@@ -143,13 +160,6 @@ def _convert_slo_definition_to_sloth(
         )
 
     query = slo.indicator_query or ""
-    if not query and not has_own_queries(slo):
-        logger.warning(
-            "SLO '%s' in manifest '%s' has no indicator_query. "
-            "Generated Sloth spec will have empty PromQL queries.",
-            slo.name,
-            manifest.name,
-        )
 
     # Substitute the service template variables into the query.
     query = substitute_manifest_placeholders(query, manifest)
@@ -172,11 +182,14 @@ def _convert_slo_definition_to_sloth(
     # The SLO's own good (or bad) and total queries, when it declares them,
     # are the events Sloth counts: the same ones the recording rules read
     # (ruling Z3). Only without them is one indicator query taken apart.
-    sli = (
-        _own_query_events(slo, manifest)
-        if has_own_queries(slo)
-        else convert_indicator_to_sli(indicator)
-    )
+    # With neither, the kind's canned series, as the recording rules read
+    # them (the generate loop has already left out SLOs without those).
+    if has_own_queries(slo):
+        sli = _own_query_events(slo, manifest)
+    elif not query:
+        sli = _canned_events(slo, manifest)
+    else:
+        sli = convert_indicator_to_sli(indicator)
     if (
         not has_own_queries(slo)
         and indicator_type == "availability"
@@ -400,6 +413,46 @@ def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict
         # started) is zero bad, not an error ratio with no sample.
         error = f"({_summed(slo.bad_query or '', manifest)} or (0 * {total}))"
     return {"events": {"error_query": error, "total_query": total}}
+
+
+# The kinds the recording rules give canned request series (and a budget).
+_CANNED_KINDS = frozenset({"availability", "latency", "error_rate"})
+
+
+def _canned_skip_reason(slo: SLODefinition) -> str | None:
+    """Why an SLO with no query of its own gets no Sloth SLO, or None.
+
+    The same SLOs the recording rules give no canned budget: a kind that is
+    not a request ratio (throughput), or a budget_skip_reason (a target that
+    is not a success percentage, a latency bound never declared). A Sloth
+    objective and burn-rate alerts on those would be as wrong as the budget.
+    """
+    if slo_kind(slo) not in _CANNED_KINDS:
+        return "not_a_request_ratio"
+    return budget_skip_reason(slo)
+
+
+def _canned_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
+    """Sloth events from the series the recording rules read for this kind.
+
+    Only for an SLO ``_canned_skip_reason`` passes: availability and
+    error_rate count 5xx responses as bad, latency counts requests over the
+    declared threshold_ms. The selectors are the recording rules' own
+    (manifest_builder's canned rules), as rates rather than window increases.
+    """
+    service = manifest.name
+    if slo_kind(slo) == "latency":
+        # budget_skip_reason passed, so threshold_ms is declared.
+        le = prometheus_le((slo.threshold_ms or 0) / 1000)
+        total = f'sum(rate(http_request_duration_seconds_count{{service="{service}"}}[5m]))'
+        fast = (
+            f'sum(rate(http_request_duration_seconds_bucket{{service="{service}",le="{le}"}}[5m]))'
+        )
+        return {"events": {"error_query": _bad_events(fast, total), "total_query": total}}
+    total = f'sum(rate(http_requests_total{{service="{service}"}}[5m]))'
+    # No 5xx series yet (no failure since the exporter started) is zero bad.
+    errors = f'sum(rate(http_requests_total{{service="{service}",status=~"5.."}}[5m]))'
+    return {"events": {"error_query": f"({errors} or (0 * {total}))", "total_query": total}}
 
 
 def _extract_error_query(availability_query: str) -> str:

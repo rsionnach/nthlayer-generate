@@ -1,0 +1,152 @@
+"""SLOs that declare no query of any kind in the Sloth spec (opensrm-u8l4).
+
+Such an SLO used to reach Sloth with ``error_query`` and ``total_query`` both
+empty, which Sloth cannot run. It now gets the recording rules' canned series
+exactly when the recording rules give it a canned error budget, and is left
+out of the Sloth spec, with a structured warning, when they give it none
+(Rob, 2026-12-01). What the canned queries count is evaluated in
+tests/test_sloth_events_evaluated.py; these tests pin which SLOs are kept.
+
+Fixture provenance: shipped manifests, unmodified. examples/opensrm (srm/v1)
+writes error_rate targets as maxima (``0.01``) and latency targets as bounds
+(``200``), which budget_skip_reason refuses; the OpenSRM spec's v2
+api-full-v2.yaml declares a latency SLO with no threshold_ms and a
+throughput SLO. The agreement test reads every manifest the golden corpus
+generates from.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import structlog
+import yaml
+from golden._corpus import CASES, V2_EXAMPLES
+from nthlayer_common.manifest import (
+    ERROR_BUDGET_REMAINING,
+    ManifestLoadError,
+    ReliabilityManifest,
+    load_manifest,
+)
+
+from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+from nthlayer_generate.recording_rules.manifest_builder import (
+    build_recording_rules_from_manifest,
+    has_own_queries,
+)
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+API_BASIC = EXAMPLES / "opensrm" / "api-basic.reliability.yaml"
+STREAM = EXAMPLES / "opensrm" / "stream.reliability.yaml"
+API_FULL_V2 = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
+EVENT = "sloth_slo_skipped"
+
+
+def test_the_fixtures_exist() -> None:
+    for path in (API_BASIC, STREAM, API_FULL_V2):
+        assert path.is_file(), path
+
+
+def _load(path: Path) -> ReliabilityManifest:
+    return load_manifest(path, suppress_deprecation_warning=True)
+
+
+def _generate(manifest: ReliabilityManifest, out: Path) -> tuple[set[str], list[dict[str, Any]]]:
+    """The SLO names in the Sloth spec, and the skip events logged."""
+    with structlog.testing.capture_logs() as logs:
+        result = generate_sloth_from_manifest(manifest, out)
+    assert result.success, result.error
+    names: set[str] = set()
+    if result.output_file is not None:
+        spec = yaml.safe_load(result.output_file.read_text(encoding="utf-8"))
+        names = {s["name"] for s in spec["slos"]}
+    return names, [entry for entry in logs if entry["event"] == EVENT]
+
+
+@pytest.mark.parametrize(
+    ("path", "kept", "skipped"),
+    [
+        # srm/v1: availability 99.9 is kept; latency's target 200 is a bound.
+        (API_BASIC, {"availability"}, {"latency": "objective_not_a_success_percentage"}),
+        # srm/v1: throughput is no request ratio; error_rate 0.01 is a maximum.
+        (
+            STREAM,
+            {"availability"},
+            {
+                "throughput": "not_a_request_ratio",
+                "error_rate": "objective_not_a_success_percentage",
+            },
+        ),
+        # v2: latency declares no threshold_ms; throughput is no request ratio.
+        (
+            API_FULL_V2,
+            {"payment-api-availability", "payment-api-error-rate"},
+            {
+                "payment-api-latency": "latency_bound_not_declared",
+                "payment-api-throughput": "not_a_request_ratio",
+            },
+        ),
+    ],
+    ids=["srm-v1-api-basic", "srm-v1-stream", "v2-api-full"],
+)
+def test_slos_without_a_budget_are_left_out_with_a_warning(
+    path: Path, kept: set[str], skipped: dict[str, str], tmp_path: Path
+) -> None:
+    manifest = _load(path)
+    names, events = _generate(manifest, tmp_path)
+    assert names == kept
+    assert events == [
+        {
+            "event": EVENT,
+            "log_level": "warning",
+            "slo": name,
+            "manifest": manifest.name,
+            "reason": reason,
+        }
+        for name, reason in skipped.items()
+    ]
+
+
+def _no_query_slos(manifest: ReliabilityManifest) -> set[str]:
+    return {s.name for s in manifest.slos if not s.indicator_query and not has_own_queries(s)}
+
+
+def _budgeted_slos(manifest: ReliabilityManifest) -> set[str]:
+    return {
+        rule.labels["slo"]
+        for group in build_recording_rules_from_manifest(manifest)
+        for rule in group.rules
+        if rule.record == ERROR_BUDGET_REMAINING.metric
+    }
+
+
+def _loadable_cases() -> list[tuple[str, Path]]:
+    cases = []
+    for case_id, path in CASES:
+        try:
+            _load(path)
+        except ManifestLoadError:
+            continue
+        cases.append((case_id, path))
+    return cases
+
+
+LOADABLE = _loadable_cases()
+assert LOADABLE
+
+
+@pytest.mark.parametrize(("case_id", "path"), LOADABLE, ids=[i for i, _ in LOADABLE])
+def test_sloth_keeps_exactly_the_no_query_slos_the_recording_rules_budget(
+    case_id: str, path: Path, tmp_path: Path
+) -> None:
+    # Ruling: Sloth and the recording rules agree on every SLO. For an SLO
+    # with no query, Sloth's events and the budget come from the same canned
+    # series, so one exists exactly when the other does.
+    manifest = _load(path)
+    no_query = _no_query_slos(manifest)
+    # A manifest with no SLOs at all is refused by generate ("No SLOs found
+    # in manifest"), and has no budget either.
+    names = _generate(manifest, tmp_path)[0] if manifest.slos else set()
+    assert names & no_query == _budgeted_slos(manifest) & no_query

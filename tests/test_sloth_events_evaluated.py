@@ -46,6 +46,9 @@ SEARCH_API = EXAMPLES / "services" / "search-api.yaml"
 BATCH_REPORTS = EXAMPLES / "services" / "batch-reports.yaml"
 ADMIN_DASHBOARD = EXAMPLES / "services" / "admin-dashboard-api.yaml"
 UAT_PAYMENT_API = EXAMPLES / "uat" / "payment-api.yaml"
+API_BASIC = EXAMPLES / "opensrm" / "api-basic.reliability.yaml"
+AUTH_API = EXAMPLES / "services" / "auth-api.yaml"
+API_FULL_V2 = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
 
 EVAL_TIME = "30m"
 
@@ -54,6 +57,8 @@ def test_the_fixtures_exist() -> None:
     for path in (WORKER, ANALYTICS_STREAM, SEARCH_API, BATCH_REPORTS, ADMIN_DASHBOARD):
         assert path.is_file(), path
     assert UAT_PAYMENT_API.is_file(), UAT_PAYMENT_API
+    for path in (API_BASIC, AUTH_API, API_FULL_V2):
+        assert path.is_file(), path
 
 
 def _load(path: Path) -> ReliabilityManifest:
@@ -188,8 +193,56 @@ CASES = [
         ),
         0.01,
     ),
+    # No query of any kind (opensrm-u8l4): the recording rules' canned
+    # series. srm/v1 availability: 5xx responses are bad.
+    Case(
+        API_BASIC,
+        "availability",
+        (
+            _counter('http_requests_total{service="user-api",status="200"}', 97),
+            _counter('http_requests_total{service="user-api",status="503"}', 3),
+        ),
+        0.03,
+    ),
+    # Legacy latency with threshold_ms 200: requests over the 0.2s bucket.
+    Case(
+        AUTH_API,
+        "latency-p95",
+        (
+            _counter('http_request_duration_seconds_bucket{service="auth-api",le="0.2"}', 95),
+            _counter('http_request_duration_seconds_bucket{service="auth-api",le="+Inf"}', 100),
+            _counter('http_request_duration_seconds_count{service="auth-api"}', 100),
+        ),
+        0.05,
+    ),
+    # v2 error_rate (target 99.9, a success percentage): 5xx responses.
+    Case(
+        API_FULL_V2,
+        "payment-api-error-rate",
+        (
+            _counter('http_requests_total{service="payment-api",status="200"}', 98),
+            _counter('http_requests_total{service="payment-api",status="500"}', 2),
+        ),
+        0.02,
+    ),
 ]
 assert CASES
+
+
+def test_no_5xx_yet_is_a_clean_window_for_canned_events(tmp_path: Path) -> None:
+    # A 5xx series has no sample until the first failure: zero bad, not an
+    # absent error ratio (the recording rules' _or_zero).
+    events = _events(_load(API_BASIC), "availability", tmp_path)
+    ok_only = [_counter('http_requests_total{service="user-api",status="200"}', 97)]
+    _assert_error_ratio(events, ok_only, 0.0)
+
+
+def test_no_fast_bucket_is_every_canned_request_slow(tmp_path: Path) -> None:
+    # A histogram exposing no 0.2s bucket counts no request as fast, so all
+    # are over the bound, as the recording rules' _or_zero reads it.
+    events = _events(_load(AUTH_API), "latency-p95", tmp_path)
+    count_only = [_counter('http_request_duration_seconds_count{service="auth-api"}', 100)]
+    _assert_error_ratio(events, count_only, 1.0)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c.manifest.stem}-{c.slo}")

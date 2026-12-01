@@ -357,7 +357,9 @@ def _top_level(query: str, *, brackets: bool = True) -> str:
         elif quote:
             if escaped:
                 escaped = False
-            elif char == "\\":
+            elif char == "\\" and quote != "`":
+                # Backtick strings are raw: no escapes (Prometheus "Querying
+                # basics", String literals).
                 escaped = True
             elif char == quote:
                 quote = ""

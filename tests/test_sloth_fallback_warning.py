@@ -83,6 +83,9 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
         # matcher (Prometheus "Querying basics", Comments, String literals).
         f"{GOOD}  # was code!~\n/ {TOTAL}",
         f'sum(rate(http_requests_total{{note="code!~"}}[5m])) / {TOTAL}',
+        # A backtick string is raw, so its closing backtick ends it even
+        # after a backslash: the `* 100` that follows is outside it.
+        f"sum(rate(http_requests_total{{path=`C:\\`}}[5m])) * 100 / {TOTAL}",
     ],
     ids=[
         "times-100",
@@ -97,6 +100,7 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
         "code-exclusion-in-comment",
         "code-exclusion-in-numerator-comment",
         "code-exclusion-in-numerator-label-value",
+        "operator-after-raw-string-backslash",
     ],
 )
 def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None:
@@ -121,6 +125,17 @@ def test_the_shipped_code_exclusion_is_not_warned(tmp_path: Path) -> None:
     # admin-dashboard-api's `code!~` query is converted to its errors.
     manifest = _load(ADMIN_DASHBOARD)
     assert any("code!~" in (s.indicator_query or "") for s in manifest.slos)
+    assert _fallback_events(manifest, tmp_path) == []
+
+
+def test_a_code_exclusion_after_a_raw_string_backslash_is_not_warned(tmp_path: Path) -> None:
+    # The backtick string closes after `C:\`, so the `code!~` matcher after
+    # it is real and the numerator is converted to its errors.
+    query = (
+        'sum(rate(http_requests_total{path=`C:\\`, code!~"5.."}[5m]))'
+        " / sum(rate(http_requests_total[5m]))"
+    )
+    manifest = _with_query(_load(SEARCH_API), "search-availability", query)
     assert _fallback_events(manifest, tmp_path) == []
 
 

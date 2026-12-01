@@ -79,6 +79,10 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
         'sum(rate(http_requests_total{code=~"2.."}[5m]))'
         ' / sum(rate(http_requests_total{code!~"4.."}[5m]))',
         f"{GOOD} / {TOTAL} * 100  # not code!~",
+        # Nor is a `code!~` in the numerator's comment or label value a
+        # matcher (Prometheus "Querying basics", Comments, String literals).
+        f"{GOOD}  # was code!~\n/ {TOTAL}",
+        f'sum(rate(http_requests_total{{note="code!~"}}[5m])) / {TOTAL}',
     ],
     ids=[
         "times-100",
@@ -91,6 +95,8 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
         "no-division",
         "code-exclusion-in-total",
         "code-exclusion-in-comment",
+        "code-exclusion-in-numerator-comment",
+        "code-exclusion-in-numerator-label-value",
     ],
 )
 def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None:

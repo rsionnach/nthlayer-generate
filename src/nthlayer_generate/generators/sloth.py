@@ -340,9 +340,12 @@ _OPERATOR_CHARS = frozenset("+-*%^<>=")
 _OPERATOR_WORDS = frozenset({"and", "or", "unless", "atan2"})
 
 
-def _top_level(query: str) -> str:
+def _top_level(query: str, *, brackets: bool = True) -> str:
     """``query`` outside any parentheses, braces, brackets, quoted string
-    or ``#`` comment: the text an operator binding the whole side sits in."""
+    or ``#`` comment: the text an operator binding the whole side sits in.
+
+    With ``brackets=False`` only strings and comments are left out: the
+    query's own code, label matchers included."""
     out: list[str] = []
     depth = 0
     quote = ""
@@ -362,9 +365,9 @@ def _top_level(query: str) -> str:
             quote = char
         elif char == "#":
             comment = True
-        elif char in "([{":
+        elif brackets and char in "([{":
             depth += 1
-        elif char in ")]}":
+        elif brackets and char in ")]}":
             depth -= 1
         elif depth == 0:
             out.append(char)
@@ -453,8 +456,9 @@ def _falls_back_to_numerator(availability_query: str) -> bool:
     parts = availability_query.split("/")
     if "code!~" in availability_query:
         # The `code!~` branch rewrites only the numerator: a `code!~` in the
-        # total alone leaves the good events as they were.
-        return "code!~" not in parts[0]
+        # total alone leaves the good events as they were. Nor is one in a
+        # comment or a label value a matcher to turn into the errors.
+        return "code!~" not in _top_level(parts[0], brackets=False)
     return not _is_good_over_total(parts)
 
 

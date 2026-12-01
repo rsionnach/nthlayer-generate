@@ -29,9 +29,9 @@ import structlog
 from nthlayer_common.manifest import (
     ERROR_BUDGET_REMAINING,
     FEEDBACK_LATENCY_WINDOW,
+    THRESHOLD_SERIES,
     JudgmentThreshold,
     ReliabilityManifest,
-    THRESHOLD_SERIES,
     SLODefinition,
     duration_seconds,
 )

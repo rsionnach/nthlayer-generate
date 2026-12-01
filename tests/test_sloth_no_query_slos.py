@@ -217,6 +217,7 @@ def _loadable_cases() -> list[tuple[str, Path]]:
 
 
 LOADABLE = _loadable_cases()
+assert LOADABLE
 # The corpus manifests common refuses (v2 files that are not one service's
 # manifest, or that this parser does not read); pinned so the agreement test
 # cannot quietly cover fewer manifests.

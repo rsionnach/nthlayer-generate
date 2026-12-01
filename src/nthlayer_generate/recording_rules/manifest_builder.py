@@ -75,8 +75,11 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # The raw series the judgment rules read, as OPENSRM-TELEMETRY-ADDENDUM-v2
 # §4.5 names them (N1: a series OpenSRM defines uses the ``nthlayer_``
 # prefix). They were ai_gate_* until opensrm-wo62.3.1, with no fallback, so
-# a deployment exporting only the old names reads no data. Rob's rulings:
-# reversals are their own counter, not ``reversed="true"`` on decisions; the
+# a deployment exporting only the old names reads no data. Per the
+# opensrm-wo62.3.1 rulings and §4.5's table, reversals are their own counter,
+# not ``reversed="true"`` on decisions, so the reversal ratio is no longer
+# bounded by 1 (a reversal of a decision made before the window still
+# counts), as in workers' query; the
 # calibration and feedback-latency names come from common's THRESHOLD_SERIES,
 # which workers' sampler reads too. Recording-rule OUTPUT names
 # (``ai_gate:...``, ``service:ai_gate_...``) are unchanged (opensrm-fyxh).
@@ -89,7 +92,7 @@ FEEDBACK_LATENCY_SERIES = THRESHOLD_SERIES["feedback_latency"]["maximum_p50"].me
 # high_confidence_failure still reads the pre-A1 counter with its
 # confidence_bucket and outcome labels: §4.5 redefines it over outcomes
 # (nthlayer_outcomes_total), which is opensrm-9v3o's, as in workers.
-PRE_A1_HCF_DECISIONS_SERIES = "ai_gate_decisions_total"
+PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES = "ai_gate_decisions_total"
 
 # OPENSRM-CORE-v2 §5.5.5: the quantile each feedback_latency bound caps.
 FEEDBACK_LATENCY_QUANTILES: dict[str, float] = {"maximum_p50": 0.5, "maximum_p90": 0.9}
@@ -669,7 +672,7 @@ class ManifestRecordingRuleBuilder:
             RecordingRule(
                 record=f"ai_gate:high_confidence_decisions:{window}",
                 expr=(
-                    f'sum(increase({PRE_A1_HCF_DECISIONS_SERIES}{{service="{service}",'
+                    f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
                     f'confidence_bucket="high"}}[{window}]))'
                 ),
                 labels={"service": service},
@@ -681,9 +684,9 @@ class ManifestRecordingRuleBuilder:
             RecordingRule(
                 record=f"ai_gate:high_confidence_failures:{window}",
                 expr=_or_zero(
-                    f'sum(increase({PRE_A1_HCF_DECISIONS_SERIES}{{service="{service}",'
+                    f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
                     f'confidence_bucket="high",outcome="incorrect"}}[{window}]))',
-                    f'sum(increase({PRE_A1_HCF_DECISIONS_SERIES}{{service="{service}",'
+                    f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
                     f'confidence_bucket="high"}}[{window}]))',
                 ),
                 labels={"service": service},

@@ -154,7 +154,10 @@ and their `SLONotEvaluable` alerts fire (opensrm-wo62.3.1).
 | Brier score | `ai_gate_calibration_brier` | `nthlayer_calibration_brier` |
 | Feedback latency | `ai_gate_feedback_latency_seconds` | `nthlayer_feedback_latency_seconds` |
 
-Labels are unchanged, and every series carries `service`. Two things do NOT
+Labels are unchanged, and every series carries `service`. Because reversals
+are now counted separately from decisions, `ai_gate:reversal_rate:ratio` can
+exceed 1 in a window where reversals of earlier decisions outnumber new
+decisions (nthlayer-workers computes it the same way). Two things do NOT
 change:
 
 - **Recording-rule output names** (`ai_gate:...`, `service:ai_gate_...`) stay

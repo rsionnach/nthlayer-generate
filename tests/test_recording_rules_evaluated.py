@@ -18,7 +18,8 @@ An expression test with no ``exp_samples`` expects no sample at all.
 
 The AI-gate source series are named by OPENSRM-TELEMETRY-ADDENDUM-v2 §4.5
 (opensrm-wo62.3.1): ``nthlayer_decisions_total`` and its own
-``nthlayer_reversals_total`` counter (Rob's ruling: not a ``reversed`` label),
+``nthlayer_reversals_total`` counter (the opensrm-wo62.3.1 ruling: not a
+``reversed`` label),
 and the ``nthlayer_feedback_latency_seconds`` histogram, each with
 ``service`` (N3). high_confidence_failure still reads the pre-A1
 ``ai_gate_decisions_total`` with ``confidence_bucket`` and ``outcome``

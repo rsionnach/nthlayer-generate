@@ -99,7 +99,7 @@ def test_declared_brier_bound_emits_a_brier_rule(path: Path):
 
     rule = _rules(manifest)["ai_gate:calibration:brier"]
 
-    assert rule["expr"] == f'avg(ai_gate_calibration_brier{{service="{manifest.name}"}})'
+    assert rule["expr"] == f'avg(nthlayer_calibration_brier{{service="{manifest.name}"}})'
     assert rule["labels"] == {
         "service": manifest.name,
         "target": str(bound),
@@ -152,9 +152,9 @@ def test_declared_feedback_bound_emits_a_30_day_within_bound_fraction(path: Path
     selector = f'service="{manifest.name}"'
     window = f"[{FEEDBACK_LATENCY_WINDOW}]"
     assert rule["expr"] == (
-        f'sum(increase(ai_gate_feedback_latency_seconds_bucket{{{selector},le="{seconds}"}}'
+        f'sum(increase(nthlayer_feedback_latency_seconds_bucket{{{selector},le="{seconds}"}}'
         # No arrivals in the window: absent, not 0/0 (opensrm-r0bx).
-        f"{window})) / (sum(increase(ai_gate_feedback_latency_seconds_count{{{selector}}}"
+        f"{window})) / (sum(increase(nthlayer_feedback_latency_seconds_count{{{selector}}}"
         f"{window})) > 0)"
     )
     assert "histogram_quantile" not in rule["expr"]

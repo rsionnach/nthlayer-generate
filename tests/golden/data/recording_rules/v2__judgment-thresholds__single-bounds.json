@@ -5,7 +5,7 @@
       "name": "triage-agent_judgment_metrics",
       "rules": [
         {
-          "expr": "histogram_quantile(0.5, rate(ai_gate_feedback_latency_seconds_bucket{service=\"triage-agent\"}[5m]))",
+          "expr": "histogram_quantile(0.5, rate(nthlayer_feedback_latency_seconds_bucket{service=\"triage-agent\"}[5m]))",
           "labels": {
             "service": "triage-agent",
             "slo": "feedback_latency"
@@ -13,7 +13,7 @@
           "record": "ai_gate:feedback_latency:p50"
         },
         {
-          "expr": "histogram_quantile(0.95, rate(ai_gate_feedback_latency_seconds_bucket{service=\"triage-agent\"}[5m]))",
+          "expr": "histogram_quantile(0.95, rate(nthlayer_feedback_latency_seconds_bucket{service=\"triage-agent\"}[5m]))",
           "labels": {
             "service": "triage-agent",
             "slo": "feedback_latency"
@@ -21,7 +21,7 @@
           "record": "ai_gate:feedback_latency:p95"
         },
         {
-          "expr": "histogram_quantile(0.99, rate(ai_gate_feedback_latency_seconds_bucket{service=\"triage-agent\"}[5m]))",
+          "expr": "histogram_quantile(0.99, rate(nthlayer_feedback_latency_seconds_bucket{service=\"triage-agent\"}[5m]))",
           "labels": {
             "service": "triage-agent",
             "slo": "feedback_latency"
@@ -29,7 +29,7 @@
           "record": "ai_gate:feedback_latency:p99"
         },
         {
-          "expr": "avg(ai_gate_calibration_error{service=\"triage-agent\"})",
+          "expr": "avg(nthlayer_calibration_ece{service=\"triage-agent\"})",
           "labels": {
             "service": "triage-agent",
             "slo": "calibration",
@@ -38,7 +38,7 @@
           "record": "ai_gate:calibration:ece"
         },
         {
-          "expr": "avg(ai_gate_calibration_error{service=\"triage-agent\",confidence_bucket=\"low\"})",
+          "expr": "avg(nthlayer_calibration_ece{service=\"triage-agent\",confidence_bucket=\"low\"})",
           "labels": {
             "confidence_bucket": "low",
             "service": "triage-agent"
@@ -46,7 +46,7 @@
           "record": "ai_gate:calibration_bucket:low"
         },
         {
-          "expr": "avg(ai_gate_calibration_error{service=\"triage-agent\",confidence_bucket=\"medium\"})",
+          "expr": "avg(nthlayer_calibration_ece{service=\"triage-agent\",confidence_bucket=\"medium\"})",
           "labels": {
             "confidence_bucket": "medium",
             "service": "triage-agent"
@@ -54,7 +54,7 @@
           "record": "ai_gate:calibration_bucket:medium"
         },
         {
-          "expr": "avg(ai_gate_calibration_error{service=\"triage-agent\",confidence_bucket=\"high\"})",
+          "expr": "avg(nthlayer_calibration_ece{service=\"triage-agent\",confidence_bucket=\"high\"})",
           "labels": {
             "confidence_bucket": "high",
             "service": "triage-agent"
@@ -68,7 +68,7 @@
       "name": "triage-agent_judgment_thresholds_30d",
       "rules": [
         {
-          "expr": "sum(increase(ai_gate_feedback_latency_seconds_bucket{service=\"triage-agent\",le=\"86400.0\"}[30d])) / (sum(increase(ai_gate_feedback_latency_seconds_count{service=\"triage-agent\"}[30d])) > 0)",
+          "expr": "sum(increase(nthlayer_feedback_latency_seconds_bucket{service=\"triage-agent\",le=\"86400.0\"}[30d])) / (sum(increase(nthlayer_feedback_latency_seconds_count{service=\"triage-agent\"}[30d])) > 0)",
           "labels": {
             "quantile": "0.9",
             "service": "triage-agent",
@@ -84,14 +84,14 @@
       "name": "triage-agent_health_metrics",
       "rules": [
         {
-          "expr": "sum(rate(ai_gate_decisions_total{service=\"triage-agent\"}[5m]))",
+          "expr": "sum(rate(nthlayer_decisions_total{service=\"triage-agent\"}[5m]))",
           "labels": {
             "service": "triage-agent"
           },
           "record": "service:ai_gate_decisions:rate5m"
         },
         {
-          "expr": "avg(ai_gate_confidence_score{service=\"triage-agent\"})",
+          "expr": "avg(nthlayer_decision_confidence{service=\"triage-agent\"})",
           "labels": {
             "service": "triage-agent"
           },

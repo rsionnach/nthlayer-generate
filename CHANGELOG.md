@@ -1,5 +1,44 @@
 # Changelog
 
+## [5.0.0](https://github.com/rsionnach/nthlayer-generate/compare/v4.2.0...v5.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* operators must export the nthlayer_* series; the judgment rules no longer read ai_gate_decisions_total (except high_confidence_failure), ai_gate_confidence_score, ai_gate_calibration_error, ai_gate_calibration_brier or ai_gate_feedback_latency_seconds.
+
+### Features
+
+* judgment rules read §4.5 nthlayer_* series (opensrm-wo62.3.1) ([faa10b5](https://github.com/rsionnach/nthlayer-generate/commit/faa10b56eb2debf51696b8b204878b2d18a808b1))
+
+
+### Bug Fixes
+
+* a group with no good events counts as all bad (opensrm-2no9) ([6a81fe6](https://github.com/rsionnach/nthlayer-generate/commit/6a81fe60840c9afc68a2050753a9b2b7742a8817))
+* a scalar side is not a good/total ratio (opensrm-2no9) ([f550d10](https://github.com/rsionnach/nthlayer-generate/commit/f550d1099cf5bc1eca5e498f13cfbf786ad42936))
+* a trailing comment cannot swallow the Sloth error query (opensrm-2no9) ([fcdab42](https://github.com/rsionnach/nthlayer-generate/commit/fcdab42348675f7eb51c7dbca193f8d6209c4de4))
+* an operator outside the division is not a good/total split (opensrm-2no9) ([7e4a252](https://github.com/rsionnach/nthlayer-generate/commit/7e4a252045cb4495a220e697d8261f1cabb04c3e))
+* backtick strings take no escapes in _top_level (opensrm-7wzp) ([0518c23](https://github.com/rsionnach/nthlayer-generate/commit/0518c235d032d2bd1404ae38d71ecc177020711a))
+* comment-safe total query; pin untested guards (opensrm-2no9) ([52504c6](https://github.com/rsionnach/nthlayer-generate/commit/52504c6d19a97f1fedb813f10dc8749f2749bc72))
+* give Sloth the canned series for SLOs with no query (opensrm-u8l4) ([fd01d57](https://github.com/rsionnach/nthlayer-generate/commit/fd01d571332a5b73b4ba29dd8c0f7f20414a29fd))
+* ignore code!~ in comments and strings for the warning (opensrm-7wzp) ([55c5353](https://github.com/rsionnach/nthlayer-generate/commit/55c535340ccfce471550efce6f8fbc3da2e35dc7))
+* keep _comment_safe to the good/total split (opensrm-2no9) ([db7b1e9](https://github.com/rsionnach/nthlayer-generate/commit/db7b1e99edf70ab8093589f1af5c4044166e4ebe))
+* leave judgment SLOs out of Sloth's canned events (opensrm-u8l4) ([cd1fe90](https://github.com/rsionnach/nthlayer-generate/commit/cd1fe90df0910d83d04130b9351efb37213bb765))
+* read a scalar side without comments or spacing (opensrm-2no9) ([8d5ec11](https://github.com/rsionnach/nthlayer-generate/commit/8d5ec1160ac3f3aad483b516b22968b1aded944e))
+* require nthlayer-common 5.13.0 (opensrm-wnub) ([6358ca0](https://github.com/rsionnach/nthlayer-generate/commit/6358ca092f5516f2a2c971e81a0a4013d7f1b897))
+* require nthlayer-common 5.13.1 (opensrm-b9m8) ([4327927](https://github.com/rsionnach/nthlayer-generate/commit/4327927ca76bde82a7f7f08530b9bf685b1c6b4a))
+* Sloth error queries count the bad events (opensrm-2no9) ([70b9095](https://github.com/rsionnach/nthlayer-generate/commit/70b909564bebac39c711d908d8ca06ed78f92fdd))
+* treat a blank indicator query as none for Sloth (opensrm-u8l4) ([1187224](https://github.com/rsionnach/nthlayer-generate/commit/11872242490313f8126610dd787acb24974e2706))
+* warn of the numerator only on the indicator path (opensrm-u8l4) ([174fd3d](https://github.com/rsionnach/nthlayer-generate/commit/174fd3d5a1826ebefef97a019f75eb25e7371f67))
+* warn when code!~ is only in the total (opensrm-7wzp) ([891cdc7](https://github.com/rsionnach/nthlayer-generate/commit/891cdc7f6f1ec9caa2ffa835e06dd50c2fdd91d2))
+* warn when sloth's error query is the numerator (opensrm-7wzp) ([a0c8c75](https://github.com/rsionnach/nthlayer-generate/commit/a0c8c75fd5364d7c26d21a6582b22da3a384b0a3))
+* zero-fill good only when it has no series (opensrm-2no9) ([91d0bd4](https://github.com/rsionnach/nthlayer-generate/commit/91d0bd46331ffcb5a44f7f4061ec8b828165626e))
+
+
+### Documentation
+
+* Sloth error-query comments say what the code does (opensrm-2no9) ([f3b9e86](https://github.com/rsionnach/nthlayer-generate/commit/f3b9e86f7625764585e8c5c63486615f3c1cfe95))
+
 ## [4.2.0](https://github.com/rsionnach/nthlayer-generate/compare/v4.1.0...v4.2.0) (2026-11-28)
 
 

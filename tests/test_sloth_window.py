@@ -73,10 +73,16 @@ def _load(path: Path) -> ReliabilityManifest:
         ("rate(x{status=~'[45]..'}[5m])", f"rate(x{{status=~'[45]..'}}[{W}])"),
         ("rate(x{status=~`[45]..`}[5m])", f"rate(x{{status=~`[45]..`}}[{W}])"),
         ('rate(x{p="a\\"[5m]"}[5m])', f'rate(x{{p="a\\"[5m]"}}[{W}])'),
+        # A duration inside a string of each quote style is text.
+        ('rate(x{p="[5m]"}[5m])', f'rate(x{{p="[5m]"}}[{W}])'),
+        ("rate(x{p='[5m]'}[5m])", f"rate(x{{p='[5m]'}}[{W}])"),
+        ("rate(x{p=`[5m]`}[5m])", f"rate(x{{p=`[5m]`}}[{W}])"),
         # A backtick string is raw: its backslash escapes nothing.
         ("rate(x{p=`C:\\`}[5m])", f"rate(x{{p=`C:\\`}}[{W}])"),
         # A comment runs to the end of its line.
         ("rate(x[5m])  # was [1h]\n", f"rate(x[{W}])  # was [1h]\n"),
+        # ...and no further: the next line's range is a range.
+        ("# per job\nrate(x[5m])", f"# per job\nrate(x[{W}])"),
         # A subquery's range is not a range-vector duration.
         ("max_over_time(x[1h:5m])", "max_over_time(x[1h:5m])"),
         ("max_over_time(x[1h:])", "max_over_time(x[1h:])"),
@@ -85,6 +91,8 @@ def _load(path: Path) -> ReliabilityManifest:
         ("x[m]", "x[m]"),
         ("x[]", "x[]"),
         ("x[5m", "x[5m"),
+        ("x[5m)", "x[5m)"),
+        ("x[5m ", "x[5m "),
     ],
 )
 def test_every_range_duration_becomes_the_window(query: str, expected: str) -> None:
@@ -135,6 +143,21 @@ def test_an_slo_with_an_empty_error_query_is_left_out(tmp_path: Path) -> None:
         "manifest": manifest.name,
         "reason": "no_window_range",
     } in skips
+
+
+def test_an_slo_whose_total_query_has_no_range_is_left_out(tmp_path: Path) -> None:
+    # Sloth checks each query on its own (slo.go: error, then total). Good
+    # over a recording-rule total: the error query (total minus good) holds
+    # the good side's range, the total query holds none.
+    shipped = _load(SEARCH_API)
+    query = 'sum(rate(http_requests_total{status="200"}[5m])) / job:http_requests:rate5m'
+    slos_in = [
+        dataclasses.replace(s, indicator_query=query) if s.name == "search-availability" else s
+        for s in shipped.slos
+    ]
+    slos, skips = _generate(dataclasses.replace(shipped, slos=slos_in), tmp_path)
+    assert "search-availability" not in slos
+    assert [s["slo"] for s in skips if s["reason"] == "no_window_range"] == ["search-availability"]
 
 
 def test_an_slo_whose_query_has_no_range_is_left_out(tmp_path: Path) -> None:

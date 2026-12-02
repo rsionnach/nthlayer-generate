@@ -53,9 +53,8 @@ dependencies = [
     # and lifts calibration/feedback_latency the way srm/v1 does; generate's
     # judgment rules and migrate depend on that. (History: 5.4.0 added
     # ReliabilityManifest.authored_type.)
-    # WHY 5.15.0 (opensrm-t6rb): the installed sibling only (rule 10);
-    # nothing here depends on its change (THRESHOLD_SERIES names the spec's
-    # nthlayer_* series, opensrm-wo62.3.1; generate does not import it).
+    # WHY 5.15.0 (opensrm-wo62.3.1): THRESHOLD_SERIES carries the A1 §4.5
+    # nthlayer_* names, which the judgment recording rules read.
     # 5.14.0 (opensrm-u8l4) was the floor as the installed sibling only
     # (classify_manifest_file tells an unreadable file apart, opensrm-chd5).
     # 5.13.3 (opensrm-7wzp) was the floor as the installed sibling only
@@ -84,8 +83,6 @@ dependencies = [
     # threshold_ms from a plural indicators[] list (opensrm-wo62.4.24),
     # which the goldens pin. The AttributeError and TypeError catches at
     # the load boundaries stay until opensrm-wo62.4.29.
-    # 5.15.0 (opensrm-wo62.3.1): THRESHOLD_SERIES carries the A1 §4.5
-    # nthlayer_* names, which the judgment recording rules read.
     # Rule 10: the floor is the installed sibling, so bump it on every
     # nthlayer-common release, patches included; the floor guard fails until
     # you do.

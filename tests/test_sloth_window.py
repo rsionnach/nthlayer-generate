@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -90,13 +91,21 @@ def _load(path: Path) -> ReliabilityManifest:
         ("x[5]", "x[5]"),
         ("x[m]", "x[m]"),
         ("x[]", "x[]"),
-        ("x[5m", "x[5m"),
-        ("x[5m)", "x[5m)"),
-        ("x[5m ", "x[5m "),
     ],
 )
 def test_every_range_duration_becomes_the_window(query: str, expected: str) -> None:
     assert _window_templated(query) == expected
+
+
+@pytest.mark.parametrize("query", ["x[5m", "x[5m)", "x[5m "])
+def test_an_unclosed_bracket_is_left_as_written(query: str) -> None:
+    # No closing bracket: no range. Run apart, so a scan that never ends
+    # fails here instead of hanging the suite.
+    result: list[str] = []
+    worker = threading.Thread(target=lambda: result.append(_window_templated(query)), daemon=True)
+    worker.start()
+    worker.join(timeout=5)
+    assert result == [query]
 
 
 def _generate(

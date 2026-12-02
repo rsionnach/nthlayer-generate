@@ -29,6 +29,7 @@ import structlog
 from nthlayer_common.manifest import (
     ERROR_BUDGET_REMAINING,
     FEEDBACK_LATENCY_WINDOW,
+    THRESHOLD_SERIES,
     JudgmentThreshold,
     ReliabilityManifest,
     SLODefinition,
@@ -70,6 +71,28 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
     "reversal_rate": "ai_gate:reversal_rate:ratio",
     "high_confidence_failure": "ai_gate:high_confidence_failure:ratio",
 }
+
+# The raw series the judgment rules read, as OPENSRM-TELEMETRY-ADDENDUM-v2
+# §4.5 names them (N1: a series OpenSRM defines uses the ``nthlayer_``
+# prefix). They were ai_gate_* until opensrm-wo62.3.1, with no fallback, so
+# a deployment exporting only the old names reads no data. Per the
+# opensrm-wo62.3.1 rulings and §4.5's table, reversals are their own counter,
+# not ``reversed="true"`` on decisions, so the reversal ratio is no longer
+# bounded by 1 (a reversal of a decision made before the window still
+# counts), as in workers' query; the
+# calibration and feedback-latency names come from common's THRESHOLD_SERIES,
+# which workers' sampler reads too. Recording-rule OUTPUT names
+# (``ai_gate:...``, ``service:ai_gate_...``) are unchanged (opensrm-fyxh).
+DECISIONS_SERIES = "nthlayer_decisions_total"
+REVERSALS_SERIES = "nthlayer_reversals_total"
+DECISION_CONFIDENCE_SERIES = "nthlayer_decision_confidence"
+CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric
+CALIBRATION_BRIER_SERIES = THRESHOLD_SERIES["calibration"]["maximum_brier_score"].metric
+FEEDBACK_LATENCY_SERIES = THRESHOLD_SERIES["feedback_latency"]["maximum_p50"].metric
+# high_confidence_failure still reads the pre-A1 counter with its
+# confidence_bucket and outcome labels: §4.5 redefines it over outcomes
+# (nthlayer_outcomes_total), which is opensrm-9v3o's, as in workers.
+PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES = "ai_gate_decisions_total"
 
 # OPENSRM-CORE-v2 §5.5.5: the quantile each feedback_latency bound caps.
 FEEDBACK_LATENCY_QUANTILES: dict[str, float] = {"maximum_p50": 0.5, "maximum_p90": 0.9}
@@ -599,18 +622,18 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"ai_gate:decisions_total:{window}",
-                expr=f'sum(increase(ai_gate_decisions_total{{service="{service}"}}[{window}]))',
+                expr=f'sum(increase({DECISIONS_SERIES}{{service="{service}"}}[{window}]))',
                 labels={"service": service},
             )
         )
 
-        # Reversed decisions (human overrides)
+        # Reversed decisions (human overrides): their own counter (§4.5)
         rules.append(
             RecordingRule(
                 record=f"ai_gate:decisions_reversed:{window}",
                 expr=_or_zero(
-                    f'sum(increase(ai_gate_decisions_total{{service="{service}",reversed="true"}}[{window}]))',
-                    f'sum(increase(ai_gate_decisions_total{{service="{service}"}}[{window}]))',
+                    f'sum(increase({REVERSALS_SERIES}{{service="{service}"}}[{window}]))',
+                    f'sum(increase({DECISIONS_SERIES}{{service="{service}"}}[{window}]))',
                 ),
                 labels={"service": service},
             )
@@ -649,7 +672,7 @@ class ManifestRecordingRuleBuilder:
             RecordingRule(
                 record=f"ai_gate:high_confidence_decisions:{window}",
                 expr=(
-                    f'sum(increase(ai_gate_decisions_total{{service="{service}",'
+                    f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
                     f'confidence_bucket="high"}}[{window}]))'
                 ),
                 labels={"service": service},
@@ -661,9 +684,9 @@ class ManifestRecordingRuleBuilder:
             RecordingRule(
                 record=f"ai_gate:high_confidence_failures:{window}",
                 expr=_or_zero(
-                    f'sum(increase(ai_gate_decisions_total{{service="{service}",'
+                    f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
                     f'confidence_bucket="high",outcome="incorrect"}}[{window}]))',
-                    f'sum(increase(ai_gate_decisions_total{{service="{service}",'
+                    f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
                     f'confidence_bucket="high"}}[{window}]))',
                 ),
                 labels={"service": service},
@@ -701,7 +724,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=THRESHOLD_BOUND_RECORDS["calibration"]["maximum_expected_calibration_error"],
-                expr=(f'avg(ai_gate_calibration_error{{service="{service}"}})'),
+                expr=(f'avg({CALIBRATION_ECE_SERIES}{{service="{service}"}})'),
                 labels={
                     "service": service,
                     "target": str(target),
@@ -716,7 +739,7 @@ class ManifestRecordingRuleBuilder:
                 RecordingRule(
                     record=f"ai_gate:calibration_bucket:{bucket}",
                     expr=(
-                        f'avg(ai_gate_calibration_error{{service="{service}",'
+                        f'avg({CALIBRATION_ECE_SERIES}{{service="{service}",'
                         f'confidence_bucket="{bucket}"}})'
                     ),
                     labels={
@@ -732,7 +755,7 @@ class ManifestRecordingRuleBuilder:
         """Build the Brier score rule; the source gauge is computed externally."""
         return RecordingRule(
             record=THRESHOLD_BOUND_RECORDS["calibration"]["maximum_brier_score"],
-            expr=f'avg(ai_gate_calibration_brier{{service="{service}"}})',
+            expr=f'avg({CALIBRATION_BRIER_SERIES}{{service="{service}"}})',
             labels={
                 "service": service,
                 "target": str(target),
@@ -758,7 +781,7 @@ class ManifestRecordingRuleBuilder:
                     record=f"ai_gate:feedback_latency:p{int(quantile * 100)}",
                     expr=(
                         f"histogram_quantile({quantile}, "
-                        f'rate(ai_gate_feedback_latency_seconds_bucket{{service="{service}"}}[5m]))'
+                        f'rate({FEEDBACK_LATENCY_SERIES}_bucket{{service="{service}"}}[5m]))'
                     ),
                     labels={
                         "service": service,
@@ -776,9 +799,9 @@ class ManifestRecordingRuleBuilder:
             RecordingRule(
                 record="ai_gate:feedback_latency:bucket",
                 expr=_ratio(
-                    f'sum(rate(ai_gate_feedback_latency_seconds_bucket{{service="{service}",'
+                    f'sum(rate({FEEDBACK_LATENCY_SERIES}_bucket{{service="{service}",'
                     f'le="{prometheus_le(target_seconds)}"}}[5m]))',
-                    f'sum(rate(ai_gate_feedback_latency_seconds_count{{service="{service}"}}[5m]))',
+                    f'sum(rate({FEEDBACK_LATENCY_SERIES}_count{{service="{service}"}}[5m]))',
                 ),
                 labels={
                     "service": service,
@@ -801,7 +824,7 @@ class ManifestRecordingRuleBuilder:
             group.add_rule(
                 RecordingRule(
                     record="service:ai_gate_decisions:rate5m",
-                    expr=f'sum(rate(ai_gate_decisions_total{{service="{service}"}}[5m]))',
+                    expr=f'sum(rate({DECISIONS_SERIES}{{service="{service}"}}[5m]))',
                     labels={"service": service},
                 )
             )
@@ -810,7 +833,7 @@ class ManifestRecordingRuleBuilder:
             group.add_rule(
                 RecordingRule(
                     record="service:ai_gate_confidence:avg",
-                    expr=f'avg(ai_gate_confidence_score{{service="{service}"}})',
+                    expr=f'avg({DECISION_CONFIDENCE_SERIES}{{service="{service}"}})',
                     labels={"service": service},
                 )
             )
@@ -884,9 +907,9 @@ class ManifestRecordingRuleBuilder:
         return RecordingRule(
             record=THRESHOLD_BOUND_RECORDS["feedback_latency"][bound],
             expr=_ratio(
-                f'sum(increase(ai_gate_feedback_latency_seconds_bucket{{{selector},le="{prometheus_le(target_seconds)}"}}'
+                f'sum(increase({FEEDBACK_LATENCY_SERIES}_bucket{{{selector},le="{prometheus_le(target_seconds)}"}}'
                 f"{window}))",
-                f"sum(increase(ai_gate_feedback_latency_seconds_count{{{selector}}}{window}))",
+                f"sum(increase({FEEDBACK_LATENCY_SERIES}_count{{{selector}}}{window}))",
             ),
             labels={
                 "service": service,

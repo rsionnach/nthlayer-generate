@@ -80,6 +80,14 @@ def _counter(series: str, per_minute: int) -> dict[str, str]:
     return {"series": series, "values": f"0+{per_minute}x30"}
 
 
+def _over_window(events: dict[str, str]) -> str:
+    """``error_query / total_query`` as Sloth evaluates it over one window:
+    its ``{{.window}}`` variable substituted (5m here; Sloth substitutes each
+    SLI window in turn when it builds its rules)."""
+    error, total = (events[k].replace("{{.window}}", "5m") for k in ("error_query", "total_query"))
+    return f"({error}) / ({total})"
+
+
 def _assert_error_ratio(
     events: dict[str, str], series: list[dict[str, str]], expected: float
 ) -> None:
@@ -92,7 +100,7 @@ def _assert_error_ratio(
     wrapped in parentheses with no newline added, on purpose: a query that
     leaves a trailing comment open fails here, as in any one-line wrapper.
     """
-    ratio = f"({events['error_query']}) / ({events['total_query']})"
+    ratio = _over_window(events)
     expr = f"abs({ratio} - {expected}) < bool 1e-9"
     result = run_rule_tests(
         [{"name": "none", "rules": []}],
@@ -292,7 +300,7 @@ def _one_query_events(query: str) -> dict[str, str]:
 
 def _assert_no_error_ratio(events: dict[str, str], series: list[dict[str, str]]) -> None:
     """``error_query / total_query`` has no sample under ``series``."""
-    ratio = f"({events['error_query']}) / ({events['total_query']})"
+    ratio = _over_window(events)
     result = run_rule_tests(
         [{"name": "none", "rules": []}],
         [
@@ -341,7 +349,7 @@ def test_a_group_with_no_good_events_is_every_event_bad() -> None:
         " / sum by (route) (rate(http_requests_total[5m]))"
     )
     events = _one_query_events(query)
-    ratio = f"({events['error_query']}) / ({events['total_query']})"
+    ratio = _over_window(events)
     result = run_rule_tests(
         [{"name": "none", "rules": []}],
         [

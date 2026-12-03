@@ -270,8 +270,8 @@
           "objective": 99.99,
           "sli": {
             "events": {
-              "error_query": "((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[5m]))\n))) or (((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)) unless (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[5m]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[5m]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[5m]))\n))))",
-              "total_query": "sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)"
+              "error_query": "((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[{{.window}}]))\n))) or (((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[{{.window}}]))\n)) unless (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[{{.window}}]))\n))))",
+              "total_query": "sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[{{.window}}]))\n)"
             }
           }
         },
@@ -307,8 +307,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[5m])))))",
-              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[5m]))"
+              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[{{.window}}])))) or (((sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[{{.window}}]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[{{.window}}])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[{{.window}}])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-env-vars\",le=\"0.8\"}[{{.window}}])))))",
+              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"checkout-env-vars\"}[{{.window}}]))"
             }
           }
         }

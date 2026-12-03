@@ -30,8 +30,8 @@
       "objective": 99.5,
       "sli": {
         "events": {
-          "error_query": "((sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[5m]))\n)) - (sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[5m]))\n))) or (((sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[5m]))\n)) unless (sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[5m]))\n))) and on() (((sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[5m]))\n)) - (sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[5m]))\n))) or on() absent(sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[5m]))\n))))",
-          "total_query": "sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[5m]))\n)"
+          "error_query": "((sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[{{.window}}]))\n)) - (sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[{{.window}}]))\n))) or (((sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[{{.window}}]))\n)) unless (sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[{{.window}}]))\n)) - (sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[{{.window}}]))\n))))",
+          "total_query": "sum(sum(rate(notifications_sent_total{service=\"notification-worker\"}[{{.window}}]))\n)"
         }
       }
     },
@@ -59,8 +59,8 @@
       "objective": 98.0,
       "sli": {
         "events": {
-          "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[5m])))))",
-          "total_query": "sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[5m]))"
+          "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[{{.window}}])))) or (((sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[{{.window}}]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[{{.window}}])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[{{.window}}])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[{{.window}}])))))",
+          "total_query": "sum(rate(http_request_duration_seconds_count{service=\"notification-worker\"}[{{.window}}]))"
         }
       }
     }

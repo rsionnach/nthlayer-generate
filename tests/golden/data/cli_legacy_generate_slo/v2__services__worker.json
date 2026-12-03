@@ -33,8 +33,8 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "((sum(sum(rate(reconciliation_jobs_total[5m]))\n)) - (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))) or (((sum(sum(rate(reconciliation_jobs_total[5m]))\n)) unless (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))) and on() (((sum(sum(rate(reconciliation_jobs_total[5m]))\n)) - (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))) or on() absent(sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))\n))))",
-              "total_query": "sum(sum(rate(reconciliation_jobs_total[5m]))\n)"
+              "error_query": "((sum(sum(rate(reconciliation_jobs_total[{{.window}}]))\n)) - (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[{{.window}}]))\n))) or (((sum(sum(rate(reconciliation_jobs_total[{{.window}}]))\n)) unless (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(reconciliation_jobs_total[{{.window}}]))\n)) - (sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[{{.window}}]))\n))))",
+              "total_query": "sum(sum(rate(reconciliation_jobs_total[{{.window}}]))\n)"
             }
           }
         },
@@ -62,8 +62,8 @@
           "objective": 95.0,
           "sli": {
             "events": {
-              "error_query": "((sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) - (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))) or (((sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) unless (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))) and on() (((sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)) - (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))) or on() absent(sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))\n))))",
-              "total_query": "sum(sum(rate(reconciliation_job_duration_seconds_count[5m]))\n)"
+              "error_query": "((sum(sum(rate(reconciliation_job_duration_seconds_count[{{.window}}]))\n)) - (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[{{.window}}]))\n))) or (((sum(sum(rate(reconciliation_job_duration_seconds_count[{{.window}}]))\n)) unless (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(reconciliation_job_duration_seconds_count[{{.window}}]))\n)) - (sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[{{.window}}]))\n))))",
+              "total_query": "sum(sum(rate(reconciliation_job_duration_seconds_count[{{.window}}]))\n)"
             }
           }
         }

@@ -30,8 +30,8 @@
       "objective": 99.5,
       "sli": {
         "events": {
-          "error_query": "((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[5m]))\n)) - (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[5m]))\n))) or (((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[5m]))\n)) unless (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[5m]))\n))) and on() (((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[5m]))\n)) - (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[5m]))\n))) or on() absent(sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[5m]))\n))))",
-          "total_query": "sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[5m]))\n)"
+          "error_query": "((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)) - (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))) or (((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)) unless (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)) - (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))))",
+          "total_query": "sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)"
         }
       }
     },
@@ -59,8 +59,8 @@
       "objective": 95.0,
       "sli": {
         "events": {
-          "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[5m])))) or (((sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[5m]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[5m])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[5m]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[5m])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[5m])))))",
-          "total_query": "sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[5m]))"
+          "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[{{.window}}])))) or (((sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[{{.window}}]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[{{.window}}])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[{{.window}}])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"analytics-stream\",le=\"10.0\"}[{{.window}}])))))",
+          "total_query": "sum(rate(http_request_duration_seconds_count{service=\"analytics-stream\"}[{{.window}}]))"
         }
       }
     }

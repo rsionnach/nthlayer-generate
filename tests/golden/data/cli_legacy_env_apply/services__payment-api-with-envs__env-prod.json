@@ -263,8 +263,8 @@
           "objective": 99.9,
           "sli": {
             "events": {
-              "error_query": "sum(rate(http_requests_total{service=\"payment-api\",code=~\"5..\"}[5m]))",
-              "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))"
+              "error_query": "sum(rate(http_requests_total{service=\"payment-api\",code=~\"5..\"}[{{.window}}]))",
+              "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[{{.window}}]))"
             }
           }
         },
@@ -300,8 +300,8 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])\n)\n > 0.5",
-              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])\n)\n)"
+              "error_query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])\n)\n > 0.5",
+              "total_query": "sum(rate(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])\n)\n)"
             }
           }
         }

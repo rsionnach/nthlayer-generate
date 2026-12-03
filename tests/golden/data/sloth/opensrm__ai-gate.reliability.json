@@ -38,8 +38,8 @@
       "objective": 99.9,
       "sli": {
         "events": {
-          "error_query": "(sum(rate(http_requests_total{service=\"fraud-detector\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"fraud-detector\"}[5m]))))",
-          "total_query": "sum(rate(http_requests_total{service=\"fraud-detector\"}[5m]))"
+          "error_query": "(sum(rate(http_requests_total{service=\"fraud-detector\",status=~\"5..\"}[{{.window}}])) or (0 * sum(rate(http_requests_total{service=\"fraud-detector\"}[{{.window}}]))))",
+          "total_query": "sum(rate(http_requests_total{service=\"fraud-detector\"}[{{.window}}]))"
         }
       }
     }

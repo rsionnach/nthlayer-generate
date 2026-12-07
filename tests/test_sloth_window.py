@@ -31,7 +31,6 @@ from typing import Any
 import pytest
 import structlog
 import yaml
-from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 from test_sloth_no_query_slos import LOADABLE
 
@@ -39,7 +38,6 @@ from nthlayer_generate.generators.sloth import _window_templated, generate_sloth
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 SEARCH_API = EXAMPLES / "services" / "search-api.yaml"
-V2_STREAM = V2_EXAMPLES / "services" / "stream.yaml"
 
 # Sloth's own check, conventions.TplSLIQueryWindowVarRegex.
 SLOTH_WINDOW = re.compile(r"{{ *\.window *}}")
@@ -47,7 +45,7 @@ W = "{{.window}}"
 
 
 def test_the_fixtures_exist() -> None:
-    for path in (SEARCH_API, V2_STREAM):
+    for path in (SEARCH_API,):
         assert path.is_file(), path
 
 
@@ -139,19 +137,49 @@ def test_every_generated_events_query_passes_sloths_window_check(
             assert SLOTH_WINDOW.search(events[key]), (name, key, events[key])
 
 
+# A legacy SLO resource as documentation/SCHEMA.md documents it (objective,
+# window, indicator.query), its type inferred from its name ("error" ->
+# error_rate), as common's legacy loader does when indicator.type is absent.
+_LEGACY_ERROR_RATE = """\
+apiVersion: nthlayer.dev/v1
+kind: Service
+service:
+  name: query-service
+  team: platform
+  tier: critical
+  type: api
+resources:
+  - kind: SLO
+    name: error-rate
+    spec:
+      objective: 99.5
+      window: 30d
+      indicator:
+        query: sum(rate(http_requests_total{service="query-service",code=~"5.."}[5m])) / sum(rate(http_requests_total{service="query-service"}[5m]))
+"""
+
+
 def test_an_slo_with_an_empty_error_query_is_left_out(tmp_path: Path) -> None:
-    # stream.yaml's enrichment-throughput reaches the generic branch, which
-    # writes an empty error query: no window, so Sloth would refuse it.
-    manifest = _load(V2_STREAM)
-    slos, skips = _generate(manifest, tmp_path)
-    assert "enrichment-throughput" not in slos
-    assert {
-        "event": "sloth_slo_skipped",
-        "log_level": "warning",
-        "slo": "enrichment-throughput",
-        "manifest": manifest.name,
-        "reason": "no_window_range",
-    } in skips
+    # A budgeted error_rate SLO with an indicator query reaches the generic
+    # branch, which writes an empty error query: no window, so Sloth would
+    # refuse it. TODO(opensrm-8th0): the recording rules budget it, so Sloth
+    # should keep it; this pins today's skip.
+    path = tmp_path / "query-service.yaml"
+    path.write_text(_LEGACY_ERROR_RATE, encoding="utf-8")
+    manifest = _load(path)
+    (slo,) = manifest.slos
+    assert slo.slo_type == "error_rate" and slo.indicator_query
+    slos, skips = _generate(manifest, tmp_path / "out")
+    assert "error-rate" not in slos
+    assert skips == [
+        {
+            "event": "sloth_slo_skipped",
+            "log_level": "warning",
+            "slo": "error-rate",
+            "manifest": manifest.name,
+            "reason": "no_window_range",
+        }
+    ]
 
 
 def test_an_slo_whose_total_query_has_no_range_is_left_out(tmp_path: Path) -> None:

@@ -17,8 +17,8 @@
         "status": "pass"
       },
       "slo_definition": {
-        "message": "3 SLOs defined",
-        "slo_count": 3,
+        "message": "1 SLOs defined",
+        "slo_count": 1,
         "status": "pass"
       }
     },
@@ -73,16 +73,6 @@
             "name": "availability",
             "objective": 99.95,
             "window": "30d"
-          },
-          {
-            "name": "throughput",
-            "objective": 5000.0,
-            "window": "30d"
-          },
-          {
-            "name": "error_rate",
-            "objective": 0.01,
-            "window": "7d"
           }
         ]
       },
@@ -94,7 +84,7 @@
       "passed": 4,
       "status": "pass",
       "total": 4,
-      "total_resources": 10,
+      "total_resources": 8,
       "warnings": 0
     },
     "timestamp": "<masked>",
@@ -152,16 +142,6 @@
           "name": "availability",
           "objective": 99.95,
           "window": "30d"
-        },
-        {
-          "name": "throughput",
-          "objective": 5000.0,
-          "window": "30d"
-        },
-        {
-          "name": "error_rate",
-          "objective": 0.01,
-          "window": "7d"
         }
       ]
     },
@@ -170,5 +150,5 @@
     "warnings": []
   },
   "success": true,
-  "total_resources": 10
+  "total_resources": 8
 }

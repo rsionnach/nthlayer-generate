@@ -1520,43 +1520,6 @@
               "total_query": "sum(rate(http_requests_total{service=\"payment-api\"}[{{.window}}]))"
             }
           }
-        },
-        {
-          "alerting": {
-            "annotations": {
-              "summary": "SLO latency-p95 for payment-api"
-            },
-            "labels": {
-              "service": "payment-api",
-              "tier": "critical"
-            },
-            "name": "PaymentApiLatencyP95",
-            "page_alert": {
-              "annotations": {
-                "summary": "High error budget burn on payment-api"
-              },
-              "labels": {
-                "severity": "critical"
-              }
-            },
-            "ticket_alert": {
-              "annotations": {
-                "summary": "Error budget burn on payment-api"
-              },
-              "labels": {
-                "severity": "warning"
-              }
-            }
-          },
-          "description": "99% of requests under 500ms at p95",
-          "name": "latency-p95",
-          "objective": 99.0,
-          "sli": {
-            "events": {
-              "error_query": "histogram_quantile(0.95,\n  sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])) by (le)\n)\n > 0.099",
-              "total_query": "sum(rate(0.95,\n  sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[{{.window}}])) by (le)\n)\n)"
-            }
-          }
         }
       ],
       "version": "prometheus/v1"
@@ -1571,11 +1534,11 @@
       "backstage": 1,
       "dashboard": 1,
       "recording-rules": 14,
-      "slos": 2
+      "slos": 1
     },
     "service_name": "payment-api",
     "success": true,
-    "total_resources": 49
+    "total_resources": 48
   },
   "preamble": [],
   "stray": []

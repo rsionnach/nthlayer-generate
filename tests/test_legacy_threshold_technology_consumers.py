@@ -94,15 +94,21 @@ def _payment_api_without_a_latency_bound(tmp_path):
     return manifest
 
 
-def test_sloth_legacy_without_a_bound_keeps_the_legacy_default(tmp_path):
+def test_sloth_legacy_without_a_bound_is_left_out(tmp_path):
     """payment-api's latency-p95 with its threshold_ms removed: no committed
-    legacy example has a query and no bound, so this one is derived. The legacy
-    builder defaulted to 1000 ms; the objective (99.0) must not stand in."""
+    legacy example has a query and no bound, so this one is derived. The
+    recording rules give it no budget (latency_bound_not_declared), so Sloth
+    leaves it out rather than alert on a guessed bound: neither the legacy
+    builder's 1000 ms nor the objective (99.0) stands in (opensrm-h66s)."""
     manifest = _payment_api_without_a_latency_bound(tmp_path)
 
-    queries = _sloth_error_queries(manifest, tmp_path / "out")
+    with structlog.testing.capture_logs() as logs:
+        queries = _sloth_error_queries(manifest, tmp_path / "out")
 
-    assert queries["latency-p95"].endswith("> 1.0")
+    assert "latency-p95" not in queries
+    assert {(e["slo"], e["reason"]) for e in logs if e["event"] == "sloth_slo_skipped"} == {
+        ("latency-p95", "latency_bound_not_declared")
+    }
 
 
 @pytest.mark.parametrize(

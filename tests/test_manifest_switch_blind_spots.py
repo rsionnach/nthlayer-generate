@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import structlog
 import yaml
 
 # The spec repo is a sibling checkout; its location is declared once, in the
@@ -701,17 +702,23 @@ def test_sloth_availability_sli_does_not_depend_on_an_explicit_type(tmp_path: Pa
     assert explicit["availability"]["total_query"].strip() == denominator
 
 
-def test_sloth_latency_sli_with_and_without_an_explicit_type(tmp_path: Path) -> None:
-    explicit = _sloth_slis(_uat(tmp_path, explicit_type=True), tmp_path / "e")
-    absent = _sloth_slis(_uat(tmp_path, explicit_type=False), tmp_path / "a")
-
-    # Sloth's events SLI needs both an error and a total query; the declared
-    # latency type gives both.
-    assert explicit["latency-p95"]["error_query"]
-    assert explicit["latency-p95"]["total_query"]
-
-    # G1: `latency-p95` is inferred `latency` — the declared form.
-    assert absent["latency-p95"] == explicit["latency-p95"]
+def test_sloth_latency_slo_with_and_without_an_explicit_type(tmp_path: Path) -> None:
+    # latency-p95 declares no threshold_ms, so the recording rules give it no
+    # budget and Sloth leaves it out (opensrm-h66s).
+    # G1: `latency-p95` is inferred `latency` -- the declared form -- so it is
+    # left out for the same reason either way.
+    reasons = {}
+    for explicit_type in (True, False):
+        name = "e" if explicit_type else "a"
+        with structlog.testing.capture_logs() as logs:
+            slis = _sloth_slis(_uat(tmp_path, explicit_type=explicit_type), tmp_path / name)
+        assert "latency-p95" not in slis
+        reasons[explicit_type] = [
+            e["reason"]
+            for e in logs
+            if e["event"] == "sloth_slo_skipped" and e["slo"] == "latency-p95"
+        ]
+    assert reasons[True] == reasons[False] == ["latency_bound_not_declared"]
 
 
 def test_dashboard_slo_panels_do_not_depend_on_an_explicit_type(tmp_path: Path) -> None:

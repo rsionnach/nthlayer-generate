@@ -17,8 +17,8 @@
         "status": "pass"
       },
       "slo_definition": {
-        "message": "4 SLOs defined",
-        "slo_count": 4,
+        "message": "1 SLOs defined",
+        "slo_count": 1,
         "status": "pass"
       }
     },
@@ -103,21 +103,6 @@
             "name": "availability",
             "objective": 99.9,
             "window": "30d"
-          },
-          {
-            "name": "latency",
-            "objective": 100.0,
-            "window": "30d"
-          },
-          {
-            "name": "reversal_rate",
-            "objective": 0.05,
-            "window": "7d"
-          },
-          {
-            "name": "high_confidence_failure",
-            "objective": 0.01,
-            "window": "7d"
           }
         ]
       },
@@ -129,7 +114,7 @@
       "passed": 4,
       "status": "pass",
       "total": 4,
-      "total_resources": 16,
+      "total_resources": 13,
       "warnings": 0
     },
     "timestamp": "<masked>",
@@ -217,21 +202,6 @@
           "name": "availability",
           "objective": 99.9,
           "window": "30d"
-        },
-        {
-          "name": "latency",
-          "objective": 100.0,
-          "window": "30d"
-        },
-        {
-          "name": "reversal_rate",
-          "objective": 0.05,
-          "window": "7d"
-        },
-        {
-          "name": "high_confidence_failure",
-          "objective": 0.01,
-          "window": "7d"
         }
       ]
     },
@@ -240,5 +210,5 @@
     "warnings": []
   },
   "success": true,
-  "total_resources": 16
+  "total_resources": 13
 }

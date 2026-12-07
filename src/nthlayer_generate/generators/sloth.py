@@ -12,7 +12,7 @@ from typing import Any
 
 import structlog
 import yaml
-from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceFormat
+from nthlayer_common.manifest import ReliabilityManifest, SLODefinition
 
 from nthlayer_generate.core.placeholders import substitute_manifest_placeholders
 from nthlayer_generate.core.slo_kind import slo_kind
@@ -86,20 +86,18 @@ def generate_sloth_from_manifest(
                     manifest.name,
                 )
                 continue
-            # A blank query is no query (opensrm-u8l4 edge-cases).
-            if not (slo.indicator_query or "").strip() and not has_own_queries(slo):
-                reason = _canned_skip_reason(slo)
-                if reason is not None:
-                    # No query to read and no canned series the recording
-                    # rules would budget: an SLO with empty queries is one
-                    # Sloth cannot run (opensrm-u8l4).
-                    logger.warning(
-                        "sloth_slo_skipped",
-                        slo=slo.name,
-                        manifest=manifest.name,
-                        reason=reason,
-                    )
-                    continue
+            reason = _no_budget_reason(slo)
+            if reason is not None:
+                # The recording rules give this SLO no error budget, so a
+                # Sloth objective and burn-rate alerts on it would be wrong,
+                # whatever queries it declares (opensrm-u8l4, opensrm-h66s).
+                logger.warning(
+                    "sloth_slo_skipped",
+                    slo=slo.name,
+                    manifest=manifest.name,
+                    reason=reason,
+                )
+                continue
             sloth_slo = _convert_slo_definition_to_sloth(slo, manifest)
             # Sloth reads each query over each of its windows, and refuses
             # one with no {{.window}} (opensrm-t6rb): every range is the
@@ -185,15 +183,13 @@ def _convert_slo_definition_to_sloth(
         "type": indicator_type,
         "query": query,
     }
-    if "latency" in indicator_type:
-        # The bound: the legacy format declares it apart from the objective
-        # (common's threshold_ms, opensrm-wo62.4.7); srm/v1 puts it in target.
-        # A legacy SLO with no bound keeps convert_indicator_to_sli's default,
-        # as the legacy builder did, rather than reading its 0-100 objective.
-        if slo.threshold_ms is not None:
-            indicator["threshold_ms"] = slo.threshold_ms
-        elif manifest.source_format != SourceFormat.LEGACY:
-            indicator["threshold_ms"] = slo.target
+    if "latency" in indicator_type and slo.threshold_ms is not None:
+        # The declared bound (common's threshold_ms, opensrm-wo62.4.7). A
+        # latency SLO without one and without its own queries never gets
+        # here: the recording rules give it no budget (budget_skip_reason's
+        # latency_bound_not_declared), so the generate loop left it out
+        # (opensrm-h66s).
+        indicator["threshold_ms"] = slo.threshold_ms
 
     # The SLO's own good (or bad) and total queries, when it declares them,
     # are the events Sloth counts: the same ones the recording rules read
@@ -499,15 +495,16 @@ def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict
 _CANNED_KINDS = frozenset({"availability", "latency", "error_rate"})
 
 
-def _canned_skip_reason(slo: SLODefinition) -> str | None:
-    """Why an SLO with no query of its own gets no Sloth SLO, or None.
+def _no_budget_reason(slo: SLODefinition) -> str | None:
+    """Why an SLO gets no Sloth SLO, or None: exactly the SLOs the recording
+    rules give no error budget, whatever queries the SLO declares.
 
-    The same SLOs the recording rules give no canned budget: a kind that is
-    not a request ratio (throughput), or a budget_skip_reason (a target that
-    is not a success percentage, a latency bound never declared). A Sloth
-    objective and burn-rate alerts on those would be as wrong as the budget.
-    A judgment SLO gets no canned rules at all: the recording rules read only
+    A judgment SLO gets no budget: the recording rules read only
     get_standard_slos(), and its events are decisions, not HTTP requests.
+    A kind that is not a request ratio (throughput) gets none (ruling D5).
+    Otherwise budget_skip_reason decides (a target that is not a success
+    percentage, a canned latency bound never declared), as it does for every
+    budget the recording rules write.
     """
     if slo.is_judgment_slo():
         return "judgment_slo"
@@ -519,7 +516,7 @@ def _canned_skip_reason(slo: SLODefinition) -> str | None:
 def _canned_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
     """Sloth events from the series the recording rules read for this kind.
 
-    Only for an SLO ``_canned_skip_reason`` passes: availability and
+    Only for an SLO ``_no_budget_reason`` passes: availability and
     error_rate count 5xx responses as bad, latency counts requests over the
     declared threshold_ms. The selectors are the recording rules' own
     (manifest_builder's canned rules), as rates rather than window increases.

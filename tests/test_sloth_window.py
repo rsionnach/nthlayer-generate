@@ -32,7 +32,7 @@ import pytest
 import structlog
 import yaml
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
-from test_sloth_no_query_slos import LOADABLE
+from test_sloth_kept_slos import LOADABLE
 
 from nthlayer_generate.generators.sloth import _window_templated, generate_sloth_from_manifest
 
@@ -45,8 +45,7 @@ W = "{{.window}}"
 
 
 def test_the_fixtures_exist() -> None:
-    for path in (SEARCH_API,):
-        assert path.is_file(), path
+    assert SEARCH_API.is_file(), SEARCH_API
 
 
 def _load(path: Path) -> ReliabilityManifest:

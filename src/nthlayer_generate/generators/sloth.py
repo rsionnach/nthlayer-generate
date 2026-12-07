@@ -76,7 +76,8 @@ def generate_sloth_from_manifest(
 
         # Convert each SLO definition to Sloth format
         for slo in manifest.slos:
-            if slo_kind(slo) is None:
+            reason = sloth_skip_reason(slo)
+            if reason == NO_RULE_FAMILY:
                 # No rule family (custom, freshness, lag): its target is not
                 # known to be a success percentage, so a Sloth objective and
                 # burn-rate alerts on it would be wrong (opensrm-onc6).
@@ -86,7 +87,6 @@ def generate_sloth_from_manifest(
                     manifest.name,
                 )
                 continue
-            reason = _no_budget_reason(slo)
             if reason is not None:
                 # The recording rules give this SLO no error budget, so a
                 # Sloth objective and burn-rate alerts on it would be wrong,
@@ -495,20 +495,34 @@ def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict
 _CANNED_KINDS = frozenset({"availability", "latency", "error_rate"})
 
 
-def _no_budget_reason(slo: SLODefinition) -> str | None:
-    """Why an SLO gets no Sloth SLO, or None: exactly the SLOs the recording
-    rules give no error budget, whatever queries the SLO declares.
+NO_RULE_FAMILY = "no_rule_family"
 
-    A judgment SLO gets no budget: the recording rules read only
-    get_standard_slos(), and its events are decisions, not HTTP requests.
-    A kind that is not a request ratio (throughput) gets none (ruling D5).
-    Otherwise budget_skip_reason decides (a target that is not a success
-    percentage, a canned latency bound never declared), as it does for every
-    budget the recording rules write.
+
+def sloth_skip_reason(slo: SLODefinition) -> str | None:
+    """Why the Sloth spec leaves this SLO out, or None to convert it.
+
+    The one rule the Sloth generate loop and the orchestration plan share, so
+    the plan never promises an SLO the spec will not hold (opensrm-onc6,
+    opensrm-h66s). It decides before conversion; a converted SLO whose
+    queries have no range to template is still dropped afterwards
+    (``no_window_range``, opensrm-t6rb).
+
+    An SLO with no rule family (custom, freshness, lag) has a target not known
+    to be a success percentage (opensrm-onc6). The rest are left out exactly
+    when the recording rules give them no error budget, whatever queries they
+    declare: a judgment SLO (the recording rules read only
+    get_standard_slos(), and its events are decisions, not HTTP requests), a
+    kind that is not a request ratio (throughput, ruling D5), or an SLO
+    budget_skip_reason refuses (a target that is not a success percentage, a
+    canned latency bound never declared), as it does for every budget the
+    recording rules write.
     """
+    kind = slo_kind(slo)
+    if kind is None:
+        return NO_RULE_FAMILY
     if slo.is_judgment_slo():
         return "judgment_slo"
-    if slo_kind(slo) not in _CANNED_KINDS:
+    if kind not in _CANNED_KINDS:
         return "not_a_request_ratio"
     return budget_skip_reason(slo)
 
@@ -516,7 +530,7 @@ def _no_budget_reason(slo: SLODefinition) -> str | None:
 def _canned_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
     """Sloth events from the series the recording rules read for this kind.
 
-    Only for an SLO ``_no_budget_reason`` passes: availability and
+    Only for an SLO ``sloth_skip_reason`` passes: availability and
     error_rate count 5xx responses as bad, latency counts requests over the
     declared threshold_ms. The selectors are the recording rules' own
     (manifest_builder's canned rules), as rates rather than window increases.

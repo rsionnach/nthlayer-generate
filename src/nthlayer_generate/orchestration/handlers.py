@@ -10,7 +10,6 @@ from nthlayer_common.manifest import PagerDutyConfig
 
 from nthlayer_generate.alertmanager import generate_alertmanager_config
 from nthlayer_generate.core.errors import ProviderError
-from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.orchestration.registry import OrchestratorContext, ResourceRegistry
 from nthlayer_generate.pagerduty import EventOrchestrationManager, PagerDutyResourceManager
 
@@ -33,15 +32,15 @@ class SloHandler:
         return "SLOs"
 
     def plan(self, ctx: OrchestratorContext) -> List[Dict[str, Any]]:
-        from nthlayer_generate.generators.sloth import _no_budget_reason
+        from nthlayer_generate.generators.sloth import sloth_skip_reason
 
-        # The SLOs generate() will write: the Sloth spec skips one with no
-        # rule family (opensrm-onc6) or no error budget (opensrm-h66s), so
-        # the plan must not promise it.
+        # The SLOs generate() will write: the plan and the Sloth loop share
+        # one skip rule, so the plan never promises an SLO the spec leaves
+        # out (opensrm-onc6, opensrm-h66s, opensrm-7i75).
         return [
             {"name": slo.name, "objective": slo.target, "window": slo.window}
             for slo in ctx.manifest.slos
-            if slo_kind(slo) is not None and _no_budget_reason(slo) is None
+            if sloth_skip_reason(slo) is None
         ]
 
     def generate(self, ctx: OrchestratorContext) -> int:

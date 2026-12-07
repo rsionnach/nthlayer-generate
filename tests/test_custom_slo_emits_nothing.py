@@ -20,6 +20,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import structlog
 import yaml
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 
@@ -27,7 +28,11 @@ from nthlayer_generate.cli.generate import generate_slo_command
 from nthlayer_generate.cli.slo import _collect_slo_metrics, _is_objective
 from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
-from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+from nthlayer_generate.generators.sloth import (
+    NO_RULE_FAMILY,
+    generate_sloth_from_manifest,
+    sloth_skip_reason,
+)
 from nthlayer_generate.orchestration.handlers import SloHandler
 from nthlayer_generate.orchestration.registry import OrchestratorContext
 from nthlayer_generate.slos.pipeline import AlertPipeline
@@ -252,3 +257,19 @@ def test_slo_collect_does_not_query_or_budget_it():
     # The request-ratio SLOs beside it were queried and budgeted.
     assert by_name["search-availability"]["status"] != "NOT_APPLICABLE"
     assert queries
+
+
+@pytest.mark.parametrize(("name", "custom", "others"), CUSTOM, ids=IDS)
+def test_the_shared_skip_rule_names_no_rule_family_and_logs_no_budget_warning(
+    name: str, custom: str, others: set[str], tmp_path: Path
+):
+    # The Sloth loop and the plan share sloth_skip_reason (opensrm-7i75). A
+    # custom SLO's reason is no_rule_family, which the loop logs at info, not
+    # as the sloth_slo_skipped warning a no-budget SLO gets.
+    manifest = _load(name)
+    by_name = {s.name: s for s in manifest.slos}
+    assert sloth_skip_reason(by_name[custom]) == NO_RULE_FAMILY
+    with structlog.testing.capture_logs() as logs:
+        result = generate_sloth_from_manifest(manifest, tmp_path)
+    assert result.success, result.error
+    assert custom not in {e.get("slo") for e in logs if e["event"] == "sloth_slo_skipped"}

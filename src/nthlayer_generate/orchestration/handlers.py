@@ -33,12 +33,15 @@ class SloHandler:
         return "SLOs"
 
     def plan(self, ctx: OrchestratorContext) -> List[Dict[str, Any]]:
+        from nthlayer_generate.generators.sloth import _no_budget_reason
+
         # The SLOs generate() will write: the Sloth spec skips one with no
-        # rule family, so the plan must not promise it (opensrm-onc6).
+        # rule family (opensrm-onc6) or no error budget (opensrm-h66s), so
+        # the plan must not promise it.
         return [
             {"name": slo.name, "objective": slo.target, "window": slo.window}
             for slo in ctx.manifest.slos
-            if slo_kind(slo) is not None
+            if slo_kind(slo) is not None and _no_budget_reason(slo) is None
         ]
 
     def generate(self, ctx: OrchestratorContext) -> int:

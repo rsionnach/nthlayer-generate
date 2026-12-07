@@ -327,3 +327,25 @@ def test_sloth_keeps_exactly_the_slos_the_recording_rules_budget(
     # in manifest"), and has no budget either.
     names = _generate(manifest, tmp_path)[0] if manifest.slos else set()
     assert names == _budgeted_slos(manifest)
+
+
+@pytest.mark.parametrize(("case_id", "path"), LOADABLE, ids=[i for i, _ in LOADABLE])
+def test_the_plan_promises_exactly_the_slos_sloth_writes(
+    case_id: str, path: Path, tmp_path: Path
+) -> None:
+    # The plan must not promise an SLO generate() leaves out (opensrm-onc6);
+    # h66s widened the skip to every SLO with no budget, so the plan follows.
+    from nthlayer_generate.orchestration.handlers import SloHandler
+    from nthlayer_generate.orchestration.registry import OrchestratorContext
+
+    manifest = _load(path)
+    ctx = OrchestratorContext(
+        service_yaml=path,
+        manifest=manifest,
+        service_name=manifest.name,
+        output_dir=tmp_path,
+        env=None,
+    )
+    planned = {entry["name"] for entry in SloHandler().plan(ctx)}
+    names = _generate(manifest, tmp_path / "gen")[0] if manifest.slos else set()
+    assert planned == names

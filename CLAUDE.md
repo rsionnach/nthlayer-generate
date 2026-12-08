@@ -137,6 +137,11 @@ See `docs/golden-principles.md` for the full list with rationale.
     guard therefore reddens on a common RELEASE here, and on a sibling checkout
     advancing locally [opensrm-z7gn].
 
+    A commit that only raises the floor (and relocks) is typed `chore(deps):`,
+    not `fix:`. `chore` is hidden in `release-please-config.json`, so the bump
+    alone cuts no release and ships with this repo's next real change; a
+    `fix:` bump cuts a release that changes nothing for anyone [opensrm-nkve].
+
 ## Beads (quick reference)
 
 ```bash

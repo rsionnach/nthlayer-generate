@@ -82,10 +82,11 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # opensrm-wo62.3.1 rulings and §4.5's table, reversals are their own counter,
 # not ``reversed="true"`` on decisions, so the reversal ratio is no longer
 # bounded by 1 (a reversal of a decision made before the window still
-# counts), as in workers' query. Every name comes from nthlayer-common, which
-# workers reads too: DECISIONS_SERIES, REVERSALS_SERIES and
-# DECISION_CONFIDENCE_SERIES (imported above, opensrm-l3rp), and the
-# calibration and feedback-latency names from THRESHOLD_SERIES.
+# counts), as in workers' query. Every name comes from nthlayer-common's
+# manifest exports, the ones workers' queries read: DECISIONS_SERIES,
+# REVERSALS_SERIES and DECISION_CONFIDENCE_SERIES (imported above,
+# opensrm-l3rp), and the calibration and feedback-latency names from
+# THRESHOLD_SERIES.
 # Recording-rule OUTPUT names (``ai_gate:...``, ``service:ai_gate_...``) are
 # unchanged (opensrm-fyxh).
 CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric

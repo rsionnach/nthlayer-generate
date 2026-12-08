@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nthlayer-generate"
-version = "5.0.0"
+version = "5.0.1"
 description = "NthLayer - The Missing Layer of Reliability"
 readme = "README.md"
 license = {text = "Apache-2.0"}

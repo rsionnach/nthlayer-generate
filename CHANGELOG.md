@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.0.1](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.0...v5.0.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* Sloth leaves out every SLO the recording rules give no budget (opensrm-h66s) ([4dba31d](https://github.com/rsionnach/nthlayer-generate/commit/4dba31d0c40e93a528b9a71c9d48d2cbe1332811))
+
+
+### Code Refactoring
+
+* judgment series names come from common (opensrm-l3rp) ([da0b77e](https://github.com/rsionnach/nthlayer-generate/commit/da0b77e55f32fcd954e7c9a8bcdb3a8cb4278012))
+* one public Sloth skip rule for loop and plan (opensrm-7i75) ([9240b86](https://github.com/rsionnach/nthlayer-generate/commit/9240b86320aefa328ce4c91624bf48cd9cf1614f))
+
+
+### Documentation
+
+* name the common exports workers reads (opensrm-l3rp) ([c8e96d8](https://github.com/rsionnach/nthlayer-generate/commit/c8e96d8b4fbbe3c31b27e87be09ed0cc2c76216b))
+
 ## [5.0.0](https://github.com/rsionnach/nthlayer-generate/compare/v4.2.0...v5.0.0) (2026-12-02)
 
 

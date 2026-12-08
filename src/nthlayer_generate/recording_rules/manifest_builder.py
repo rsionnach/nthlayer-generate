@@ -27,8 +27,11 @@ from decimal import Decimal
 
 import structlog
 from nthlayer_common.manifest import (
+    DECISION_CONFIDENCE_SERIES,
+    DECISIONS_SERIES,
     ERROR_BUDGET_REMAINING,
     FEEDBACK_LATENCY_WINDOW,
+    REVERSALS_SERIES,
     THRESHOLD_SERIES,
     JudgmentThreshold,
     ReliabilityManifest,
@@ -79,13 +82,13 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # opensrm-wo62.3.1 rulings and §4.5's table, reversals are their own counter,
 # not ``reversed="true"`` on decisions, so the reversal ratio is no longer
 # bounded by 1 (a reversal of a decision made before the window still
-# counts), as in workers' query; the
-# calibration and feedback-latency names come from common's THRESHOLD_SERIES,
-# which workers' sampler reads too. Recording-rule OUTPUT names
-# (``ai_gate:...``, ``service:ai_gate_...``) are unchanged (opensrm-fyxh).
-DECISIONS_SERIES = "nthlayer_decisions_total"
-REVERSALS_SERIES = "nthlayer_reversals_total"
-DECISION_CONFIDENCE_SERIES = "nthlayer_decision_confidence"
+# counts), as in workers' query. Every name comes from nthlayer-common's
+# manifest exports, the ones workers' queries read: DECISIONS_SERIES,
+# REVERSALS_SERIES and DECISION_CONFIDENCE_SERIES (imported above,
+# opensrm-l3rp), and the calibration and feedback-latency names from
+# THRESHOLD_SERIES.
+# Recording-rule OUTPUT names (``ai_gate:...``, ``service:ai_gate_...``) are
+# unchanged (opensrm-fyxh).
 CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric
 CALIBRATION_BRIER_SERIES = THRESHOLD_SERIES["calibration"]["maximum_brier_score"].metric
 FEEDBACK_LATENCY_SERIES = THRESHOLD_SERIES["feedback_latency"]["maximum_p50"].metric

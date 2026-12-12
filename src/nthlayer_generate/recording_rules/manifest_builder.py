@@ -31,12 +31,13 @@ from nthlayer_common.manifest import (
     DECISIONS_SERIES,
     ERROR_BUDGET_REMAINING,
     FEEDBACK_LATENCY_WINDOW,
-    REVERSALS_SERIES,
     THRESHOLD_SERIES,
     JudgmentThreshold,
     ReliabilityManifest,
     SLODefinition,
     duration_seconds,
+    guarded_ratio,
+    judgment_ratio_terms,
 )
 from nthlayer_common.manifest.thresholds import DURATION, THRESHOLD_BOUNDS
 
@@ -83,10 +84,11 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # not ``reversed="true"`` on decisions, so the reversal ratio is no longer
 # bounded by 1 (a reversal of a decision made before the window still
 # counts), as in workers' query. Every name comes from nthlayer-common's
-# manifest exports, the ones workers' queries read: DECISIONS_SERIES,
-# REVERSALS_SERIES and DECISION_CONFIDENCE_SERIES (imported above,
-# opensrm-l3rp), and the calibration and feedback-latency names from
-# THRESHOLD_SERIES.
+# manifest exports, the ones workers' queries read: the reversal_rate
+# expressions from its judgment ratio contract (judgment_ratio_terms and
+# guarded_ratio, opensrm-wo62.3), DECISIONS_SERIES and
+# DECISION_CONFIDENCE_SERIES for the health rules (opensrm-l3rp), and the
+# calibration and feedback-latency names from THRESHOLD_SERIES.
 # Recording-rule OUTPUT names (``ai_gate:...``, ``service:ai_gate_...``) are
 # unchanged (opensrm-fyxh).
 CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric
@@ -618,26 +620,45 @@ class ManifestRecordingRuleBuilder:
 
         Measures how often AI decisions are reversed by humans.
         Lower is better - indicates AI decisions are trusted.
+
+        The expressions are nthlayer-common's judgment ratio contract
+        (opensrm-wo62.3), the one workers' measure queries: the two terms
+        are recorded, then divided with ``guarded_ratio``. A window or name
+        the contract refuses (common raises ValueError: the parsers do not
+        check them) gets no rules and a warning, so the SLO's NotEvaluable
+        alert, which watches the ratio record, fires.
         """
+        try:
+            reversed_expr, decisions_expr = judgment_ratio_terms(
+                "reversal_rate", service, window
+            )
+        except ValueError as exc:
+            logger.warning(
+                "judgment SLO has no rules",
+                component="recording_rules",
+                service=service,
+                slo="reversal_rate",
+                window=window,
+                reason=str(exc),
+            )
+            return []
         rules = []
 
         # Total AI decisions
         rules.append(
             RecordingRule(
                 record=f"ai_gate:decisions_total:{window}",
-                expr=f'sum(increase({DECISIONS_SERIES}{{service="{service}"}}[{window}]))',
+                expr=decisions_expr,
                 labels={"service": service},
             )
         )
 
-        # Reversed decisions (human overrides): their own counter (§4.5)
+        # Reversed decisions (human overrides): their own counter (§4.5),
+        # zero where only decisions have a series
         rules.append(
             RecordingRule(
                 record=f"ai_gate:decisions_reversed:{window}",
-                expr=_or_zero(
-                    f'sum(increase({REVERSALS_SERIES}{{service="{service}"}}[{window}]))',
-                    f'sum(increase({DECISIONS_SERIES}{{service="{service}"}}[{window}]))',
-                ),
+                expr=reversed_expr,
                 labels={"service": service},
             )
         )
@@ -646,7 +667,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=JUDGMENT_RATIO_RECORDS["reversal_rate"],
-                expr=_ratio(
+                expr=guarded_ratio(
                     f'ai_gate:decisions_reversed:{window}{{service="{service}"}}',
                     f'ai_gate:decisions_total:{window}{{service="{service}"}}',
                 ),

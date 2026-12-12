@@ -19,6 +19,7 @@ loads here (the spec's examples use ``$ref``).
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -134,3 +135,16 @@ def test_the_ratio_selects_the_series_its_escaped_terms_record(tmp_path):
         'ai_gate:decisions_total:7d{service="fraud\\"detector"}',
     )
     assert rules["ai_gate:decisions_total:7d"] == judgment_ratio_terms("reversal_rate", name, "7d")[1]
+
+
+def test_the_warning_names_the_slo_not_only_its_type(tmp_path):
+    # v2 names a judgment SLO freely; the warning must say which one.
+    manifest = load_manifest(_ai_gate_with_window(tmp_path, "1h30m"), suppress_deprecation_warning=True)
+    manifest.slos = [
+        dataclasses.replace(s, name="refund-reversals") if s.judgment_type == "reversal_rate" else s
+        for s in manifest.slos
+    ]
+    with structlog.testing.capture_logs() as logs:
+        _rules(manifest)
+    (warning,) = [e for e in logs if e["event"] == "judgment SLO has no rules"]
+    assert (warning["slo"], warning["judgment_type"]) == ("refund-reversals", "reversal_rate")

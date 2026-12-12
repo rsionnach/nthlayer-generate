@@ -11,7 +11,11 @@ Zero traffic (opensrm-r0bx, Rob 2026-11-25): every ratio written here is
 ABSENT when its denominator is zero or missing, because the expression says
 so: the denominator is filtered with ``> 0`` (``_ratio``). A ratio is never
 NaN, and never a made-up 0 or 1. With a positive denominator, a numerator
-that has no series counts as zero (``_or_zero``). The alerts generator
+that has no series counts as zero (``_or_zero``). reversal_rate takes the
+same two shapes from nthlayer-common's judgment ratio contract
+(``judgment_ratio_terms``, ``guarded_ratio``, opensrm-wo62.3), so its rules
+are the expression workers' measure queries; ``_ratio`` without ``on`` is
+``guarded_ratio``. The alerts generator
 writes one NotEvaluable alert per SLO whose value a rule here records
 (``slo_value_series``: the ratios, and throughput compliance), so the
 silence is visible.
@@ -556,7 +560,7 @@ class ManifestRecordingRuleBuilder:
         # calibration and feedback_latency are JudgmentThresholds in common's
         # model, never judgment SLOs: _build_judgment_threshold_rules owns them.
         if slo.judgment_type == "reversal_rate":
-            return self._build_reversal_rate_rules(service, target, window)
+            return self._build_reversal_rate_rules(service, target, window, slo.name)
         if slo.judgment_type == "high_confidence_failure":
             return self._build_high_confidence_failure_rules(service, target, window)
         return []
@@ -614,7 +618,7 @@ class ManifestRecordingRuleBuilder:
         return rules
 
     def _build_reversal_rate_rules(
-        self, service: str, target: float, window: str
+        self, service: str, target: float, window: str, slo_name: str
     ) -> list[RecordingRule]:
         """Build rules for reversal rate (human override tracking).
 
@@ -623,10 +627,14 @@ class ManifestRecordingRuleBuilder:
 
         The expressions are nthlayer-common's judgment ratio contract
         (opensrm-wo62.3), the one workers' measure queries: the two terms
-        are recorded, then divided with ``guarded_ratio``. A window or name
-        the contract refuses (common raises ValueError: the parsers do not
-        check them) gets no rules and a warning, so the SLO's NotEvaluable
-        alert, which watches the ratio record, fires.
+        are recorded, then divided with ``guarded_ratio``.
+
+        ``judgment_ratio_terms`` raises ValueError for a window or service it
+        refuses, and the manifest parsers accept such values unchecked. That
+        SLO then gets no rules and a warning naming it. Its NotEvaluable
+        alert watches the ratio record, so it fires, unless another
+        reversal_rate SLO in the manifest writes that record: one record per
+        judgment type is how the rules were already named.
         """
         try:
             reversed_expr, decisions_expr = judgment_ratio_terms(
@@ -637,7 +645,8 @@ class ManifestRecordingRuleBuilder:
                 "judgment SLO has no rules",
                 component="recording_rules",
                 service=service,
-                slo="reversal_rate",
+                slo=slo_name,
+                judgment_type="reversal_rate",
                 window=window,
                 reason=str(exc),
             )
@@ -668,8 +677,8 @@ class ManifestRecordingRuleBuilder:
             RecordingRule(
                 record=JUDGMENT_RATIO_RECORDS["reversal_rate"],
                 expr=guarded_ratio(
-                    f'ai_gate:decisions_reversed:{window}{{service="{service}"}}',
-                    f'ai_gate:decisions_total:{window}{{service="{service}"}}',
+                    f'ai_gate:decisions_reversed:{window}{{service="{_label_value(service)}"}}',
+                    f'ai_gate:decisions_total:{window}{{service="{_label_value(service)}"}}',
                 ),
                 labels={
                     "service": service,
@@ -1034,8 +1043,16 @@ def _ratio(numerator: str, denominator: str, *, on: str | None = None) -> str:
     behaviour for both, stated in the expression (opensrm-r0bx). ``on``
     names the labels to pair on when the two sides carry different ones.
     """
-    matching = f" on({on})" if on else ""
-    return f"{numerator} /{matching} ({denominator} > 0)"
+    if not on:
+        return guarded_ratio(numerator, denominator)
+    return f"{numerator} / on({on}) ({denominator} > 0)"
+
+
+def _label_value(value: str) -> str:
+    """``value`` escaped as a PromQL string (backslash, then double quote),
+    as nthlayer-common's ``window_increase`` escapes the terms' selectors, so
+    the ratio selects the series those terms were recorded under."""
+    return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _or_zero(numerator: str, denominator: str) -> str:

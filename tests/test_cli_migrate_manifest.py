@@ -441,7 +441,7 @@ class TestOpensrmV1:
         out = tmp_path / "svc" / "svc.v2.yaml"
         assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
         (climbs,) = [c for c in calls if "climbs out" in c]
-        assert f"(was {str((tmp_path / 'shared' / 'extra-slo.yaml').resolve())!r})" in climbs
+        assert f"update the v1 path {str((tmp_path / 'shared' / 'extra-slo.yaml').resolve())!r}" in climbs
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
     def test_the_climb_warning_offers_a_fix_the_cli_can_make(self, tmp_path, monkeypatch):
@@ -451,7 +451,21 @@ class TestOpensrmV1:
         assert self._run(str(self._shared_ref(tmp_path))) == 0
         (climbs,) = [c for c in calls if "climbs out" in c]
         assert "ref root" not in climbs
-        assert "move the file under that directory or write the output beside it" in climbs
+        # Rewritten from an absolute path: moving the output beside the file works.
+        assert "or write the output beside the file" in climbs
+
+    def test_a_kept_climbing_ref_is_told_to_change_the_v1_path(self, tmp_path, monkeypatch):
+        """A relative v1 path is written verbatim, so moving the output does
+        not help; only a new v1 path does (opensrm-rp5r)."""
+        calls = self._capture_warnings(monkeypatch)
+        p = self._shared_ref(tmp_path)
+        doc = yaml.safe_load(p.read_text())
+        doc["spec"]["slos"]["openslo"][0]["path"] = "../shared/extra-slo.yaml"
+        p.write_text(yaml.safe_dump(doc))
+        assert self._run(str(p)) == 0
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "point the v1 openslo path at it, and re-run" in climbs
+        assert "write the output beside" not in climbs
 
     def test_placing_refs_leaves_the_converted_manifest_unchanged(self, tmp_path):
         """_place_refs returns the manifest to write; it does not edit its
@@ -482,7 +496,7 @@ class TestOpensrmV1:
         out = tmp_path / "svc" / "svc.v2.yaml"
         assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
         climbs = [c for c in calls if "climbs out" in c]
-        assert len(climbs) == 1 and "(was" not in climbs[0]
+        assert len(climbs) == 1 and "update the v1 path" not in climbs[0]
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
     def test_dry_run_warns_about_a_climbing_ref(self, tmp_path, monkeypatch):

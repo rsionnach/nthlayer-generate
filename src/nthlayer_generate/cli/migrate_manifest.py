@@ -184,11 +184,18 @@ def migrate_manifest_command(
 
     # Before the dry-run return, so a preview says so too.
     for ref, was in placed.climbing:
-        original = f" (was {was!r})" if was is not None else ""
+        if was is None:
+            # Kept as written: only a different v1 path changes what is written.
+            advice = "move the file under that directory, point the v1 openslo path at it, and re-run"
+        else:
+            # Rewritten from an absolute path, relative to wherever the output goes.
+            advice = (
+                f"move the file under that directory (and update the v1 path {was!r}), "
+                "or write the output beside the file"
+            )
         warning(
-            f"openslo $ref {ref!r}{original} climbs out of {out_path.parent}, "
-            "which a default load refuses; move the file under that directory "
-            "or write the output beside it"
+            f"openslo $ref {ref!r} climbs out of {out_path.parent}, which a "
+            f"default load refuses; {advice}"
         )
 
     if dry_run:

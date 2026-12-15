@@ -2,7 +2,7 @@
   "json": {
     "checks": {
       "configuration_error": {
-        "message": "Failed to load service: Judgment SLO missing metadata.name",
+        "message": "Failed to load service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
         "status": "fail"
       }
     },
@@ -26,7 +26,7 @@
   "json_exit": 1,
   "plan": {
     "errors": [
-      "Failed to load service: Judgment SLO missing metadata.name"
+      "Failed to load service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
     ],
     "resources": {},
     "service_name": "ai-gate",

@@ -6,17 +6,15 @@ stores that ceiling complemented, as a 0-100 SLI floor (0.05 becomes 95.0), so
 before this the label read ``"95.0"``. srm/v1 is being deprecated and keeps
 writing its target as declared.
 
-Fixture provenance: ``V2_MANIFEST`` embeds two ``kind: JudgmentSLO``
-documents, as OPENSRM-CORE-v2 §5 allows ("Judgment SLO documents can be
-embedded in a service manifest's judgment_slo block"), copied verbatim from
-opensrm's ``spec/v2/examples/judgment-slos/01-reversal-rate.yaml``
-(``maximum_reversal_rate: 0.05`` over 7d) and ``02-high-confidence-failure.yaml``
-(``maximum_failure_rate: 0.02`` over 30d). The manifest around them is the
-required part of ``spec/v2/examples/services/ai-gate.yaml``, renamed to the
-first document's service. That example's own inline entries are bare
-``JudgmentSLOSpec`` bodies, which the schema allows and nthlayer-common does not
-parse yet (opensrm-a742), so they are not used. The declared values in
-``DECLARED`` are Ratios in the range OPENSRM-CORE-v2 types these fields with
+Fixture provenance: ``V2_MANIFEST`` is the required part of opensrm's
+``spec/v2/examples/services/ai-gate.yaml`` with its two inline
+``judgment_slo`` items copied verbatim (``maximum_reversal_rate: 0.05`` over
+7d, ``maximum_failure_rate: 0.02`` over 30d). The example's third item, a
+``$ref`` that climbs out of the manifest's directory, is left out: it loads
+only with a wider ref root (opensrm-a742). The earlier fixture embedded
+``kind: JudgmentSLO`` documents, a form CORE §5.1 no longer allows
+(opensrm-2027) and nthlayer-common 5.22.0 loads only with a warning. The
+declared values in ``DECLARED`` are Ratios in the range OPENSRM-CORE-v2 types these fields with
 (``[0, 1]``, both ends included), with up to 12 decimal places. The srm/v1
 case is this repo's ``examples/opensrm/ai-gate.reliability.yaml``, loaded unmodified.
 """
@@ -36,7 +34,7 @@ V2_MANIFEST = """\
 apiVersion: opensrm.nthlayer.io/v2
 kind: ServiceManifest
 metadata:
-  name: triage-agent
+  name: refund-approver
   namespace: default
   labels:
     domain: commerce
@@ -45,39 +43,32 @@ spec:
   owner:
     group: "group:default/trust-and-safety"
   service:
-    name: triage-agent
+    name: refund-approver
     type: ai-gate
   judgment_slo:
-    - apiVersion: opensrm.nthlayer.io/v2
-      kind: JudgmentSLO
-      metadata:
-        name: triage-agent-reversal-rate
-        namespace: default
-      spec:
-        service: triage-agent
-        judgment_type: reversal_rate
-        measurement:
-          window: 7d
-          source: lineage
-        target:
-          maximum_reversal_rate: 0.05
-        breach_actions:
-          - notify: "group:default/sre-payments"
-          - create_case:
-              priority: P2
-    - apiVersion: opensrm.nthlayer.io/v2
-      kind: JudgmentSLO
-      metadata:
-        name: investigation-agent-hcf
-        namespace: default
-      spec:
-        service: investigation-agent
-        judgment_type: high_confidence_failure
-        measurement:
-          confidence_threshold: 0.9
-          window: 30d
-        target:
-          maximum_failure_rate: 0.02
+    - service: refund-approver
+      judgment_type: reversal_rate
+      measurement:
+        window: 7d
+        source: lineage
+      target:
+        maximum_reversal_rate: 0.05
+      breach_actions:
+        - notify: "group:default/trust-and-safety"
+        - create_case:
+            priority: P2
+    - judgment_type: high_confidence_failure
+      measurement:
+        confidence_threshold: 0.9
+        window: 30d
+      target:
+        maximum_failure_rate: 0.02
+      breach_actions:
+        - create_case:
+            priority: P1
+        - reduce_autonomy:
+            agent: refund-approver
+            new_autonomy_level: recommend_only
 """
 
 V1_AI_GATE = (
@@ -131,8 +122,8 @@ def test_the_v2_parser_still_stores_the_complement(tmp_path):
 def test_a_v2_label_is_the_declared_ratio_exactly(tmp_path, declared, field, record):
     doc = yaml.safe_load(V2_MANIFEST)
     for slo in doc["spec"]["judgment_slo"]:
-        if field in slo["spec"]["target"]:
-            slo["spec"]["target"][field] = yaml.safe_load(declared)
+        if field in slo["target"]:
+            slo["target"][field] = yaml.safe_load(declared)
     label = _labels(_load_v2(tmp_path, yaml.safe_dump(doc)))[record]["target"]
     assert float(label) == float(declared)
     assert label == str(float(declared))

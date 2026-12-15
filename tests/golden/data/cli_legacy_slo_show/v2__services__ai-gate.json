@@ -7,6 +7,6 @@
     "│ SLO Status: ai-gate  │",
     "╰──╯",
     "",
-    "Error parsing service file: Judgment SLO missing metadata.name"
+    "Error parsing service file: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
   ]
 }

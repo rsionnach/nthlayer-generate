@@ -444,6 +444,31 @@ class TestOpensrmV1:
         assert f"(was {str((tmp_path / 'shared' / 'extra-slo.yaml').resolve())!r})" in climbs
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
+    def test_the_climb_warning_offers_a_fix_the_cli_can_make(self, tmp_path, monkeypatch):
+        """generate has no ref-root option, so the advice is to move the file
+        or the output (opensrm-rp5r)."""
+        calls = self._capture_warnings(monkeypatch)
+        assert self._run(str(self._shared_ref(tmp_path))) == 0
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "ref root" not in climbs
+        assert "move the file under that directory or write the output beside it" in climbs
+
+    def test_placing_refs_leaves_the_converted_manifest_unchanged(self, tmp_path):
+        """_place_refs returns the manifest to write; it does not edit its
+        argument (opensrm-rp5r)."""
+        import copy
+
+        from nthlayer_generate.cli.migrate_manifest import _place_refs
+
+        target = str((tmp_path / "shared" / "extra-slo.yaml").resolve())
+        v2 = {"spec": {"slo": [{"$ref": target}]}}
+        before = copy.deepcopy(v2)
+        placed = _place_refs(v2, tmp_path / "svc" / "svc.yaml", tmp_path / "svc" / "svc.v2.yaml")
+        assert v2 == before
+        assert placed.written == {"spec": {"slo": [{"$ref": "../shared/extra-slo.yaml"}]}}
+        assert placed.checked == placed.written
+        assert placed.climbing == [("../shared/extra-slo.yaml", target)]
+
     def test_relative_climbing_ref_migrates_and_warns(self, tmp_path, monkeypatch):
         """The round trip checks a climbing v1 path inside a root that holds
         it; a 5.22.0 default root would refuse it, though the file exists.

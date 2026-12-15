@@ -39,9 +39,14 @@ from nthlayer_common.manifest import (
     JudgmentThreshold,
     ReliabilityManifest,
     SLODefinition,
+    SourceFormat,
     duration_seconds,
     guarded_ratio,
     judgment_ratio_terms,
+)
+from nthlayer_common.manifest.target_validation import (
+    JUDGMENT_TARGET_FIELDS,
+    judgment_target_ratio,
 )
 from nthlayer_common.manifest.thresholds import DURATION, THRESHOLD_BOUNDS
 
@@ -555,15 +560,37 @@ class ManifestRecordingRuleBuilder:
         - ai_gate:high_confidence_failure:ratio{service="..."}
         """
         service = self.manifest.name
-        target = slo.target
         window = slo.window
         # calibration and feedback_latency are JudgmentThresholds in common's
         # model, never judgment SLOs: _build_judgment_threshold_rules owns them.
         if slo.judgment_type == "reversal_rate":
-            return self._build_reversal_rate_rules(service, target, window, slo.name)
+            return self._build_reversal_rate_rules(
+                service, self._judgment_label_target(slo), window, slo.name
+            )
         if slo.judgment_type == "high_confidence_failure":
-            return self._build_high_confidence_failure_rules(service, target, window)
+            return self._build_high_confidence_failure_rules(
+                service, self._judgment_label_target(slo), window
+            )
         return []
+
+    def _judgment_label_target(self, slo: SLODefinition) -> float:
+        """The ``target`` label for a judgment ratio record (opensrm-s7y3).
+
+        In an OpenSRM v2 manifest it is the declared ceiling, a fraction in the
+        same unit as the ratio the record holds: ``maximum_reversal_rate: 0.05``
+        gives ``"0.05"``. The v2 parser stores that ceiling as its complement,
+        the 0-100 SLI floor (95.0), and ``judgment_target_ratio`` inverts it;
+        the float round trip is off by ~1e-16, so it is rounded to 12 places,
+        which returns any ratio declared with 12 or fewer exactly.
+
+        srm/v1 and legacy targets are written as declared. srm/v1 is being
+        deprecated, so its mixed units (a 0.05 ceiling or a 98.5 floor) are
+        not normalised here (Rob, 2026-12-15).
+        """
+        if self.manifest.source_format != SourceFormat.OPENSRM_V2:
+            return slo.target
+        field = JUDGMENT_TARGET_FIELDS[slo.judgment_type or ""]
+        return round(judgment_target_ratio(field, slo.target), 12)
 
     def _build_judgment_threshold_rules(self, threshold: JudgmentThreshold) -> list[RecordingRule]:
         """Build recording rules for one judgment threshold (spec §5.3, wo62.2 §4).

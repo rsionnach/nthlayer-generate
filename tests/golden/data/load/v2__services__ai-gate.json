@@ -3,7 +3,7 @@
   "dependencies": null,
   "error": [
     "ManifestLoadError",
-    "Judgment SLO missing metadata.name"
+    "$ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
   ],
   "ok": false,
   "slos": null,

@@ -7,7 +7,7 @@
     "│ Generate SLOs  │",
     "╰──╯",
     "",
-    "✗ Generation failed: Judgment SLO missing metadata.name",
+    "✗ Generation failed: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
     ""
   ]
 }

@@ -208,7 +208,7 @@ class TestAiGateJudgmentThresholds:
         assert thresholds["feedback_latency"]["bounds"] == {
             "maximum_p50": f"{int(lat_target)}s"
         }
-        slo_types = {s["spec"]["judgment_type"] for s in spec["judgment_slo"]}
+        slo_types = {s["judgment_type"] for s in spec["judgment_slo"]}  # inline items (a742)
         # Non-vacuous: the other judgment SLOs are still there.
         assert {"reversal_rate", "high_confidence_failure"} <= slo_types
         assert not slo_types & {"calibration", "feedback_latency"}
@@ -391,15 +391,67 @@ class TestOpensrmV1:
         assert (tmp_path / "svc.v2.yaml").exists()
         assert not [c for c in calls if "extra-slo.yaml" in c]
 
-    def test_absolute_ref_inside_input_dir_does_not_warn(self, tmp_path, monkeypatch):
-        """v1 openslo.path is only "Path to OpenSLO file"; an absolute path
-        inside the manifest directory resolves the same from any output."""
+    # A v2 $ref is relative and stays inside the load root (opensrm-a742);
+    # an absolute v1 openslo.path is written relative to the output's
+    # directory, naming the same file (Rob, 2026-12-15, opensrm-vwwd).
+
+    def _shared_ref(self, tmp_path) -> Path:
+        """svc/svc.yaml whose openslo.path is the absolute shared/extra-slo.yaml."""
+        (tmp_path / "svc").mkdir()
+        p = self._with_openslo_ref(tmp_path / "svc", ref="placeholder")
+        (tmp_path / "shared").mkdir()
+        target = (tmp_path / "svc" / "extra-slo.yaml").rename(tmp_path / "shared" / "extra-slo.yaml")
+        doc = yaml.safe_load(p.read_text())
+        doc["spec"]["slos"]["openslo"][0]["path"] = str(target.resolve())
+        p.write_text(yaml.safe_dump(doc))
+        return p
+
+    @staticmethod
+    def _slo_names(path: Path, **kwargs) -> list[str]:
+        from nthlayer_common.manifest import load_manifest
+
+        return [s.name for s in load_manifest(path, **kwargs).slos]
+
+    def test_absolute_ref_inside_input_dir_is_written_relative(self, tmp_path, monkeypatch):
         calls = self._capture_warnings(monkeypatch)
-        ref = str((tmp_path / "extra-slo.yaml").resolve())
-        p = self._with_openslo_ref(tmp_path, ref=ref)
+        p = self._with_openslo_ref(tmp_path, ref=str((tmp_path / "extra-slo.yaml").resolve()))
+        assert self._run(str(p)) == 0
+        out = tmp_path / "svc.v2.yaml"
+        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "extra-slo.yaml"}
+        assert not [c for c in calls if "extra-slo.yaml" in c]
+        assert self._slo_names(out) == ["my-service-availability"]
+
+    def test_absolute_ref_follows_a_moved_output(self, tmp_path, monkeypatch):
+        """The rewritten ref names the same file from the output's directory,
+        and says so when that means climbing out of it."""
+        calls = self._capture_warnings(monkeypatch)
+        p = self._with_openslo_ref(tmp_path, ref=str((tmp_path / "extra-slo.yaml").resolve()))
         out = tmp_path / "elsewhere" / "svc.v2.yaml"
         assert self._run(str(p), output_path=str(out)) == 0
-        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": ref}
+        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../extra-slo.yaml"}
+        assert [c for c in calls if "climbs out" in c and "../extra-slo.yaml" in c] != []
+        assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
+
+    def test_absolute_ref_outside_input_dir_migrates_and_warns(self, tmp_path, monkeypatch):
+        calls = self._capture_warnings(monkeypatch)
+        p = self._shared_ref(tmp_path)
+        assert self._run(str(p)) == 0
+        out = tmp_path / "svc" / "svc.v2.yaml"
+        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
+        assert len([c for c in calls if "climbs out" in c]) == 1
+        assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
+
+    def test_relative_climbing_ref_still_migrates(self, tmp_path, monkeypatch):
+        """The round trip checks a climbing v1 path inside a root that holds
+        it; a 5.22.0 default root would refuse it, though the file exists."""
+        calls = self._capture_warnings(monkeypatch)
+        p = self._shared_ref(tmp_path)
+        doc = yaml.safe_load(p.read_text())
+        doc["spec"]["slos"]["openslo"][0]["path"] = "../shared/extra-slo.yaml"
+        p.write_text(yaml.safe_dump(doc))
+        assert self._run(str(p)) == 0
+        out = tmp_path / "svc" / "svc.v2.yaml"
+        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
         assert not [c for c in calls if "extra-slo.yaml" in c]
 
     def test_openslo_path_that_is_a_directory_returns_1(self, tmp_path):

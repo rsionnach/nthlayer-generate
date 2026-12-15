@@ -14,7 +14,7 @@
       "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
       "Comparing: dev vs prod",
       "",
-      "✗ Error parsing service: Judgment SLO missing metadata.name",
+      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
       ""
     ]
   },
@@ -33,7 +33,7 @@
       "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
       "Comparing: dev vs staging",
       "",
-      "✗ Error parsing service: Judgment SLO missing metadata.name",
+      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
       ""
     ]
   },
@@ -52,7 +52,7 @@
       "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
       "Comparing: staging vs prod",
       "",
-      "✗ Error parsing service: Judgment SLO missing metadata.name",
+      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
       ""
     ]
   }

@@ -94,7 +94,12 @@ dependencies = [
     # 5.17.0 (opensrm-l3rp): the recording rules take the decisions,
     # reversals and decision-confidence series names from common's
     # manifest exports.
-    "nthlayer-common>=5.21.0,<6.0.0",
+    # 5.22.0 (opensrm-vwwd): judgment SLO items are inline or a $ref'd
+    # standalone document, owned by the manifest's service (opensrm-a742);
+    # a $ref is relative and stays inside the load root, so the migrator
+    # cannot write an absolute openslo.path through, and the goldens pin
+    # the spec ai-gate example's climbing $ref refusal.
+    "nthlayer-common>=5.22.0,<6.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",
     "pydantic-settings>=2.2.1,<3.0.0",

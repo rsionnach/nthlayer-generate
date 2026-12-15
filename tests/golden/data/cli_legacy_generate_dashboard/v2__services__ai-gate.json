@@ -11,6 +11,6 @@
     "Output: <tmp>/out/dashboard.json",
     "",
     "Parsing service specification...",
-    "✗ Error generating dashboard: Judgment SLO missing metadata.name"
+    "✗ Error generating dashboard: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
   ]
 }

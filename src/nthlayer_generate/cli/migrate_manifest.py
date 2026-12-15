@@ -14,6 +14,8 @@ through the v2 parser without loss of canonical fields.
 from __future__ import annotations
 
 import argparse
+import copy
+import os
 from pathlib import Path
 from typing import Any
 
@@ -146,11 +148,17 @@ def migrate_manifest_command(
         error(f"Cannot convert {manifest_path}: apiVersion {api_version!r} is not srm/v1 or opensrm/v1")
         return 1
 
+    out_path = Path(output_path) if output_path else in_path.with_suffix(".v2.yaml")
+    checked, check_root, kept_relative, climbing = _place_refs(v2_data, in_path, out_path)
+
     # Round-trip verification: the converted manifest must parse via the
     # v2 parser. If parsing fails, the migration produced bad output —
-    # surface that loudly rather than writing a broken file.
+    # surface that loudly rather than writing a broken file. It reads the
+    # refs from the input's directory, where they were written, inside a
+    # root wide enough for all of them: whether a ref may climb out of the
+    # output's directory is the loader's call, so it warns below instead.
     try:
-        parse_opensrm_v2(v2_data, base_dir=in_path.parent)
+        parse_opensrm_v2(checked, base_dir=in_path.parent, ref_root=check_root)
     except OpenSRMV2ParseError as exc:
         error(f"Converted manifest fails v2 parse: {exc}")
         return 1
@@ -173,12 +181,16 @@ def migrate_manifest_command(
         print(yaml_text)
         return 0
 
-    out_path = Path(output_path) if output_path else in_path.with_suffix(".v2.yaml")
     if out_path.exists() and not force:
         error(f"Output file exists: {out_path} — use --force to overwrite")
         return 1
 
-    _warn_relative_refs(v2_data, in_path, out_path)
+    _warn_relative_refs(kept_relative, in_path, out_path)
+    for ref, was in climbing:
+        warning(
+            f"openslo $ref {ref!r} (was {was!r}) climbs out of {out_path.parent}; "
+            "load the manifest with a ref root that contains the file"
+        )
 
     # An output directory that exists as a file, or cannot be written, is an
     # ordinary filesystem state, not a crash (opensrm-mnzi).
@@ -193,7 +205,54 @@ def migrate_manifest_command(
     return 0
 
 
-def _warn_relative_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) -> None:
+def _openslo_ref_items(v2_data: dict[str, Any]) -> list[dict[str, Any]]:
+    slos = (v2_data.get("spec") or {}).get("slo")
+    return [
+        item
+        for item in (slos if isinstance(slos, list) else [])
+        if isinstance(item, dict) and isinstance(item.get("$ref"), str)
+    ]
+
+
+def _place_refs(
+    v2_data: dict[str, Any], in_path: Path, out_path: Path
+) -> tuple[dict[str, Any], Path, list[str], list[tuple[str, str]]]:
+    """Make every openslo $ref one the v2 rule accepts (opensrm-vwwd).
+
+    A v2 $ref is a relative path (opensrm-a742); srm/v1's openslo.path may be
+    absolute. An absolute one names a file exactly, so it is rewritten in
+    *v2_data* relative to the output manifest's directory and names the same
+    file wherever the output is written (Rob, 2026-12-15). A relative one is
+    kept as written, as before.
+
+    Returns a copy to verify from the input's directory (absolute refs made
+    relative to it), the root that verification needs (the deepest directory
+    holding the input and every target), the refs kept as written, and each
+    rewritten ref that climbs out of the output's directory with its
+    original.
+    """
+    in_dir = in_path.parent.resolve()
+    out_dir = out_path.parent.resolve()
+    checked = copy.deepcopy(v2_data)
+    targets: list[str] = []
+    kept: list[str] = []
+    climbing: list[tuple[str, str]] = []
+    for item, checked_item in zip(_openslo_ref_items(v2_data), _openslo_ref_items(checked), strict=True):
+        ref = item["$ref"]
+        target = (in_dir / ref).resolve()
+        targets.append(str(target))
+        if not Path(ref).is_absolute():
+            kept.append(ref)
+            continue
+        checked_item["$ref"] = Path(os.path.relpath(target, in_dir)).as_posix()
+        item["$ref"] = Path(os.path.relpath(target, out_dir)).as_posix()
+        if item["$ref"].startswith("../"):
+            climbing.append((item["$ref"], ref))
+    root = Path(os.path.commonpath([str(in_dir), *targets]))
+    return checked, root, kept, climbing
+
+
+def _warn_relative_refs(refs: list[str], in_path: Path, out_path: Path) -> None:
     """Warn when a relative openslo $ref will resolve differently from the output.
 
     The refs were resolved (and verified) against the input's directory; the
@@ -202,11 +261,8 @@ def _warn_relative_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) 
     """
     if out_path.parent.resolve() == in_path.parent.resolve():
         return
-    slos = (v2_data.get("spec") or {}).get("slo")
-    for item in slos if isinstance(slos, list) else []:
-        ref = item.get("$ref") if isinstance(item, dict) else None
-        if isinstance(ref, str) and not Path(ref).is_absolute():
-            warning(
-                f"openslo $ref {ref!r} is relative and now resolves against {out_path.parent}, "
-                f"not {in_path.parent}; copy the file or fix the path"
-            )
+    for ref in refs:
+        warning(
+            f"openslo $ref {ref!r} is relative and now resolves against {out_path.parent}, "
+            f"not {in_path.parent}; copy the file or fix the path"
+        )

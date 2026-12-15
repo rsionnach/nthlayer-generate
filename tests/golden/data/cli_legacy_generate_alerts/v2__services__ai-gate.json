@@ -14,6 +14,6 @@
     "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
     "Output: <tmp>/out/alerts.yaml",
     "",
-    "✗ Error generating alerts: Judgment SLO missing metadata.name"
+    "✗ Error generating alerts: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
   ]
 }

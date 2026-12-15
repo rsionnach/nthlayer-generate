@@ -430,6 +430,8 @@ class TestOpensrmV1:
         assert self._run(str(p), output_path=str(out)) == 0
         assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../extra-slo.yaml"}
         assert [c for c in calls if "climbs out" in c and "../extra-slo.yaml" in c] != []
+        # It was absolute, so the "relative ref moved" warning is not its.
+        assert not [c for c in calls if "is relative" in c]
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
     def test_absolute_ref_outside_input_dir_migrates_and_warns(self, tmp_path, monkeypatch):
@@ -438,7 +440,8 @@ class TestOpensrmV1:
         assert self._run(str(p)) == 0
         out = tmp_path / "svc" / "svc.v2.yaml"
         assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
-        assert len([c for c in calls if "climbs out" in c]) == 1
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert f"(was {str((tmp_path / 'shared' / 'extra-slo.yaml').resolve())!r})" in climbs
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
     def test_relative_climbing_ref_migrates_and_warns(self, tmp_path, monkeypatch):
@@ -456,6 +459,21 @@ class TestOpensrmV1:
         climbs = [c for c in calls if "climbs out" in c]
         assert len(climbs) == 1 and "(was" not in climbs[0]
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
+
+    def test_dry_run_warns_about_a_climbing_ref(self, tmp_path, monkeypatch):
+        calls = self._capture_warnings(monkeypatch)
+        p = self._shared_ref(tmp_path)
+        assert self._run(str(p), dry_run=True) == 0
+        assert len([c for c in calls if "climbs out" in c]) == 1
+        assert not (tmp_path / "svc" / "svc.v2.yaml").exists()
+
+    def test_openslo_path_through_a_symlink_loop_returns_1(self, tmp_path):
+        """Path.resolve raises RuntimeError for a loop before Python 3.13."""
+        (tmp_path / "a").symlink_to(tmp_path / "b")
+        (tmp_path / "b").symlink_to(tmp_path / "a")
+        p = self._write(tmp_path, self._doc(slos={"openslo": [{"path": "a/x.yaml"}]}))
+        assert self._run(str(p)) == 1
+        assert not (tmp_path / "svc.v2.yaml").exists()
 
     def test_openslo_path_with_a_nul_byte_returns_1(self, tmp_path):
         p = self._write(tmp_path, self._doc(slos={"openslo": [{"path": "a\x00b.yaml"}]}))

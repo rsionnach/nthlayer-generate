@@ -151,7 +151,9 @@ def migrate_manifest_command(
     out_path = Path(output_path) if output_path else in_path.with_suffix(".v2.yaml")
     try:
         checked, check_root, kept_relative, climbing = _place_refs(v2_data, in_path, out_path)
-    except ValueError as exc:  # Path.resolve: an openslo path with a NUL byte
+    # Path.resolve: ValueError for a NUL byte; RuntimeError for a symlink
+    # loop on Python < 3.13 (OSError from 3.13).
+    except (ValueError, RuntimeError, OSError) as exc:
         error(f"Cannot read a file referenced by {manifest_path}: {exc}")
         return 1
 
@@ -179,6 +181,14 @@ def migrate_manifest_command(
         + yaml.safe_dump(v2_data, default_flow_style=False, sort_keys=False)
     )
 
+    # Before the dry-run return, so a preview says so too.
+    for ref, was in climbing:
+        rewritten = f" (was {was!r})" if was is not None else ""
+        warning(
+            f"openslo $ref {ref!r}{rewritten} climbs out of {out_path.parent}; "
+            "load the manifest with a ref root that contains the file"
+        )
+
     if dry_run:
         header(f"Migration preview: {in_path.name}")
         console.print()
@@ -190,12 +200,6 @@ def migrate_manifest_command(
         return 1
 
     _warn_relative_refs(kept_relative, in_path, out_path)
-    for ref, was in climbing:
-        rewritten = f" (was {was!r})" if was is not None else ""
-        warning(
-            f"openslo $ref {ref!r}{rewritten} climbs out of {out_path.parent}; "
-            "load the manifest with a ref root that contains the file"
-        )
 
     # An output directory that exists as a file, or cannot be written, is an
     # ordinary filesystem state, not a crash (opensrm-mnzi).
@@ -227,7 +231,9 @@ def _place_refs(
     A v2 $ref is a relative path (opensrm-a742); srm/v1's openslo.path may be
     absolute. An absolute one names a file exactly, so it is rewritten in
     *v2_data* relative to the output manifest's directory and names the same
-    file wherever the output is written (Rob, 2026-12-15). A relative one is
+    file wherever the output is written (Rob, 2026-12-15). Symlinks are
+    resolved, as the loader resolves them, so a path through a linked
+    directory is written to the link's current target. A relative one is
     kept as written, as before.
 
     Returns a copy to verify from the input's directory (absolute refs made
@@ -235,7 +241,8 @@ def _place_refs(
     holding the input and every target), the refs kept as written, and each
     ref that, as written, climbs out of the output's directory (which a
     default load refuses), with its original when it was rewritten.
-    Raises ValueError for a path Path.resolve cannot take (a NUL byte).
+    Raises what Path.resolve raises for a path it cannot take: ValueError
+    for a NUL byte, RuntimeError or OSError for a symlink loop.
     """
     in_dir = in_path.parent.resolve()
     out_dir = out_path.parent.resolve()

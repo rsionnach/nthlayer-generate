@@ -138,6 +138,20 @@ $ nthlayer validate service.yaml --policies policies.yaml
 
 ---
 
+## ⚠️ Upgrading: a v2 judgment ratio's `target` label is the declared ceiling
+
+`ai_gate:reversal_rate:ratio` and `ai_gate:high_confidence_failure:ratio`
+carry a `target` label. For an OpenSRM v2 manifest it was the SLI floor as a
+percent, the complement of what the manifest declares:
+`maximum_reversal_rate: 0.05` gave `target="95.0"`. It is now the declared
+ceiling, in the same unit as the ratio the record holds: `target="0.05"`
+(opensrm-s7y3).
+
+**A query or alert that selects on the old value no longer matches**: change
+`target="95.0"` to `target="0.05"`, or stop selecting on `target`. Nothing in
+NthLayer reads this label. srm/v1 manifests are unchanged: their label is still
+the target as written.
+
 ## ⚠️ Upgrading to 5.0.0: judgment rules read the `nthlayer_*` series
 
 The AI-gate recording rules now read the Prometheus series OpenSRM's

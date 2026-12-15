@@ -149,7 +149,11 @@ def migrate_manifest_command(
         return 1
 
     out_path = Path(output_path) if output_path else in_path.with_suffix(".v2.yaml")
-    checked, check_root, kept_relative, climbing = _place_refs(v2_data, in_path, out_path)
+    try:
+        checked, check_root, kept_relative, climbing = _place_refs(v2_data, in_path, out_path)
+    except ValueError as exc:  # Path.resolve: an openslo path with a NUL byte
+        error(f"Cannot read a file referenced by {manifest_path}: {exc}")
+        return 1
 
     # Round-trip verification: the converted manifest must parse via the
     # v2 parser. If parsing fails, the migration produced bad output —
@@ -187,8 +191,9 @@ def migrate_manifest_command(
 
     _warn_relative_refs(kept_relative, in_path, out_path)
     for ref, was in climbing:
+        rewritten = f" (was {was!r})" if was is not None else ""
         warning(
-            f"openslo $ref {ref!r} (was {was!r}) climbs out of {out_path.parent}; "
+            f"openslo $ref {ref!r}{rewritten} climbs out of {out_path.parent}; "
             "load the manifest with a ref root that contains the file"
         )
 
@@ -216,7 +221,7 @@ def _openslo_ref_items(v2_data: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _place_refs(
     v2_data: dict[str, Any], in_path: Path, out_path: Path
-) -> tuple[dict[str, Any], Path, list[str], list[tuple[str, str]]]:
+) -> tuple[dict[str, Any], Path, list[str], list[tuple[str, str | None]]]:
     """Make every openslo $ref one the v2 rule accepts (opensrm-vwwd).
 
     A v2 $ref is a relative path (opensrm-a742); srm/v1's openslo.path may be
@@ -228,26 +233,27 @@ def _place_refs(
     Returns a copy to verify from the input's directory (absolute refs made
     relative to it), the root that verification needs (the deepest directory
     holding the input and every target), the refs kept as written, and each
-    rewritten ref that climbs out of the output's directory with its
-    original.
+    ref that, as written, climbs out of the output's directory (which a
+    default load refuses), with its original when it was rewritten.
+    Raises ValueError for a path Path.resolve cannot take (a NUL byte).
     """
     in_dir = in_path.parent.resolve()
     out_dir = out_path.parent.resolve()
     checked = copy.deepcopy(v2_data)
     targets: list[str] = []
     kept: list[str] = []
-    climbing: list[tuple[str, str]] = []
+    climbing: list[tuple[str, str | None]] = []
     for item, checked_item in zip(_openslo_ref_items(v2_data), _openslo_ref_items(checked), strict=True):
         ref = item["$ref"]
         target = (in_dir / ref).resolve()
         targets.append(str(target))
-        if not Path(ref).is_absolute():
+        if Path(ref).is_absolute():
+            checked_item["$ref"] = Path(os.path.relpath(target, in_dir)).as_posix()
+            item["$ref"] = Path(os.path.relpath(target, out_dir)).as_posix()
+        else:
             kept.append(ref)
-            continue
-        checked_item["$ref"] = Path(os.path.relpath(target, in_dir)).as_posix()
-        item["$ref"] = Path(os.path.relpath(target, out_dir)).as_posix()
-        if item["$ref"].startswith("../"):
-            climbing.append((item["$ref"], ref))
+        if not (out_dir / item["$ref"]).resolve().is_relative_to(out_dir):
+            climbing.append((item["$ref"], ref if item["$ref"] != ref else None))
     root = Path(os.path.commonpath([str(in_dir), *targets]))
     return checked, root, kept, climbing
 

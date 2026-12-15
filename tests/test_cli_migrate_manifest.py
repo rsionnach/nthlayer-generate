@@ -441,9 +441,10 @@ class TestOpensrmV1:
         assert len([c for c in calls if "climbs out" in c]) == 1
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
-    def test_relative_climbing_ref_still_migrates(self, tmp_path, monkeypatch):
+    def test_relative_climbing_ref_migrates_and_warns(self, tmp_path, monkeypatch):
         """The round trip checks a climbing v1 path inside a root that holds
-        it; a 5.22.0 default root would refuse it, though the file exists."""
+        it; a 5.22.0 default root would refuse it, though the file exists.
+        The output is refused by a default load too, so it says so."""
         calls = self._capture_warnings(monkeypatch)
         p = self._shared_ref(tmp_path)
         doc = yaml.safe_load(p.read_text())
@@ -452,7 +453,14 @@ class TestOpensrmV1:
         assert self._run(str(p)) == 0
         out = tmp_path / "svc" / "svc.v2.yaml"
         assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
-        assert not [c for c in calls if "extra-slo.yaml" in c]
+        climbs = [c for c in calls if "climbs out" in c]
+        assert len(climbs) == 1 and "(was" not in climbs[0]
+        assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
+
+    def test_openslo_path_with_a_nul_byte_returns_1(self, tmp_path):
+        p = self._write(tmp_path, self._doc(slos={"openslo": [{"path": "a\x00b.yaml"}]}))
+        assert self._run(str(p)) == 1
+        assert not (tmp_path / "svc.v2.yaml").exists()
 
     def test_openslo_path_that_is_a_directory_returns_1(self, tmp_path):
         (tmp_path / "sub").mkdir()

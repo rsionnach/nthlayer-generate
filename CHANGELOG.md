@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.2](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.1...v5.0.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* migrate-manifest writes absolute openslo refs relative to the output; adopt nthlayer-common 5.22.0 judgment SLO items (opensrm-vwwd) ([10a4db2](https://github.com/rsionnach/nthlayer-generate/commit/10a4db2aca2debb2d441b91d033b31e5eb45c211))
+* migrate-manifest writes absolute openslo refs relative to the output; adopt nthlayer-common 5.22.0 judgment SLO items (opensrm-vwwd) ([af45498](https://github.com/rsionnach/nthlayer-generate/commit/af45498bd8800400d6e755d7caf37318eb3b7865))
+* migrate-manifest writes absolute openslo refs relative to the output; adopt nthlayer-common 5.22.0 judgment SLO items (opensrm-vwwd) ([3dc062a](https://github.com/rsionnach/nthlayer-generate/commit/3dc062a1aeeb942acb221e1bf18c8e4487a7e39c))
+* migrate-manifest writes absolute openslo refs relative to the output; adopt nthlayer-common 5.22.0 judgment SLO items (opensrm-vwwd) ([471deb6](https://github.com/rsionnach/nthlayer-generate/commit/471deb63b7f558fb0848b10b9dbbdd6113298985))
+* reversal_rate rules build from common's ratio contract (opensrm-wo62.3) ([2785edc](https://github.com/rsionnach/nthlayer-generate/commit/2785edc8453c6867f3164a2bac7160115cec49d4))
+* v2 judgment ratio target label is the declared ceiling (opensrm-s7y3) ([0396e63](https://github.com/rsionnach/nthlayer-generate/commit/0396e630c2e108871d8980c06efdfc4c12ece9a4))
+
 ## [5.0.1](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.0...v5.0.1) (2026-12-08)
 
 

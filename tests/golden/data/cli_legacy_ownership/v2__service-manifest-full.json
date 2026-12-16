@@ -1,7 +1,27 @@
 {
-  "exit": 2,
-  "json": null,
-  "text": [
-    "✗ Error parsing service file: Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml"
-  ]
+  "exit": 0,
+  "json": {
+    "confidence": 1.0,
+    "contact": {
+      "email": null,
+      "opsgenie_team": null,
+      "pagerduty_escalation": null,
+      "slack_channel": "#team-sre-payments"
+    },
+    "owner": "sre-payments",
+    "owner_type": "team",
+    "service": "payment-service",
+    "signals": [
+      {
+        "confidence": 1.0,
+        "metadata": {
+          "field": "team"
+        },
+        "owner": "sre-payments",
+        "owner_type": "team",
+        "source": "declared"
+      }
+    ],
+    "source": "declared"
+  }
 }

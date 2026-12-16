@@ -1,13 +1,64 @@
 {
-  "authored_type": null,
-  "dependencies": null,
-  "error": [
-    "ManifestLoadError",
-    "Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml"
+  "authored_type": "ai-gate",
+  "dependencies": [
+    [
+      "fraud-detection",
+      "api",
+      false
+    ]
   ],
-  "ok": false,
-  "slos": null,
-  "source_format": null,
-  "type": null,
+  "error": null,
+  "judgment_thresholds": [
+    {
+      "bounds": {
+        "maximum_brier_score": 0.05
+      },
+      "measurement": {
+        "bins": 10,
+        "confidence_threshold": null,
+        "metric": null,
+        "outcome_signal": null,
+        "probe": null,
+        "segment_dimension": null,
+        "segment_values": [],
+        "source": null,
+        "window": "30d"
+      },
+      "type": "calibration"
+    }
+  ],
+  "ok": true,
+  "slos": [
+    [
+      "payment-availability",
+      "availability",
+      99.95,
+      "30d",
+      true
+    ],
+    [
+      "payment-latency-p99",
+      "latency",
+      99.0,
+      "30d",
+      false
+    ],
+    [
+      "payment-service-reversal_rate",
+      "availability",
+      95.0,
+      "7d",
+      false
+    ],
+    [
+      "payment-service-hcf",
+      "availability",
+      98.0,
+      "30d",
+      false
+    ]
+  ],
+  "source_format": "opensrm_v2",
+  "type": "ai-gate",
   "warnings": []
 }

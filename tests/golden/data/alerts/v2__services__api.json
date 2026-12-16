@@ -1,0 +1,43 @@
+{
+  "groups": [
+    {
+      "name": "checkout-api-slo",
+      "rules": [
+        {
+          "alert": "SLONotEvaluable",
+          "annotations": {
+            "description": "slo:availability:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "summary": "checkout-api: SLO checkout-availability not evaluable"
+          },
+          "expr": "absent(slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"}) or (slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"} != slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"})",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "checkout-api",
+            "severity": "info",
+            "slo": "checkout-availability",
+            "team": "sre-checkout",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "SLONotEvaluable",
+          "annotations": {
+            "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "summary": "checkout-api: SLO checkout-latency-p99 not evaluable"
+          },
+          "expr": "absent(slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"}) or (slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"} != slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"})",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "checkout-api",
+            "severity": "info",
+            "slo": "checkout-latency-p99",
+            "team": "sre-checkout",
+            "tier": "critical"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,169 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "recording-rules.yaml": {
+      "groups": [
+        {
+          "interval": "30s",
+          "name": "checkout-api_slo_metrics",
+          "rules": [
+            {
+              "expr": "sum(increase(http_requests_total{service=\"checkout-api\"}[30d]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_requests_total{service=\"checkout-api\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"checkout-api\"}[30d]))))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:requests_success:30d"
+            },
+            {
+              "expr": "slo:requests_success:30d{service=\"checkout-api\",slo=\"checkout-availability\"} / (slo:requests_total:30d{service=\"checkout-api\",slo=\"checkout-availability\"} > 0)",
+              "labels": {
+                "objective": "99.95",
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:availability:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"}) / (1 - 0.9995))",
+              "labels": {
+                "objective": "99.95",
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:error_budget_remaining:ratio"
+            },
+            {
+              "expr": "sum(increase(http_request_duration_seconds_count{service=\"checkout-api\"}[30d]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:latency_requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.099\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"checkout-api\"}[30d]))))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99",
+                "threshold": "99ms"
+              },
+              "record": "slo:latency_requests_fast:30d"
+            },
+            {
+              "expr": "slo:latency_requests_fast:30d{service=\"checkout-api\",slo=\"checkout-latency-p99\"} / on(service, slo) (slo:latency_requests_total:30d{service=\"checkout-api\",slo=\"checkout-latency-p99\"} > 0)",
+              "labels": {
+                "objective": "99.0",
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:latency:ratio"
+            },
+            {
+              "expr": "histogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p50"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p99"
+            },
+            {
+              "expr": "(sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[5m]))\n) or (0 * sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[5m]))\n)))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:sli_good:rate"
+            },
+            {
+              "expr": "sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[5m]))\n)",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:sli_total:rate"
+            },
+            {
+              "expr": "sum_over_time(slo:sli_good:rate{service=\"checkout-api\",slo=\"checkout-latency-p99\"}[30d]) / (sum_over_time(slo:sli_total:rate{service=\"checkout-api\",slo=\"checkout-latency-p99\"}[30d]) > 0)",
+              "labels": {
+                "objective": "99.0",
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:sli:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"}) / (1 - 0.99))",
+              "labels": {
+                "objective": "99.0",
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:error_budget_remaining:ratio"
+            }
+          ]
+        },
+        {
+          "interval": "30s",
+          "name": "checkout-api_health_metrics",
+          "rules": [
+            {
+              "expr": "sum(rate(http_requests_total{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_requests:rate5m"
+            },
+            {
+              "expr": "(sum(rate(http_requests_total{service=\"checkout-api\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"checkout-api\"}[5m])))) / (sum(rate(http_requests_total{service=\"checkout-api\"}[5m])) > 0)",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_errors:rate5m"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_request_duration_seconds:p99"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "text": [
     "",
     "╭──╮",
@@ -11,6 +174,32 @@
     "Output: <tmp>/out/recording-rules.yaml",
     "",
     "Parsing service specification...",
-    "✗ Error generating recording rules: Error parsing OpenSLO documents: $ref './slos/checkout-latency-p99.yaml' not found at <opensrm>/spec/v2/examples/services/slos/checkout-latency-p99.yaml"
+    "  Service: checkout-api",
+    "  Team: sre-checkout",
+    "  Tier: critical",
+    "  Type: api",
+    "  SLOs: 2",
+    "",
+    "Building recording rules...",
+    "  Groups: 2",
+    "  Rules: 18",
+    "  • checkout-api_slo_metrics: 14 rules (interval: 30s)",
+    "  • checkout-api_health_metrics: 4 rules (interval: 30s)",
+    "",
+    "Writing recording rules to <tmp>/out/recording-rules.yaml...",
+    "",
+    "✓ Recording rules generated successfully!",
+    "",
+    "Next steps:",
+    "  1. Add to Prometheus configuration:",
+    "  rule_files:",
+    "  - <tmp>/out/recording-rules.yaml",
+    "",
+    "  2. Reload Prometheus:",
+    "  curl -X POST http://prometheus:9090/-/reload",
+    "",
+    "  3. Verify rules are loaded:",
+    "  curl http://prometheus:9090/api/v1/rules",
+    ""
   ]
 }

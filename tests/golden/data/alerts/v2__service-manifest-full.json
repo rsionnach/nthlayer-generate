@@ -1,0 +1,118 @@
+{
+  "groups": [
+    {
+      "name": "payment-service-judgment_threshold",
+      "rules": [
+        {
+          "alert": "AIGateCalibrationBrierBreach",
+          "annotations": {
+            "description": "ai_gate:calibration:brier is {{ $value }}, above the declared maximum_brier_score of 0.05 (OPENSRM-CORE-v2 §5.5.6 E1).",
+            "summary": "payment-service: calibration maximum_brier_score breached"
+          },
+          "expr": "ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"} > 0.05",
+          "for": "15m",
+          "labels": {
+            "bound": "maximum_brier_score",
+            "routing": "self",
+            "service": "payment-service",
+            "severity": "warning",
+            "team": "sre-payments",
+            "threshold_type": "calibration",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "AIGateCalibrationBrierNotEvaluable",
+          "annotations": {
+            "description": "ai_gate:calibration:brier has no value or is NaN, so maximum_brier_score cannot be evaluated. Not evaluable is not within bounds (OPENSRM-CORE-v2 §5.5.6 E3).",
+            "summary": "payment-service: calibration maximum_brier_score not evaluable"
+          },
+          "expr": "absent(ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"}) or (ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"} != ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"})",
+          "for": "1h",
+          "labels": {
+            "bound": "maximum_brier_score",
+            "routing": "self",
+            "service": "payment-service",
+            "severity": "info",
+            "team": "sre-payments",
+            "threshold_type": "calibration",
+            "tier": "critical"
+          }
+        }
+      ]
+    },
+    {
+      "name": "payment-service-slo",
+      "rules": [
+        {
+          "alert": "SLONotEvaluable",
+          "annotations": {
+            "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "summary": "payment-service: SLO payment-availability not evaluable"
+          },
+          "expr": "absent(slo:sli:ratio{service=\"payment-service\",slo=\"payment-availability\"}) or (slo:sli:ratio{service=\"payment-service\",slo=\"payment-availability\"} != slo:sli:ratio{service=\"payment-service\",slo=\"payment-availability\"})",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "payment-service",
+            "severity": "info",
+            "slo": "payment-availability",
+            "team": "sre-payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "SLONotEvaluable",
+          "annotations": {
+            "description": "slo:latency:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "summary": "payment-service: SLO payment-latency-p99 not evaluable"
+          },
+          "expr": "absent(slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"}) or (slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"} != slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"})",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "payment-service",
+            "severity": "info",
+            "slo": "payment-latency-p99",
+            "team": "sre-payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "SLONotEvaluable",
+          "annotations": {
+            "description": "ai_gate:reversal_rate:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "summary": "payment-service: SLO payment-service-reversal_rate not evaluable"
+          },
+          "expr": "absent(ai_gate:reversal_rate:ratio{service=\"payment-service\"}) or (ai_gate:reversal_rate:ratio{service=\"payment-service\"} != ai_gate:reversal_rate:ratio{service=\"payment-service\"})",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "payment-service",
+            "severity": "info",
+            "slo": "payment-service-reversal_rate",
+            "team": "sre-payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "SLONotEvaluable",
+          "annotations": {
+            "description": "ai_gate:high_confidence_failure:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "summary": "payment-service: SLO payment-service-hcf not evaluable"
+          },
+          "expr": "absent(ai_gate:high_confidence_failure:ratio{service=\"payment-service\"}) or (ai_gate:high_confidence_failure:ratio{service=\"payment-service\"} != ai_gate:high_confidence_failure:ratio{service=\"payment-service\"})",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "payment-service",
+            "severity": "info",
+            "slo": "payment-service-hcf",
+            "team": "sre-payments",
+            "tier": "critical"
+          }
+        }
+      ]
+    }
+  ]
+}

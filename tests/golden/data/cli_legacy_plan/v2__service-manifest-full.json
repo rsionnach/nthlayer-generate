@@ -1,38 +1,156 @@
 {
   "json": {
     "checks": {
-      "configuration_error": {
-        "message": "Failed to load service: Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml",
-        "status": "fail"
+      "alert_generation": {
+        "alert_count": 6,
+        "message": "6 alerts will be generated",
+        "status": "pass"
+      },
+      "dashboard_generation": {
+        "dashboard_count": 1,
+        "message": "1 dashboards will be generated",
+        "status": "pass"
+      },
+      "recording_rules": {
+        "message": "26 recording rules will be generated",
+        "rule_count": 26,
+        "status": "pass"
+      },
+      "slo_definition": {
+        "message": "1 SLOs defined",
+        "slo_count": 1,
+        "status": "pass"
       }
     },
     "command": "plan",
     "metadata": {
-      "resources": {},
+      "resources": {
+        "alerts": [
+          {
+            "count": 5,
+            "severity": "info"
+          },
+          {
+            "count": 1,
+            "severity": "warning"
+          }
+        ],
+        "backstage": [
+          {
+            "output": "backstage.json",
+            "service": "payment-service",
+            "slo_count": 4,
+            "team": "sre-payments",
+            "tier": "critical",
+            "type": "backstage_entity"
+          }
+        ],
+        "dashboard": [
+          {
+            "description": "Auto-generated monitoring dashboard",
+            "name": "payment-service-dashboard",
+            "panels": "12+"
+          }
+        ],
+        "recording-rules": [
+          {
+            "count": 13,
+            "interval": "30s",
+            "type": "payment-service_slo_metrics"
+          },
+          {
+            "count": 7,
+            "interval": "30s",
+            "type": "payment-service_judgment_metrics"
+          },
+          {
+            "count": 6,
+            "interval": "30s",
+            "type": "payment-service_health_metrics"
+          }
+        ],
+        "slos": [
+          {
+            "name": "payment-availability",
+            "objective": 99.95,
+            "window": "30d"
+          }
+        ]
+      },
       "service_yaml": "<opensrm>/spec/v2/examples/service-manifest-full.yaml"
     },
-    "service": "service-manifest-full",
+    "service": "payment-service",
     "summary": {
-      "errors": 1,
-      "passed": 0,
-      "status": "fail",
-      "total": 1,
-      "total_resources": 0,
+      "errors": 0,
+      "passed": 4,
+      "status": "pass",
+      "total": 4,
+      "total_resources": 8,
       "warnings": 0
     },
     "timestamp": "<masked>",
     "version": "1.0"
   },
-  "json_exit": 1,
+  "json_exit": 0,
   "plan": {
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml"
-    ],
-    "resources": {},
-    "service_name": "service-manifest-full",
+    "errors": [],
+    "resources": {
+      "alerts": [
+        {
+          "count": 5,
+          "severity": "info"
+        },
+        {
+          "count": 1,
+          "severity": "warning"
+        }
+      ],
+      "backstage": [
+        {
+          "output": "backstage.json",
+          "service": "payment-service",
+          "slo_count": 4,
+          "team": "sre-payments",
+          "tier": "critical",
+          "type": "backstage_entity"
+        }
+      ],
+      "dashboard": [
+        {
+          "description": "Auto-generated monitoring dashboard",
+          "name": "payment-service-dashboard",
+          "panels": "12+"
+        }
+      ],
+      "recording-rules": [
+        {
+          "count": 13,
+          "interval": "30s",
+          "type": "payment-service_slo_metrics"
+        },
+        {
+          "count": 7,
+          "interval": "30s",
+          "type": "payment-service_judgment_metrics"
+        },
+        {
+          "count": 6,
+          "interval": "30s",
+          "type": "payment-service_health_metrics"
+        }
+      ],
+      "slos": [
+        {
+          "name": "payment-availability",
+          "objective": 99.95,
+          "window": "30d"
+        }
+      ]
+    },
+    "service_name": "payment-service",
     "service_yaml": "<opensrm>/spec/v2/examples/service-manifest-full.yaml",
     "warnings": []
   },
-  "success": false,
-  "total_resources": 0
+  "success": true,
+  "total_resources": 8
 }

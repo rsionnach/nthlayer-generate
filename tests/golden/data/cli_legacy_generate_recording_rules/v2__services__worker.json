@@ -75,11 +75,11 @@
               "record": "slo:latency_requests_total:30d"
             },
             {
-              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"invoice-reconciler\",le=\"0.5\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"invoice-reconciler\"}[30d]))))",
+              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"invoice-reconciler\",le=\"900.0\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"invoice-reconciler\"}[30d]))))",
               "labels": {
                 "service": "invoice-reconciler",
                 "slo": "reconciliation-processing-time",
-                "threshold": "500ms"
+                "threshold": "900000ms"
               },
               "record": "slo:latency_requests_fast:30d"
             },

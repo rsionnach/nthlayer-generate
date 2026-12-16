@@ -511,11 +511,11 @@
               "record": "slo:latency_requests_total:30d"
             },
             {
-              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.099\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"payment-service\"}[30d]))))",
+              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.5\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"payment-service\"}[30d]))))",
               "labels": {
                 "service": "payment-service",
                 "slo": "payment-latency-p99",
-                "threshold": "99ms"
+                "threshold": "500ms"
               },
               "record": "slo:latency_requests_fast:30d"
             },
@@ -527,6 +527,15 @@
                 "slo": "payment-latency-p99"
               },
               "record": "slo:latency:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"}) / (1 - 0.99))",
+              "labels": {
+                "objective": "99.0",
+                "service": "payment-service",
+                "slo": "payment-latency-p99"
+              },
+              "record": "slo:error_budget_remaining:ratio"
             },
             {
               "expr": "histogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))",
@@ -709,6 +718,43 @@
               "total_query": "sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)"
             }
           }
+        },
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO payment-latency-p99 for payment-service"
+            },
+            "labels": {
+              "service": "payment-service",
+              "tier": "critical"
+            },
+            "name": "PaymentServicePaymentLatencyP99",
+            "page_alert": {
+              "annotations": {
+                "summary": "High error budget burn on payment-service"
+              },
+              "labels": {
+                "severity": "critical"
+              }
+            },
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on payment-service"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "99% under 500ms",
+          "name": "payment-latency-p99",
+          "objective": 99.0,
+          "sli": {
+            "events": {
+              "error_query": "((sum(rate(http_request_duration_seconds_count{service=\"payment-service\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.5\"}[{{.window}}])))) or (((sum(rate(http_request_duration_seconds_count{service=\"payment-service\"}[{{.window}}]))) unless (sum(rate(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.5\"}[{{.window}}])))) and on() (((sum(rate(http_request_duration_seconds_count{service=\"payment-service\"}[{{.window}}]))) - (sum(rate(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.5\"}[{{.window}}])))) or on() absent(sum(rate(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.5\"}[{{.window}}])))))",
+              "total_query": "sum(rate(http_request_duration_seconds_count{service=\"payment-service\"}[{{.window}}]))"
+            }
+          }
         }
       ],
       "version": "prometheus/v1"
@@ -722,12 +768,12 @@
       "alerts": 6,
       "backstage": 1,
       "dashboard": 1,
-      "recording-rules": 26,
-      "slos": 1
+      "recording-rules": 27,
+      "slos": 2
     },
     "service_name": "payment-service",
     "success": true,
-    "total_resources": 35
+    "total_resources": 37
   },
   "preamble": [],
   "stray": []

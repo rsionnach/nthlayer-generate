@@ -12,13 +12,13 @@
         "status": "pass"
       },
       "recording_rules": {
-        "message": "20 recording rules will be generated",
-        "rule_count": 20,
+        "message": "21 recording rules will be generated",
+        "rule_count": 21,
         "status": "pass"
       },
       "slo_definition": {
-        "message": "2 SLOs defined",
-        "slo_count": 2,
+        "message": "3 SLOs defined",
+        "slo_count": 3,
         "status": "pass"
       }
     },
@@ -50,7 +50,7 @@
         ],
         "recording-rules": [
           {
-            "count": 16,
+            "count": 17,
             "interval": "30s",
             "type": "payment-api_slo_metrics"
           },
@@ -64,6 +64,11 @@
           {
             "name": "payment-api-availability",
             "objective": 99.95,
+            "window": "30d"
+          },
+          {
+            "name": "payment-api-latency",
+            "objective": 99.0,
             "window": "30d"
           },
           {
@@ -81,7 +86,7 @@
       "passed": 4,
       "status": "pass",
       "total": 4,
-      "total_resources": 7,
+      "total_resources": 8,
       "warnings": 0
     },
     "timestamp": "<masked>",
@@ -116,7 +121,7 @@
       ],
       "recording-rules": [
         {
-          "count": 16,
+          "count": 17,
           "interval": "30s",
           "type": "payment-api_slo_metrics"
         },
@@ -133,6 +138,11 @@
           "window": "30d"
         },
         {
+          "name": "payment-api-latency",
+          "objective": 99.0,
+          "window": "30d"
+        },
+        {
           "name": "payment-api-error-rate",
           "objective": 99.9,
           "window": "30d"
@@ -144,5 +154,5 @@
     "warnings": []
   },
   "success": true,
-  "total_resources": 7
+  "total_resources": 8
 }

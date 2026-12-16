@@ -12,13 +12,13 @@
         "status": "pass"
       },
       "recording_rules": {
-        "message": "26 recording rules will be generated",
-        "rule_count": 26,
+        "message": "27 recording rules will be generated",
+        "rule_count": 27,
         "status": "pass"
       },
       "slo_definition": {
-        "message": "1 SLOs defined",
-        "slo_count": 1,
+        "message": "2 SLOs defined",
+        "slo_count": 2,
         "status": "pass"
       }
     },
@@ -54,7 +54,7 @@
         ],
         "recording-rules": [
           {
-            "count": 13,
+            "count": 14,
             "interval": "30s",
             "type": "payment-service_slo_metrics"
           },
@@ -74,6 +74,11 @@
             "name": "payment-availability",
             "objective": 99.95,
             "window": "30d"
+          },
+          {
+            "name": "payment-latency-p99",
+            "objective": 99.0,
+            "window": "30d"
           }
         ]
       },
@@ -85,7 +90,7 @@
       "passed": 4,
       "status": "pass",
       "total": 4,
-      "total_resources": 8,
+      "total_resources": 9,
       "warnings": 0
     },
     "timestamp": "<masked>",
@@ -124,7 +129,7 @@
       ],
       "recording-rules": [
         {
-          "count": 13,
+          "count": 14,
           "interval": "30s",
           "type": "payment-service_slo_metrics"
         },
@@ -144,6 +149,11 @@
           "name": "payment-availability",
           "objective": 99.95,
           "window": "30d"
+        },
+        {
+          "name": "payment-latency-p99",
+          "objective": 99.0,
+          "window": "30d"
         }
       ]
     },
@@ -152,5 +162,5 @@
     "warnings": []
   },
   "success": true,
-  "total_resources": 8
+  "total_resources": 9
 }

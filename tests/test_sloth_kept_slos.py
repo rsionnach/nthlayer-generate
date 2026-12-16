@@ -12,8 +12,9 @@ tests/test_sloth_events_evaluated.py; these tests pin which SLOs are kept.
 Fixture provenance: shipped manifests, unmodified. examples/opensrm (srm/v1)
 writes error_rate targets as maxima (``0.01``) and latency targets as bounds
 (``200``), which budget_skip_reason refuses; the OpenSRM spec's v2
-api-full-v2.yaml declares a latency SLO with no threshold_ms and a
-throughput SLO; ai-gate's reversal_rate is a judgment SLO, its target
+api-full-v2.yaml declares its latency SLO's bound in the
+opensrm.nthlayer.io/latency-threshold annotation (200ms, opensrm-8jpp), so it
+gets a budget, and a throughput SLO, which does not; ai-gate's reversal_rate is a judgment SLO, its target
 also set to 60 in one case;
 checkout-service's legacy success_ratio SLO is set to 0.999. The uat
 payment-api.reliability.yaml latency-p95 is shipped as is. The judgment and
@@ -95,14 +96,11 @@ def _generate(manifest: ReliabilityManifest, out: Path) -> tuple[set[str], list[
                 "error_rate": "objective_not_a_success_percentage",
             },
         ),
-        # v2: latency declares no threshold_ms; throughput is no request ratio.
+        # v2: latency declares its bound (the annotation); throughput is no request ratio.
         (
             API_FULL_V2,
-            {"payment-api-availability", "payment-api-error-rate"},
-            {
-                "payment-api-latency": "latency_bound_not_declared",
-                "payment-api-throughput": "not_a_request_ratio",
-            },
+            {"payment-api-availability", "payment-api-error-rate", "payment-api-latency"},
+            {"payment-api-throughput": "not_a_request_ratio"},
         ),
     ],
     ids=["srm-v1-api-basic", "srm-v1-stream", "v2-api-full"],

@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.0.3](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.2...v5.0.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* migrate-manifest climb warning advises moving the OpenSLO file or the output, not a ref root generate cannot set (opensrm-rp5r) ([054b75e](https://github.com/rsionnach/nthlayer-generate/commit/054b75e798fe213fa8942ca17e9ee11b854e055a))
+* migrate-manifest climb warning advises moving the OpenSLO file or the output, not a ref root generate cannot set (opensrm-rp5r) ([60a051e](https://github.com/rsionnach/nthlayer-generate/commit/60a051e7b7f8ab165f9e02661b1d591e57878524))
+* migrate-manifest climb warning advises moving the OpenSLO file or the output, not a ref root generate cannot set (opensrm-rp5r) ([7993167](https://github.com/rsionnach/nthlayer-generate/commit/79931675c9e8dc9782c94c1977136032017c70fc))
+
 ## [5.0.2](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.1...v5.0.2) (2026-12-15)
 
 

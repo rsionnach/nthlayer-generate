@@ -123,6 +123,31 @@ def test_slos_without_a_budget_are_left_out_with_a_warning(
     ]
 
 
+def test_a_v2_latency_slo_without_the_annotation_gets_no_budget(tmp_path: Path) -> None:
+    # CORE §4.2.1 (opensrm-8jpp): with no opensrm.nthlayer.io/latency-threshold
+    # annotation a v2 latency SLO declares no bound, so it gets no budget,
+    # rather than one on a guessed bound. The spec's api-full-v2 example
+    # carries the annotation, so this strips it from a copy.
+    doc = yaml.safe_load(API_FULL_V2.read_text(encoding="utf-8"))
+    stripped = []
+    for item in doc["spec"]["slo"]:
+        annotations = item.get("metadata", {}).get("annotations", {})
+        if annotations.pop("opensrm.nthlayer.io/latency-threshold", None) is not None:
+            stripped.append(item["metadata"]["name"])
+    assert stripped == ["payment-api-latency"]
+    copy = tmp_path / "api-full-v2.yaml"
+    copy.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    manifest = _load(copy)
+    (slo,) = (s for s in manifest.slos if s.name == "payment-api-latency")
+    assert (slo.slo_type, slo.threshold_ms) == ("latency", None)
+    assert budget_skip_reason(slo) == "latency_bound_not_declared"
+    names, events = _generate(manifest, tmp_path / "out")
+    assert "payment-api-latency" not in names
+    assert {"slo": "payment-api-latency", "reason": "latency_bound_not_declared"} in [
+        {"slo": e["slo"], "reason": e["reason"]} for e in events if e["event"] == EVENT
+    ]
+
+
 @pytest.mark.parametrize("target", [None, 60.0], ids=["shipped-target", "success-percentage"])
 def test_a_judgment_slo_is_left_out_whatever_its_target(
     target: float | None, tmp_path: Path

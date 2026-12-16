@@ -303,12 +303,11 @@ LOADABLE = _loadable_cases()
 assert LOADABLE
 # The corpus manifests common refuses (v2 files that are not one service's
 # manifest, or that this parser does not read); pinned so the agreement test
-# cannot quietly cover fewer manifests.
+# cannot quietly cover fewer manifests. service-manifest-full and services/api
+# load since their $ref'd OpenSLO documents exist (opensrm-b0uy, opensrm-et1h).
 REFUSED = {
     "v2__minimal",
-    "v2__service-manifest-full",
     "v2__services__ai-gate",
-    "v2__services__api",
     "v2__template-extension",
     "v2__x-service-type",
 }

@@ -1,0 +1,90 @@
+{
+  "exit": 0,
+  "files": {
+    "backstage.json": {
+      "deploymentGate": {
+        "blockingThreshold": 10.0,
+        "budgetRemainingPercent": null,
+        "message": null,
+        "recommendations": [],
+        "status": "APPROVED",
+        "warningThreshold": 20.0
+      },
+      "errorBudget": {
+        "burnRate": null,
+        "consumedMinutes": null,
+        "remainingMinutes": null,
+        "remainingPercent": null,
+        "status": null,
+        "totalMinutes": null
+      },
+      "generatedAt": "<masked>",
+      "links": {
+        "alertsYaml": "generated/payment-service/alerts.yaml",
+        "grafanaDashboard": null,
+        "runbook": null,
+        "serviceManifest": "<opensrm>/spec/v2/examples/service-manifest-full.yaml",
+        "slothSpec": "generated/payment-service/sloth/payment-service.yaml"
+      },
+      "schemaVersion": "v1",
+      "score": {
+        "band": null,
+        "components": {
+          "deploySuccessRate": null,
+          "errorBudgetRemaining": null,
+          "incidentScore": null,
+          "sloCompliance": null
+        },
+        "grade": null,
+        "score": null,
+        "trend": null
+      },
+      "service": {
+        "description": "Processes payment authorisation and capture for consumer transactions",
+        "name": "payment-service",
+        "supportModel": "self",
+        "team": "sre-payments",
+        "tier": "critical",
+        "type": "ai-gate"
+      },
+      "slos": [
+        {
+          "currentValue": null,
+          "description": "99.95% of payment requests succeed",
+          "name": "payment-availability",
+          "sloType": "availability",
+          "status": null,
+          "target": 99.95,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": "99% under 500ms",
+          "name": "payment-latency-p99",
+          "sloType": "latency",
+          "status": null,
+          "target": 99.0,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": null,
+          "name": "payment-service-reversal_rate",
+          "sloType": "availability",
+          "status": null,
+          "target": 95.0,
+          "window": "7d"
+        },
+        {
+          "currentValue": null,
+          "description": null,
+          "name": "payment-service-hcf",
+          "sloType": "availability",
+          "status": null,
+          "target": 98.0,
+          "window": "30d"
+        }
+      ]
+    }
+  }
+}

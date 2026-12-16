@@ -1,16 +1,733 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "alerts.yaml": {
+      "groups": [
+        {
+          "name": "payment-service-judgment_threshold",
+          "rules": [
+            {
+              "alert": "AIGateCalibrationBrierBreach",
+              "annotations": {
+                "description": "ai_gate:calibration:brier is {{ $value }}, above the declared maximum_brier_score of 0.05 (OPENSRM-CORE-v2 §5.5.6 E1).",
+                "summary": "payment-service: calibration maximum_brier_score breached"
+              },
+              "expr": "ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"} > 0.05",
+              "for": "15m",
+              "labels": {
+                "bound": "maximum_brier_score",
+                "routing": "self",
+                "service": "payment-service",
+                "severity": "warning",
+                "team": "sre-payments",
+                "threshold_type": "calibration",
+                "tier": "critical"
+              }
+            },
+            {
+              "alert": "AIGateCalibrationBrierNotEvaluable",
+              "annotations": {
+                "description": "ai_gate:calibration:brier has no value or is NaN, so maximum_brier_score cannot be evaluated. Not evaluable is not within bounds (OPENSRM-CORE-v2 §5.5.6 E3).",
+                "summary": "payment-service: calibration maximum_brier_score not evaluable"
+              },
+              "expr": "absent(ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"}) or (ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"} != ai_gate:calibration:brier{service=\"payment-service\",target=\"0.05\"})",
+              "for": "1h",
+              "labels": {
+                "bound": "maximum_brier_score",
+                "routing": "self",
+                "service": "payment-service",
+                "severity": "info",
+                "team": "sre-payments",
+                "threshold_type": "calibration",
+                "tier": "critical"
+              }
+            }
+          ]
+        },
+        {
+          "name": "payment-service-slo",
+          "rules": [
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "ai_gate:high_confidence_failure:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "payment-service: SLO payment-service-hcf not evaluable"
+              },
+              "expr": "absent(ai_gate:high_confidence_failure:ratio{service=\"payment-service\"}) or (ai_gate:high_confidence_failure:ratio{service=\"payment-service\"} != ai_gate:high_confidence_failure:ratio{service=\"payment-service\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "payment-service",
+                "severity": "info",
+                "slo": "payment-service-hcf",
+                "team": "sre-payments",
+                "tier": "critical"
+              }
+            },
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "ai_gate:reversal_rate:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "payment-service: SLO payment-service-reversal_rate not evaluable"
+              },
+              "expr": "absent(ai_gate:reversal_rate:ratio{service=\"payment-service\"}) or (ai_gate:reversal_rate:ratio{service=\"payment-service\"} != ai_gate:reversal_rate:ratio{service=\"payment-service\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "payment-service",
+                "severity": "info",
+                "slo": "payment-service-reversal_rate",
+                "team": "sre-payments",
+                "tier": "critical"
+              }
+            },
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:latency:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "payment-service: SLO payment-latency-p99 not evaluable"
+              },
+              "expr": "absent(slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"}) or (slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"} != slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "payment-service",
+                "severity": "info",
+                "slo": "payment-latency-p99",
+                "team": "sre-payments",
+                "tier": "critical"
+              }
+            },
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "payment-service: SLO payment-availability not evaluable"
+              },
+              "expr": "absent(slo:sli:ratio{service=\"payment-service\",slo=\"payment-availability\"}) or (slo:sli:ratio{service=\"payment-service\",slo=\"payment-availability\"} != slo:sli:ratio{service=\"payment-service\",slo=\"payment-availability\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "payment-service",
+                "severity": "info",
+                "slo": "payment-availability",
+                "team": "sre-payments",
+                "tier": "critical"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "backstage.json": {
+      "deploymentGate": {
+        "blockingThreshold": 10.0,
+        "budgetRemainingPercent": null,
+        "message": null,
+        "recommendations": [],
+        "status": "APPROVED",
+        "warningThreshold": 20.0
+      },
+      "errorBudget": {
+        "burnRate": null,
+        "consumedMinutes": null,
+        "remainingMinutes": null,
+        "remainingPercent": null,
+        "status": null,
+        "totalMinutes": null
+      },
+      "generatedAt": "<masked>",
+      "links": {
+        "alertsYaml": "generated/payment-service/alerts.yaml",
+        "grafanaDashboard": null,
+        "runbook": null,
+        "serviceManifest": "<opensrm>/spec/v2/examples/service-manifest-full.yaml",
+        "slothSpec": "generated/payment-service/sloth/payment-service.yaml"
+      },
+      "schemaVersion": "v1",
+      "score": {
+        "band": null,
+        "components": {
+          "deploySuccessRate": null,
+          "errorBudgetRemaining": null,
+          "incidentScore": null,
+          "sloCompliance": null
+        },
+        "grade": null,
+        "score": null,
+        "trend": null
+      },
+      "service": {
+        "description": "Processes payment authorisation and capture for consumer transactions",
+        "name": "payment-service",
+        "supportModel": "self",
+        "team": "sre-payments",
+        "tier": "critical",
+        "type": "ai-gate"
+      },
+      "slos": [
+        {
+          "currentValue": null,
+          "description": "99.95% of payment requests succeed",
+          "name": "payment-availability",
+          "sloType": "availability",
+          "status": null,
+          "target": 99.95,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": "99% under 500ms",
+          "name": "payment-latency-p99",
+          "sloType": "latency",
+          "status": null,
+          "target": 99.0,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": null,
+          "name": "payment-service-reversal_rate",
+          "sloType": "availability",
+          "status": null,
+          "target": 95.0,
+          "window": "7d"
+        },
+        {
+          "currentValue": null,
+          "description": null,
+          "name": "payment-service-hcf",
+          "sloType": "availability",
+          "status": null,
+          "target": 98.0,
+          "window": "30d"
+        }
+      ]
+    },
+    "dashboard.json": {
+      "dashboard": {
+        "annotations": {},
+        "description": "Auto-generated dashboard for payment-service service",
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 0,
+        "panels": [
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 0
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "SLO Metrics",
+            "type": "row"
+          },
+          {
+            "description": "Target: 99.95%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 1
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[5m]))) / (sum(rate(http_requests_total{service=\"payment-service\"}[5m])))",
+                "legendFormat": "payment-availability",
+                "refId": "A"
+              }
+            ],
+            "title": "payment-availability",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Target: 99.0%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 1
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+                "refId": "A"
+              }
+            ],
+            "title": "payment-latency-p99",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Target: 95.0%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 10
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+                "refId": "A"
+              }
+            ],
+            "title": "payment-service-reversal_rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Target: 98.0%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 10
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+                "refId": "A"
+              }
+            ],
+            "title": "payment-service-hcf",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 19
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "Service Health",
+            "type": "row"
+          },
+          {
+            "description": "Total requests per second",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 20
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+                "legendFormat": "{{http}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Request Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Percentage of requests returning 5xx errors",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 20
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"payment-service\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"payment-service\"}[5m])) * 100",
+                "legendFormat": "error %",
+                "refId": "A"
+              }
+            ],
+            "title": "Error Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "95th percentile request duration",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 29
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m])))",
+                "legendFormat": "{{http}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Request Latency (p95)",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          }
+        ],
+        "schemaVersion": 36,
+        "style": "dark",
+        "tags": [
+          "sre-payments",
+          "critical",
+          "ai-gate"
+        ],
+        "templating": {},
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "timezone": "browser",
+        "title": "payment-service - Service Dashboard",
+        "uid": "payment-service-overview"
+      },
+      "message": "Auto-generated dashboard for payment-service",
+      "overwrite": true
+    },
+    "recording-rules.yaml": {
+      "groups": [
+        {
+          "interval": "30s",
+          "name": "payment-service_slo_metrics",
+          "rules": [
+            {
+              "expr": "sum(increase(http_requests_total{service=\"payment-service\"}[30d]))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-availability"
+              },
+              "record": "slo:requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_requests_total{service=\"payment-service\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"payment-service\"}[30d]))))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-availability"
+              },
+              "record": "slo:requests_success:30d"
+            },
+            {
+              "expr": "slo:requests_success:30d{service=\"payment-service\",slo=\"payment-availability\"} / (slo:requests_total:30d{service=\"payment-service\",slo=\"payment-availability\"} > 0)",
+              "labels": {
+                "objective": "99.95",
+                "service": "payment-service",
+                "slo": "payment-availability"
+              },
+              "record": "slo:availability:ratio"
+            },
+            {
+              "expr": "(sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[5m]))\n) or (0 * sum(sum(rate(http_requests_total{service=\"payment-service\"}[5m]))\n)))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-availability"
+              },
+              "record": "slo:sli_good:rate"
+            },
+            {
+              "expr": "sum(sum(rate(http_requests_total{service=\"payment-service\"}[5m]))\n)",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-availability"
+              },
+              "record": "slo:sli_total:rate"
+            },
+            {
+              "expr": "sum_over_time(slo:sli_good:rate{service=\"payment-service\",slo=\"payment-availability\"}[30d]) / (sum_over_time(slo:sli_total:rate{service=\"payment-service\",slo=\"payment-availability\"}[30d]) > 0)",
+              "labels": {
+                "objective": "99.95",
+                "service": "payment-service",
+                "slo": "payment-availability"
+              },
+              "record": "slo:sli:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:sli:ratio{service=\"payment-service\",slo=\"payment-availability\"}) / (1 - 0.9995))",
+              "labels": {
+                "objective": "99.95",
+                "service": "payment-service",
+                "slo": "payment-availability"
+              },
+              "record": "slo:error_budget_remaining:ratio"
+            },
+            {
+              "expr": "sum(increase(http_request_duration_seconds_count{service=\"payment-service\"}[30d]))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-latency-p99"
+              },
+              "record": "slo:latency_requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.099\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"payment-service\"}[30d]))))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-latency-p99",
+                "threshold": "99ms"
+              },
+              "record": "slo:latency_requests_fast:30d"
+            },
+            {
+              "expr": "slo:latency_requests_fast:30d{service=\"payment-service\",slo=\"payment-latency-p99\"} / on(service, slo) (slo:latency_requests_total:30d{service=\"payment-service\",slo=\"payment-latency-p99\"} > 0)",
+              "labels": {
+                "objective": "99.0",
+                "service": "payment-service",
+                "slo": "payment-latency-p99"
+              },
+              "record": "slo:latency:ratio"
+            },
+            {
+              "expr": "histogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p50"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))",
+              "labels": {
+                "service": "payment-service",
+                "slo": "payment-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p99"
+            }
+          ]
+        },
+        {
+          "interval": "30s",
+          "name": "payment-service_judgment_metrics",
+          "rules": [
+            {
+              "expr": "sum(increase(nthlayer_decisions_total{service=\"payment-service\"}[7d]))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "ai_gate:decisions_total:7d"
+            },
+            {
+              "expr": "(sum(increase(nthlayer_reversals_total{service=\"payment-service\"}[7d])) or (0 * sum(increase(nthlayer_decisions_total{service=\"payment-service\"}[7d]))))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "ai_gate:decisions_reversed:7d"
+            },
+            {
+              "expr": "ai_gate:decisions_reversed:7d{service=\"payment-service\"} / (ai_gate:decisions_total:7d{service=\"payment-service\"} > 0)",
+              "labels": {
+                "service": "payment-service",
+                "slo": "reversal_rate",
+                "target": "0.05"
+              },
+              "record": "ai_gate:reversal_rate:ratio"
+            },
+            {
+              "expr": "sum(increase(ai_gate_decisions_total{service=\"payment-service\",confidence_bucket=\"high\"}[30d]))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "ai_gate:high_confidence_decisions:30d"
+            },
+            {
+              "expr": "(sum(increase(ai_gate_decisions_total{service=\"payment-service\",confidence_bucket=\"high\",outcome=\"incorrect\"}[30d])) or (0 * sum(increase(ai_gate_decisions_total{service=\"payment-service\",confidence_bucket=\"high\"}[30d]))))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "ai_gate:high_confidence_failures:30d"
+            },
+            {
+              "expr": "ai_gate:high_confidence_failures:30d{service=\"payment-service\"} / (ai_gate:high_confidence_decisions:30d{service=\"payment-service\"} > 0)",
+              "labels": {
+                "service": "payment-service",
+                "slo": "high_confidence_failure",
+                "target": "0.02"
+              },
+              "record": "ai_gate:high_confidence_failure:ratio"
+            },
+            {
+              "expr": "avg(nthlayer_calibration_brier{service=\"payment-service\"})",
+              "labels": {
+                "service": "payment-service",
+                "slo": "calibration",
+                "target": "0.05"
+              },
+              "record": "ai_gate:calibration:brier"
+            }
+          ]
+        },
+        {
+          "interval": "30s",
+          "name": "payment-service_health_metrics",
+          "rules": [
+            {
+              "expr": "sum(rate(nthlayer_decisions_total{service=\"payment-service\"}[5m]))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "service:ai_gate_decisions:rate5m"
+            },
+            {
+              "expr": "avg(nthlayer_decision_confidence{service=\"payment-service\"})",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "service:ai_gate_confidence:avg"
+            },
+            {
+              "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "service:http_requests:rate5m"
+            },
+            {
+              "expr": "(sum(rate(http_requests_total{service=\"payment-service\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"payment-service\"}[5m])))) / (sum(rate(http_requests_total{service=\"payment-service\"}[5m])) > 0)",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "service:http_errors:rate5m"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "service:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))",
+              "labels": {
+                "service": "payment-service"
+              },
+              "record": "service:http_request_duration_seconds:p99"
+            }
+          ]
+        }
+      ]
+    },
+    "sloth/payment-service.yaml": {
+      "labels": {
+        "team": "sre-payments",
+        "tier": "critical",
+        "type": "ai-gate"
+      },
+      "service": "payment-service",
+      "slos": [
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO payment-availability for payment-service"
+            },
+            "labels": {
+              "service": "payment-service",
+              "tier": "critical"
+            },
+            "name": "PaymentServicePaymentAvailability",
+            "page_alert": {
+              "annotations": {
+                "summary": "High error budget burn on payment-service"
+              },
+              "labels": {
+                "severity": "critical"
+              }
+            },
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on payment-service"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "99.95% of payment requests succeed",
+          "name": "payment-availability",
+          "objective": 99.95,
+          "sli": {
+            "events": {
+              "error_query": "((sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))) or (((sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)) unless (sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))))",
+              "total_query": "sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)"
+            }
+          }
+        }
+      ],
+      "version": "prometheus/v1"
+    }
+  },
   "json": {
     "duration_seconds": "<masked>",
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml"
-    ],
-    "output_dir": ".",
-    "resources_created": {},
-    "service_name": "service-manifest-full",
-    "success": false,
-    "total_resources": 0
+    "errors": [],
+    "output_dir": "<tmp>/out",
+    "resources_created": {
+      "alerts": 6,
+      "backstage": 1,
+      "dashboard": 1,
+      "recording-rules": 26,
+      "slos": 1
+    },
+    "service_name": "payment-service",
+    "success": true,
+    "total_resources": 35
   },
   "preamble": [],
   "stray": []

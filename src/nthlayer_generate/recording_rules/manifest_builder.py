@@ -1107,8 +1107,9 @@ def budget_skip_reason(slo: SLODefinition) -> str | None:
     threshold_ms counts requests under a guessed bound: srm/v1 keeps the
     bound in its target, a v2 SLO without the
     opensrm.nthlayer.io/latency-threshold annotation (CORE §4.2.1,
-    opensrm-8jpp) declares none, and a legacy SLO need not declare one. An SLO with its
-    own queries is exempt from (b): its bound is in the good query.
+    opensrm-8jpp) declares none, and a legacy SLO need not declare one.
+    An SLO with its own queries is exempt from (b): its bound is in the
+    good query.
     Writing no budget is better than writing a wrong one: a reader treats
     a missing series as no data.
 
@@ -1125,8 +1126,9 @@ def budget_skip_reason(slo: SLODefinition) -> str | None:
     # manifest declared (threshold_ms), the builder falls back to the target
     # (srm/v1 writes the bound there, opensrm-t13c) or to 500ms (a v2 SLO
     # without the latency-threshold annotation, opensrm-8jpp, or a legacy
-    # SLO that declares no threshold_ms). A budget on a guessed bound is confidently
-    # wrong. An SLO with its own queries carries its bound in the good query.
+    # SLO that declares no threshold_ms). A budget on a guessed bound is
+    # confidently wrong. An SLO with its own queries carries its bound in
+    # the good query.
     if slo_kind(slo) == "latency" and slo.threshold_ms is None and not has_own_queries(slo):
         return "latency_bound_not_declared"
     return None

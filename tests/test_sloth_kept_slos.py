@@ -11,11 +11,11 @@ tests/test_sloth_events_evaluated.py; these tests pin which SLOs are kept.
 
 Fixture provenance: shipped manifests, unmodified. examples/opensrm (srm/v1)
 writes error_rate targets as maxima (``0.01``) and latency targets as bounds
-(``200``), which budget_skip_reason refuses; the OpenSRM spec's v2
-api-full-v2.yaml declares its latency SLO's bound in the
-opensrm.nthlayer.io/latency-threshold annotation (200ms, opensrm-8jpp), so it
-gets a budget, and a throughput SLO, which does not; ai-gate's reversal_rate is a judgment SLO, its target
-also set to 60 in one case;
+(``200``), which budget_skip_reason refuses. The OpenSRM spec's v2
+api-full-v2.yaml declares a 200ms bound on its latency SLO in the
+opensrm.nthlayer.io/latency-threshold annotation (opensrm-8jpp), so that
+SLO gets a budget; its throughput SLO does not. ai-gate's reversal_rate is
+a judgment SLO, its target also set to 60 in one case;
 checkout-service's legacy success_ratio SLO is set to 0.999. The uat
 payment-api.reliability.yaml latency-p95 is shipped as is. The judgment and
 throughput SLOs with a query are legacy SLO resources in the shape

@@ -14,9 +14,10 @@ Fixture provenance: ``V2_MANIFEST`` is the required part of opensrm's
 only with a wider ref root (opensrm-a742). The earlier fixture embedded
 ``kind: JudgmentSLO`` documents, a form CORE §5.1 no longer allows
 (opensrm-2027) and nthlayer-common 5.22.0 loads only with a warning. The
-declared values in ``DECLARED`` are Ratios in the range OPENSRM-CORE-v2 types these fields with
-(``[0, 1]``, both ends included), with up to 12 decimal places. The srm/v1
-case is this repo's ``examples/opensrm/ai-gate.reliability.yaml``, loaded unmodified.
+declared values in ``DECLARED`` are Ratios in the range OPENSRM-CORE-v2
+types these fields with (``[0, 1]``, both ends included), with up to 12
+decimal places. The srm/v1 case is this repo's
+``examples/opensrm/ai-gate.reliability.yaml``, loaded unmodified.
 """
 
 from __future__ import annotations

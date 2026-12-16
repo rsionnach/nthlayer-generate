@@ -1,7 +1,49 @@
 {
-  "exit": 2,
-  "json": null,
-  "text": [
-    "✗ Error parsing service file: Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml"
-  ]
+  "exit": 0,
+  "json": {
+    "all_valid": true,
+    "results": [
+      {
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_requests_total"
+        ],
+        "metrics": [
+          "http_requests_total"
+        ],
+        "missing_metrics": [],
+        "query": "(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[5m]))) / (sum(rate(http_requests_total{service=\"payment-service\"}[5m])))",
+        "slo_name": "payment-service-payment-availability"
+      },
+      {
+        "all_found": true,
+        "error": "No metrics found in query",
+        "found_metrics": [],
+        "metrics": [],
+        "missing_metrics": [],
+        "query": "",
+        "slo_name": "payment-service-payment-latency-p99"
+      },
+      {
+        "all_found": true,
+        "error": "No metrics found in query",
+        "found_metrics": [],
+        "metrics": [],
+        "missing_metrics": [],
+        "query": "",
+        "slo_name": "payment-service-payment-service-reversal_rate"
+      },
+      {
+        "all_found": true,
+        "error": "No metrics found in query",
+        "found_metrics": [],
+        "metrics": [],
+        "missing_metrics": [],
+        "query": "",
+        "slo_name": "payment-service-payment-service-hcf"
+      }
+    ],
+    "service": "payment-service"
+  }
 }

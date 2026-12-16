@@ -99,7 +99,7 @@ dependencies = [
     # a $ref is relative and stays inside the load root, so the migrator
     # cannot write an absolute openslo.path through, and the goldens pin
     # the spec ai-gate example's climbing $ref refusal.
-    "nthlayer-common>=5.22.0,<6.0.0",
+    "nthlayer-common>=5.22.1,<6.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",
     "pydantic-settings>=2.2.1,<3.0.0",

@@ -1,16 +1,561 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "alerts.yaml": {
+      "groups": [
+        {
+          "name": "checkout-api-slo",
+          "rules": [
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:availability:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "checkout-api: SLO checkout-availability not evaluable"
+              },
+              "expr": "absent(slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"}) or (slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"} != slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "checkout-api",
+                "severity": "info",
+                "slo": "checkout-availability",
+                "team": "sre-checkout",
+                "tier": "critical"
+              }
+            },
+            {
+              "alert": "SLONotEvaluable",
+              "annotations": {
+                "description": "slo:sli:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "summary": "checkout-api: SLO checkout-latency-p99 not evaluable"
+              },
+              "expr": "absent(slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"}) or (slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"} != slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"})",
+              "for": "1h",
+              "labels": {
+                "routing": "self",
+                "service": "checkout-api",
+                "severity": "info",
+                "slo": "checkout-latency-p99",
+                "team": "sre-checkout",
+                "tier": "critical"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "backstage.json": {
+      "deploymentGate": {
+        "blockingThreshold": 10.0,
+        "budgetRemainingPercent": null,
+        "message": null,
+        "recommendations": [],
+        "status": "APPROVED",
+        "warningThreshold": 20.0
+      },
+      "errorBudget": {
+        "burnRate": null,
+        "consumedMinutes": null,
+        "remainingMinutes": null,
+        "remainingPercent": null,
+        "status": null,
+        "totalMinutes": null
+      },
+      "generatedAt": "<masked>",
+      "links": {
+        "alertsYaml": "generated/checkout-api/alerts.yaml",
+        "grafanaDashboard": null,
+        "runbook": null,
+        "serviceManifest": "<opensrm>/spec/v2/examples/services/api.yaml",
+        "slothSpec": "generated/checkout-api/sloth/checkout-api.yaml"
+      },
+      "schemaVersion": "v1",
+      "score": {
+        "band": null,
+        "components": {
+          "deploySuccessRate": null,
+          "errorBudgetRemaining": null,
+          "incidentScore": null,
+          "sloCompliance": null
+        },
+        "grade": null,
+        "score": null,
+        "trend": null
+      },
+      "service": {
+        "description": "Creates and confirms customer checkout sessions",
+        "name": "checkout-api",
+        "supportModel": "self",
+        "team": "sre-checkout",
+        "tier": "critical",
+        "type": "api"
+      },
+      "slos": [
+        {
+          "currentValue": null,
+          "description": "99.95% of checkout sessions served successfully",
+          "name": "checkout-availability",
+          "sloType": "availability",
+          "status": null,
+          "target": 99.95,
+          "window": "30d"
+        },
+        {
+          "currentValue": null,
+          "description": "99% of checkout requests within 300ms",
+          "name": "checkout-latency-p99",
+          "sloType": "latency",
+          "status": null,
+          "target": 99.0,
+          "window": "30d"
+        }
+      ]
+    },
+    "dashboard.json": {
+      "dashboard": {
+        "annotations": {},
+        "description": "Auto-generated dashboard for checkout-api service",
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 0,
+        "panels": [
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 0
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "SLO Metrics",
+            "type": "row"
+          },
+          {
+            "description": "Target: 99.95%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 1
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"checkout-api\"}[5m]))",
+                "refId": "A"
+              }
+            ],
+            "title": "checkout-availability",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Target: 99.0%",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 1
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[5m]))) / (sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[5m])))",
+                "legendFormat": "checkout-latency-p99",
+                "refId": "A"
+              }
+            ],
+            "title": "checkout-latency-p99",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "collapsed": false,
+            "gridPos": {
+              "h": 1,
+              "w": 24,
+              "x": 0,
+              "y": 10
+            },
+            "id": "<masked>",
+            "panels": [],
+            "title": "Service Health",
+            "type": "row"
+          },
+          {
+            "description": "Total requests per second",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 11
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"checkout-api\"}[5m]))",
+                "legendFormat": "{{http}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Request Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "Percentage of requests returning 5xx errors",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 12,
+              "y": 11
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "sum(rate(http_requests_total{service=\"checkout-api\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"checkout-api\"}[5m])) * 100",
+                "legendFormat": "error %",
+                "refId": "A"
+              }
+            ],
+            "title": "Error Rate",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          },
+          {
+            "description": "95th percentile request duration",
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "gridPos": {
+              "h": 9,
+              "w": 12,
+              "x": 0,
+              "y": 20
+            },
+            "options": null,
+            "repeatDirection": "h",
+            "targets": [
+              {
+                "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m])))",
+                "legendFormat": "{{http}}",
+                "refId": "A"
+              }
+            ],
+            "title": "Request Latency (p95)",
+            "transformations": [],
+            "transparent": false,
+            "type": "timeseries"
+          }
+        ],
+        "schemaVersion": 36,
+        "style": "dark",
+        "tags": [
+          "sre-checkout",
+          "critical",
+          "api"
+        ],
+        "templating": {},
+        "time": {
+          "from": "now-6h",
+          "to": "now"
+        },
+        "timezone": "browser",
+        "title": "checkout-api - Service Dashboard",
+        "uid": "checkout-api-overview"
+      },
+      "message": "Auto-generated dashboard for checkout-api",
+      "overwrite": true
+    },
+    "recording-rules.yaml": {
+      "groups": [
+        {
+          "interval": "30s",
+          "name": "checkout-api_slo_metrics",
+          "rules": [
+            {
+              "expr": "sum(increase(http_requests_total{service=\"checkout-api\"}[30d]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_requests_total{service=\"checkout-api\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"checkout-api\"}[30d]))))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:requests_success:30d"
+            },
+            {
+              "expr": "slo:requests_success:30d{service=\"checkout-api\",slo=\"checkout-availability\"} / (slo:requests_total:30d{service=\"checkout-api\",slo=\"checkout-availability\"} > 0)",
+              "labels": {
+                "objective": "99.95",
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:availability:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"}) / (1 - 0.9995))",
+              "labels": {
+                "objective": "99.95",
+                "service": "checkout-api",
+                "slo": "checkout-availability"
+              },
+              "record": "slo:error_budget_remaining:ratio"
+            },
+            {
+              "expr": "sum(increase(http_request_duration_seconds_count{service=\"checkout-api\"}[30d]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:latency_requests_total:30d"
+            },
+            {
+              "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.099\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"checkout-api\"}[30d]))))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99",
+                "threshold": "99ms"
+              },
+              "record": "slo:latency_requests_fast:30d"
+            },
+            {
+              "expr": "slo:latency_requests_fast:30d{service=\"checkout-api\",slo=\"checkout-latency-p99\"} / on(service, slo) (slo:latency_requests_total:30d{service=\"checkout-api\",slo=\"checkout-latency-p99\"} > 0)",
+              "labels": {
+                "objective": "99.0",
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:latency:ratio"
+            },
+            {
+              "expr": "histogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p50"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:http_request_duration_seconds:p99"
+            },
+            {
+              "expr": "(sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[5m]))\n) or (0 * sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[5m]))\n)))",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:sli_good:rate"
+            },
+            {
+              "expr": "sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[5m]))\n)",
+              "labels": {
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:sli_total:rate"
+            },
+            {
+              "expr": "sum_over_time(slo:sli_good:rate{service=\"checkout-api\",slo=\"checkout-latency-p99\"}[30d]) / (sum_over_time(slo:sli_total:rate{service=\"checkout-api\",slo=\"checkout-latency-p99\"}[30d]) > 0)",
+              "labels": {
+                "objective": "99.0",
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:sli:ratio"
+            },
+            {
+              "expr": "1 - ((1 - slo:sli:ratio{service=\"checkout-api\",slo=\"checkout-latency-p99\"}) / (1 - 0.99))",
+              "labels": {
+                "objective": "99.0",
+                "service": "checkout-api",
+                "slo": "checkout-latency-p99"
+              },
+              "record": "slo:error_budget_remaining:ratio"
+            }
+          ]
+        },
+        {
+          "interval": "30s",
+          "name": "checkout-api_health_metrics",
+          "rules": [
+            {
+              "expr": "sum(rate(http_requests_total{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_requests:rate5m"
+            },
+            {
+              "expr": "(sum(rate(http_requests_total{service=\"checkout-api\",status=~\"5..\"}[5m])) or (0 * sum(rate(http_requests_total{service=\"checkout-api\"}[5m])))) / (sum(rate(http_requests_total{service=\"checkout-api\"}[5m])) > 0)",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_errors:rate5m"
+            },
+            {
+              "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_request_duration_seconds:p95"
+            },
+            {
+              "expr": "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"checkout-api\"}[5m]))",
+              "labels": {
+                "service": "checkout-api"
+              },
+              "record": "service:http_request_duration_seconds:p99"
+            }
+          ]
+        }
+      ]
+    },
+    "sloth/checkout-api.yaml": {
+      "labels": {
+        "team": "sre-checkout",
+        "tier": "critical",
+        "type": "api"
+      },
+      "service": "checkout-api",
+      "slos": [
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO checkout-availability for checkout-api"
+            },
+            "labels": {
+              "service": "checkout-api",
+              "tier": "critical"
+            },
+            "name": "CheckoutApiCheckoutAvailability",
+            "page_alert": {
+              "annotations": {
+                "summary": "High error budget burn on checkout-api"
+              },
+              "labels": {
+                "severity": "critical"
+              }
+            },
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on checkout-api"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "99.95% of checkout sessions served successfully",
+          "name": "checkout-availability",
+          "objective": 99.95,
+          "sli": {
+            "events": {
+              "error_query": "(sum(rate(http_requests_total{service=\"checkout-api\",status=~\"5..\"}[{{.window}}])) or (0 * sum(rate(http_requests_total{service=\"checkout-api\"}[{{.window}}]))))",
+              "total_query": "sum(rate(http_requests_total{service=\"checkout-api\"}[{{.window}}]))"
+            }
+          }
+        },
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO checkout-latency-p99 for checkout-api"
+            },
+            "labels": {
+              "service": "checkout-api",
+              "tier": "critical"
+            },
+            "name": "CheckoutApiCheckoutLatencyP99",
+            "page_alert": {
+              "annotations": {
+                "summary": "High error budget burn on checkout-api"
+              },
+              "labels": {
+                "severity": "critical"
+              }
+            },
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on checkout-api"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "99% of checkout requests within 300ms",
+          "name": "checkout-latency-p99",
+          "objective": 99.0,
+          "sli": {
+            "events": {
+              "error_query": "((sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)) - (sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))) or (((sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)) unless (sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)) - (sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))))",
+              "total_query": "sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)"
+            }
+          }
+        }
+      ],
+      "version": "prometheus/v1"
+    }
+  },
   "json": {
     "duration_seconds": "<masked>",
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: $ref './slos/checkout-latency-p99.yaml' not found at <opensrm>/spec/v2/examples/services/slos/checkout-latency-p99.yaml"
-    ],
-    "output_dir": ".",
-    "resources_created": {},
-    "service_name": "api",
-    "success": false,
-    "total_resources": 0
+    "errors": [],
+    "output_dir": "<tmp>/out",
+    "resources_created": {
+      "alerts": 2,
+      "backstage": 1,
+      "dashboard": 1,
+      "recording-rules": 18,
+      "slos": 2
+    },
+    "service_name": "checkout-api",
+    "success": true,
+    "total_resources": 24
   },
   "preamble": [],
   "stray": []

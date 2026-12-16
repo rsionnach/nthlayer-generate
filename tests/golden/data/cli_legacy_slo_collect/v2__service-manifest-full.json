@@ -1,12 +1,39 @@
 {
-  "exit": 1,
-  "queries": [],
+  "exit": 0,
+  "queries": [
+    "(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[5m]))) / (sum(rate(http_requests_total{service=\"payment-service\"}[5m])))"
+  ],
   "text": [
     "",
     "============================================================",
     "  Error Budget Status: service-manifest-full",
     "============================================================",
     "",
-    "Error parsing service file: Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml"
+    "Prometheus: http://prometheus.invalid",
+    "",
+    "[!!] SLO: payment-availability (99.95%)",
+    "  Window: 30d rolling",
+    "  Current SLI: 99.95%",
+    "",
+    "  Error Budget:",
+    "  Total: 21.6 min",
+    "  Burned: 21.6 min (100%)",
+    "  Status: CRITICAL",
+    "",
+    "[-] SLO: payment-latency-p99 (99.0%)",
+    "  Window: 30d rolling",
+    "  Error: No query defined in SLO indicator",
+    "",
+    "[-] SLO: payment-service-reversal_rate (95.0%)",
+    "  Window: 7d rolling",
+    "  Error: No query defined in SLO indicator",
+    "",
+    "[-] SLO: payment-service-hcf (98.0%)",
+    "  Window: 30d rolling",
+    "  Error: No query defined in SLO indicator",
+    "",
+    "------------------------------------------------------------",
+    "Summary: 0/4 SLOs healthy",
+    ""
   ]
 }

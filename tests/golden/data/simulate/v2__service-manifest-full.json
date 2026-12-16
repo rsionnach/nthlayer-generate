@@ -1,0 +1,6 @@
+{
+  "error": [
+    "ValueError",
+    "Service 'payment-service' has no availability SLO — required for simulation"
+  ]
+}

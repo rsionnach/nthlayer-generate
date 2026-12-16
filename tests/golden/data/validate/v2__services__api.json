@@ -1,0 +1,7 @@
+{
+  "errors": [
+    "Filename mismatch: expected 'checkout-api.yaml' for service 'checkout-api', got 'api.yaml'"
+  ],
+  "valid": false,
+  "warnings": []
+}

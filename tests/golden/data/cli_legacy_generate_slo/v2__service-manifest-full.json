@@ -1,13 +1,72 @@
 {
-  "exit": 1,
-  "files": {},
+  "exit": 0,
+  "files": {
+    "sloth/payment-service.yaml": {
+      "labels": {
+        "team": "sre-payments",
+        "tier": "critical",
+        "type": "ai-gate"
+      },
+      "service": "payment-service",
+      "slos": [
+        {
+          "alerting": {
+            "annotations": {
+              "summary": "SLO payment-availability for payment-service"
+            },
+            "labels": {
+              "service": "payment-service",
+              "tier": "critical"
+            },
+            "name": "PaymentServicePaymentAvailability",
+            "page_alert": {
+              "annotations": {
+                "summary": "High error budget burn on payment-service"
+              },
+              "labels": {
+                "severity": "critical"
+              }
+            },
+            "ticket_alert": {
+              "annotations": {
+                "summary": "Error budget burn on payment-service"
+              },
+              "labels": {
+                "severity": "warning"
+              }
+            }
+          },
+          "description": "99.95% of payment requests succeed",
+          "name": "payment-availability",
+          "objective": 99.95,
+          "sli": {
+            "events": {
+              "error_query": "((sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))) or (((sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)) unless (sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[{{.window}}]))\n))))",
+              "total_query": "sum(sum(rate(http_requests_total{service=\"payment-service\"}[{{.window}}]))\n)"
+            }
+          }
+        }
+      ],
+      "version": "prometheus/v1"
+    }
+  },
   "text": [
     "",
     "╭──╮",
     "│ Generate SLOs  │",
     "╰──╯",
     "",
-    "✗ Generation failed: Error parsing OpenSLO documents: $ref './slos/payment-availability.yaml' not found at <opensrm>/spec/v2/examples/slos/payment-availability.yaml",
+    "✓ Generated SLOs for payment-service",
+    "  SLO count: 1",
+    "  Output: <tmp>/out/sloth/payment-service.yaml",
+    "",
+    "Generated SLOs:",
+    "  • payment-service-payment-availability (99.95%)",
+    "",
+    "Next steps:",
+    "  1. Review generated spec: <tmp>/out/sloth/payment-service.yaml",
+    "  2. Generate Prometheus rules: sloth generate -i <tmp>/out/sloth/payment-service.yaml",
+    "  3. Deploy rules to Prometheus",
     ""
   ]
 }

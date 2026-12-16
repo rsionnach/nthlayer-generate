@@ -1,5 +1,5 @@
 {
-  "exit": 1,
+  "exit": 0,
   "text": [
     "",
     "",
@@ -7,6 +7,26 @@
     "│ SLO Status: api  │",
     "╰──╯",
     "",
-    "Error parsing service file: Error parsing OpenSLO documents: $ref './slos/checkout-latency-p99.yaml' not found at <opensrm>/spec/v2/examples/services/slos/checkout-latency-p99.yaml"
+    "SLO: checkout-availability",
+    "  Objective: 99.95%",
+    "  Window: 30d",
+    "  Error Budget: 21.6 minutes (0.05%)",
+    "",
+    "  Indicator: availability",
+    "",
+    "SLO: checkout-latency-p99",
+    "  Objective: 99.0%",
+    "  Window: 30d",
+    "  Error Budget: 432.0 minutes (1.00%)",
+    "",
+    "  Indicator: latency",
+    "  Query: (sum(rate(http_request_duration_seconds_bucket{service=\"c...",
+    "",
+    "──",
+    "Total: 2 SLO(s) defined",
+    "",
+    "To collect metrics and calculate actual budget:",
+    "  nthlayer slo collect api",
+    ""
   ]
 }

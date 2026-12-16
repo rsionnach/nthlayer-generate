@@ -1,0 +1,41 @@
+{
+  "exit": 0,
+  "topology": {
+    "edges": [
+      {
+        "confidence": 1.0,
+        "critical": false,
+        "dep_type": "service",
+        "providers": [
+          "manifest"
+        ],
+        "slo_contract": {
+          "availability": 0.995,
+          "latency_p99": "100ms"
+        },
+        "source": "payment-service",
+        "target": "fraud-detection"
+      }
+    ],
+    "exported_at": "<masked>",
+    "metadata": {
+      "providers_used": []
+    },
+    "nodes": [
+      {
+        "name": "payment-service",
+        "team": "sre-payments",
+        "tier": "critical",
+        "type": "ai-gate"
+      },
+      {
+        "name": "fraud-detection"
+      }
+    ],
+    "stats": {
+      "edge_count": 1,
+      "node_count": 2
+    },
+    "version": "1.0"
+  }
+}

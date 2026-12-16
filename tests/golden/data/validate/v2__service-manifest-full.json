@@ -1,0 +1,7 @@
+{
+  "errors": [
+    "Filename mismatch: expected 'payment-service.yaml' for service 'payment-service', got 'service-manifest-full.yaml'"
+  ],
+  "valid": false,
+  "warnings": []
+}

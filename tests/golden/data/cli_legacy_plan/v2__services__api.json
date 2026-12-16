@@ -1,38 +1,148 @@
 {
   "json": {
     "checks": {
-      "configuration_error": {
-        "message": "Failed to load service: Error parsing OpenSLO documents: $ref './slos/checkout-latency-p99.yaml' not found at <opensrm>/spec/v2/examples/services/slos/checkout-latency-p99.yaml",
-        "status": "fail"
+      "alert_generation": {
+        "alert_count": 2,
+        "message": "2 alerts will be generated",
+        "status": "pass"
+      },
+      "dashboard_generation": {
+        "dashboard_count": 1,
+        "message": "1 dashboards will be generated",
+        "status": "pass"
+      },
+      "recording_rules": {
+        "message": "18 recording rules will be generated",
+        "rule_count": 18,
+        "status": "pass"
+      },
+      "slo_definition": {
+        "message": "2 SLOs defined",
+        "slo_count": 2,
+        "status": "pass"
       }
     },
     "command": "plan",
     "metadata": {
-      "resources": {},
+      "resources": {
+        "alerts": [
+          {
+            "count": 2,
+            "severity": "info"
+          }
+        ],
+        "backstage": [
+          {
+            "output": "backstage.json",
+            "service": "checkout-api",
+            "slo_count": 2,
+            "team": "sre-checkout",
+            "tier": "critical",
+            "type": "backstage_entity"
+          }
+        ],
+        "dashboard": [
+          {
+            "description": "Auto-generated monitoring dashboard",
+            "name": "checkout-api-dashboard",
+            "panels": "12+"
+          }
+        ],
+        "recording-rules": [
+          {
+            "count": 14,
+            "interval": "30s",
+            "type": "checkout-api_slo_metrics"
+          },
+          {
+            "count": 4,
+            "interval": "30s",
+            "type": "checkout-api_health_metrics"
+          }
+        ],
+        "slos": [
+          {
+            "name": "checkout-availability",
+            "objective": 99.95,
+            "window": "30d"
+          },
+          {
+            "name": "checkout-latency-p99",
+            "objective": 99.0,
+            "window": "30d"
+          }
+        ]
+      },
       "service_yaml": "<opensrm>/spec/v2/examples/services/api.yaml"
     },
-    "service": "api",
+    "service": "checkout-api",
     "summary": {
-      "errors": 1,
-      "passed": 0,
-      "status": "fail",
-      "total": 1,
-      "total_resources": 0,
+      "errors": 0,
+      "passed": 4,
+      "status": "pass",
+      "total": 4,
+      "total_resources": 7,
       "warnings": 0
     },
     "timestamp": "<masked>",
     "version": "1.0"
   },
-  "json_exit": 1,
+  "json_exit": 0,
   "plan": {
-    "errors": [
-      "Failed to load service: Error parsing OpenSLO documents: $ref './slos/checkout-latency-p99.yaml' not found at <opensrm>/spec/v2/examples/services/slos/checkout-latency-p99.yaml"
-    ],
-    "resources": {},
-    "service_name": "api",
+    "errors": [],
+    "resources": {
+      "alerts": [
+        {
+          "count": 2,
+          "severity": "info"
+        }
+      ],
+      "backstage": [
+        {
+          "output": "backstage.json",
+          "service": "checkout-api",
+          "slo_count": 2,
+          "team": "sre-checkout",
+          "tier": "critical",
+          "type": "backstage_entity"
+        }
+      ],
+      "dashboard": [
+        {
+          "description": "Auto-generated monitoring dashboard",
+          "name": "checkout-api-dashboard",
+          "panels": "12+"
+        }
+      ],
+      "recording-rules": [
+        {
+          "count": 14,
+          "interval": "30s",
+          "type": "checkout-api_slo_metrics"
+        },
+        {
+          "count": 4,
+          "interval": "30s",
+          "type": "checkout-api_health_metrics"
+        }
+      ],
+      "slos": [
+        {
+          "name": "checkout-availability",
+          "objective": 99.95,
+          "window": "30d"
+        },
+        {
+          "name": "checkout-latency-p99",
+          "objective": 99.0,
+          "window": "30d"
+        }
+      ]
+    },
+    "service_name": "checkout-api",
     "service_yaml": "<opensrm>/spec/v2/examples/services/api.yaml",
     "warnings": []
   },
-  "success": false,
-  "total_resources": 0
+  "success": true,
+  "total_resources": 7
 }

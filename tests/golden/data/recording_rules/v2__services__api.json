@@ -47,11 +47,11 @@
           "record": "slo:latency_requests_total:30d"
         },
         {
-          "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.099\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"checkout-api\"}[30d]))))",
+          "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"checkout-api\"}[30d]))))",
           "labels": {
             "service": "checkout-api",
             "slo": "checkout-latency-p99",
-            "threshold": "99ms"
+            "threshold": "300ms"
           },
           "record": "slo:latency_requests_fast:30d"
         },

@@ -11,7 +11,7 @@
     "",
     "Prometheus: http://prometheus.invalid",
     "",
-    "[-] SLO: enrichment-consumer-lag (99.0 s)",
+    "[-] SLO: enrichment-consumer-lag (99.0)",
     "  Window: 30d rolling",
     "  Error: No rule family for this SLO type: no error budget",
     "",

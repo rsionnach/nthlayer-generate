@@ -314,9 +314,11 @@ ratio rules are still written. A budget is skipped when:
 - the objective is not a success percentage in `[50, 100)`. This catches
   srm/v1 error_rate targets, which are maximum error rates (opensrm-t13c);
 - a latency SLO has no `threshold_ms` and no queries of its own, so its bound
-  would be guessed: srm/v1 keeps the bound in `target` (opensrm-t13c), v2
-  reads it from the objective (opensrm-8jpp), and a legacy SLO need not
-  declare one.
+  would be guessed: srm/v1 keeps the bound in `target` (opensrm-t13c), a v2
+  SLO declares it only in the `opensrm.nthlayer.io/latency-threshold`
+  annotation (OPENSRM-CORE-v2 §4.2.1, opensrm-8jpp), and a legacy SLO need
+  not declare one. A v2 latency SLO that carries the annotation gets its
+  budget, at the declared bound, from nthlayer-common 5.23.0 on.
 
 Skips are logged at debug level as `error budget skipped`, with a `reason`.
 

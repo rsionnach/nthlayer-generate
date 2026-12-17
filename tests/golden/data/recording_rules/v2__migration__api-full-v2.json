@@ -47,11 +47,11 @@
           "record": "slo:latency_requests_total:30d"
         },
         {
-          "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"0.099\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"payment-api\"}[30d]))))",
+          "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"0.2\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"payment-api\"}[30d]))))",
           "labels": {
             "service": "payment-api",
             "slo": "payment-api-latency",
-            "threshold": "99ms"
+            "threshold": "200ms"
           },
           "record": "slo:latency_requests_fast:30d"
         },
@@ -63,6 +63,15 @@
             "slo": "payment-api-latency"
           },
           "record": "slo:latency:ratio"
+        },
+        {
+          "expr": "1 - ((1 - slo:latency:ratio{service=\"payment-api\",slo=\"payment-api-latency\"}) / (1 - 0.99))",
+          "labels": {
+            "objective": "99.0",
+            "service": "payment-api",
+            "slo": "payment-api-latency"
+          },
+          "record": "slo:error_budget_remaining:ratio"
         },
         {
           "expr": "histogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m]))",

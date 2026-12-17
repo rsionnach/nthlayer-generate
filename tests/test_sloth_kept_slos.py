@@ -11,10 +11,11 @@ tests/test_sloth_events_evaluated.py; these tests pin which SLOs are kept.
 
 Fixture provenance: shipped manifests, unmodified. examples/opensrm (srm/v1)
 writes error_rate targets as maxima (``0.01``) and latency targets as bounds
-(``200``), which budget_skip_reason refuses; the OpenSRM spec's v2
-api-full-v2.yaml declares a latency SLO with no threshold_ms and a
-throughput SLO; ai-gate's reversal_rate is a judgment SLO, its target
-also set to 60 in one case;
+(``200``), which budget_skip_reason refuses. The OpenSRM spec's v2
+api-full-v2.yaml declares a 200ms bound on its latency SLO in the
+opensrm.nthlayer.io/latency-threshold annotation (opensrm-8jpp), so that
+SLO gets a budget; its throughput SLO does not. ai-gate's reversal_rate is
+a judgment SLO, its target also set to 60 in one case;
 checkout-service's legacy success_ratio SLO is set to 0.999. The uat
 payment-api.reliability.yaml latency-p95 is shipped as is. The judgment and
 throughput SLOs with a query are legacy SLO resources in the shape
@@ -95,14 +96,11 @@ def _generate(manifest: ReliabilityManifest, out: Path) -> tuple[set[str], list[
                 "error_rate": "objective_not_a_success_percentage",
             },
         ),
-        # v2: latency declares no threshold_ms; throughput is no request ratio.
+        # v2: latency declares its bound (the annotation); throughput is no request ratio.
         (
             API_FULL_V2,
-            {"payment-api-availability", "payment-api-error-rate"},
-            {
-                "payment-api-latency": "latency_bound_not_declared",
-                "payment-api-throughput": "not_a_request_ratio",
-            },
+            {"payment-api-availability", "payment-api-error-rate", "payment-api-latency"},
+            {"payment-api-throughput": "not_a_request_ratio"},
         ),
     ],
     ids=["srm-v1-api-basic", "srm-v1-stream", "v2-api-full"],
@@ -122,6 +120,31 @@ def test_slos_without_a_budget_are_left_out_with_a_warning(
             "reason": reason,
         }
         for name, reason in skipped.items()
+    ]
+
+
+def test_a_v2_latency_slo_without_the_annotation_gets_no_budget(tmp_path: Path) -> None:
+    # CORE §4.2.1 (opensrm-8jpp): with no opensrm.nthlayer.io/latency-threshold
+    # annotation a v2 latency SLO declares no bound, so it gets no budget,
+    # rather than one on a guessed bound. The spec's api-full-v2 example
+    # carries the annotation, so this strips it from a copy.
+    doc = yaml.safe_load(API_FULL_V2.read_text(encoding="utf-8"))
+    stripped = []
+    for item in doc["spec"]["slo"]:
+        annotations = item.get("metadata", {}).get("annotations", {})
+        if annotations.pop("opensrm.nthlayer.io/latency-threshold", None) is not None:
+            stripped.append(item["metadata"]["name"])
+    assert stripped == ["payment-api-latency"]
+    copy = tmp_path / "api-full-v2.yaml"
+    copy.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    manifest = _load(copy)
+    (slo,) = (s for s in manifest.slos if s.name == "payment-api-latency")
+    assert (slo.slo_type, slo.threshold_ms) == ("latency", None)
+    assert budget_skip_reason(slo) == "latency_bound_not_declared"
+    names, events = _generate(manifest, tmp_path / "out")
+    assert "payment-api-latency" not in names
+    assert {"slo": "payment-api-latency", "reason": "latency_bound_not_declared"} in [
+        {"slo": e["slo"], "reason": e["reason"]} for e in events if e["event"] == EVENT
     ]
 
 

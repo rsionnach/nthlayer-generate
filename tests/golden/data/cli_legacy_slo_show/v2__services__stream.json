@@ -8,7 +8,7 @@
     "╰──╯",
     "",
     "SLO: enrichment-consumer-lag",
-    "  Target: 99.0 s",
+    "  Target: 99.0",
     "  Window: 30d",
     "  Error Budget: n/a (no rule family for this SLO type)",
     "",

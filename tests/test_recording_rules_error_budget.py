@@ -442,8 +442,9 @@ _V2_CANNED_LATENCY = """\
 
 
 def test_v2_latency_without_a_declared_bound_gets_no_budget(tmp_path: Path):
-    """The parser reads no bound from "99% under 200ms" (opensrm-8jpp), so the
-    canned ratio counts requests under a guessed one; no budget on that."""
+    """The SLO declares no opensrm.nthlayer.io/latency-threshold annotation
+    (CORE §4.2.1, opensrm-8jpp), so it has no bound and the canned ratio
+    would count requests under a guessed one; no budget on that."""
     manifest = _v2(tmp_path, _V2_CANNED_LATENCY)
     assert "checkout-latency-p99" not in _budgets(manifest)
 

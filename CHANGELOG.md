@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.4](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.3...v5.0.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* latency goldens use the annotated bound · opensrm-8jpp ([bbca66a](https://github.com/rsionnach/nthlayer-generate/commit/bbca66aad75dabcd3f1f089bc0b85194739c00ca))
+
+
+### Documentation
+
+* fold advisory clarity and excellence notes · opensrm-8jpp ([824f3ec](https://github.com/rsionnach/nthlayer-generate/commit/824f3eca27943fae571d4e443462976205b6ee56))
+
 ## [5.0.3](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.2...v5.0.3) (2026-12-16)
 
 

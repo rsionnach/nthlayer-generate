@@ -123,7 +123,7 @@ Alert severity is adjusted based on service tier:
 
 How long an alert's condition must hold before it fires depends on whether the manifest has an alerting block:
 
-- **No alerting block:** each alert keeps the `for` of the technology template it comes from.
+- **No alerting block** (or an empty one): each alert keeps the `for` of the technology template it comes from.
 - **An alerting block:** `for_duration` sets the `for` of every template alert by severity. `page` applies to `critical` alerts and `ticket` to every other severity. Either key left out takes its default:
 
 | Key | Applies to | Default |
@@ -131,7 +131,9 @@ How long an alert's condition must hold before it fires depends on whether the m
 | `for_duration.page` | `critical` alerts | `2m` |
 | `for_duration.ticket` | every other severity | `15m` |
 
-Either way, a `for` of `0m`, `0s` or empty, from a template or from `for_duration`, is raised to `1m`, so a single bad scrape cannot page.
+A key set to an empty value or `null` overrides nothing: those alerts keep their template's `for`.
+
+Either way, a `for` of `0m` or `0s` (from a template or from `for_duration`), or a template's empty `for`, is raised to `1m`, so a single bad scrape cannot page.
 
 `SLONotEvaluable` (below) is not a template alert and is never changed by `for_duration`.
 

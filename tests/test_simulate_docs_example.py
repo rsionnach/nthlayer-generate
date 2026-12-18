@@ -42,5 +42,11 @@ def test_the_docs_example_simulates_its_availability_target(example):
 
 
 def test_the_docs_example_criticality_maps_as_the_table_says(example):
+    # An invalid criticality also maps to not critical (with a warning), so
+    # check the parsed values too, not only the flag a typo would share.
+    assert [d.criticality.value if d.criticality else None for d in example.dependencies] == [
+        "critical",
+        "low",
+    ]
     deps = {d.to_service: d.critical for d in build_dependency_models([example])}
     assert deps == {"payment-api": True, "cache-redis": False}

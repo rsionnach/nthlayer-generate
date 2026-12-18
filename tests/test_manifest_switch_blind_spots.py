@@ -416,6 +416,7 @@ def test_alerts_test_exit_code_follows_the_block(case: str, tmp_path: Path) -> N
 GENERATE_ALERTS_PAGE = REPO / "docs-site" / "commands" / "generate-alerts.md"
 DURATIONS_HEADING = "## Alert durations (`for`)"
 RAISE_SENTENCE = "Either way, a `for` of "
+EMPTY_FOR_CLAUSE = "or a template's empty `for`"
 
 
 def _documented_durations() -> tuple[dict[str, str], list[str], str]:
@@ -439,6 +440,8 @@ def _documented_durations() -> tuple[dict[str, str], list[str], str]:
     assert section.count(RAISE_SENTENCE) == 1, "the raise rule sentence is missing or repeated"
     rule = section.split(RAISE_SENTENCE, 1)[1].split("\n", 1)[0]
     raised_from = rule.split(" (from", 1)[0].replace("`", "").split(" or ")
+    if EMPTY_FOR_CLAUSE in rule:
+        raised_from.append("")
     minimum = rule.split("is raised to `", 1)[1].split("`", 1)[0]
     return defaults, raised_from, minimum
 
@@ -454,16 +457,19 @@ def test_for_duration_defaults_are_the_documented_ones() -> None:
     assert {"page": fd.page, "ticket": fd.ticket} == DOCUMENTED_FOR_DEFAULTS
 
 
-# The page also names a template's empty ``for``; it is raised like the rest.
-RAISED_DURATIONS = [*DOCUMENTED_RAISED_FROM, ""]
-assert RAISED_DURATIONS
+# Fixed candidates, checked both ways: each is raised exactly when the page
+# lists it, so the page can neither claim a value the code leaves alone nor
+# leave out one the code raises. "5m" stands for an ordinary duration.
+FOR_CANDIDATES = ["0m", "0s", "0h", "0", "", "5m"]
+assert set(DOCUMENTED_RAISED_FROM) <= set(FOR_CANDIDATES), DOCUMENTED_RAISED_FROM
 
 
-@pytest.mark.parametrize("duration", RAISED_DURATIONS)
-def test_a_documented_zero_for_is_raised_to_the_documented_minimum(duration: str) -> None:
+@pytest.mark.parametrize("duration", FOR_CANDIDATES)
+def test_a_for_is_raised_exactly_when_the_page_says(duration: str) -> None:
     alert = AlertRule(name="ZeroFor", expr="up == 0", duration=duration, severity="critical")
     fixed, _result = alert.validate_and_fix()
-    assert fixed.duration == DOCUMENTED_MINIMUM_FOR
+    raised = fixed.duration == DOCUMENTED_MINIMUM_FOR and duration != DOCUMENTED_MINIMUM_FOR
+    assert raised == (duration in DOCUMENTED_RAISED_FROM), (duration, fixed.duration)
 
 
 @pytest.mark.parametrize("case", sorted(ALERTING_CASES))

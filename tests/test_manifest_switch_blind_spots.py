@@ -304,7 +304,11 @@ DOCUMENTED_TIER_DEFAULTS = _documented_tier_defaults()
 assert set(DOCUMENTED_TIER_DEFAULTS) == {"critical", "high", "standard", "low"}
 
 
-@pytest.mark.parametrize("tier", sorted(DOCUMENTED_TIER_DEFAULTS))
+DOCUMENTED_TIERS = sorted(DOCUMENTED_TIER_DEFAULTS)
+assert DOCUMENTED_TIERS
+
+
+@pytest.mark.parametrize("tier", DOCUMENTED_TIERS)
 def test_each_tier_gets_the_documented_default_rules(tier: str) -> None:
     # The alerting cases below cover only the critical tier; this pins every
     # row of the documented table against what generate puts in force.

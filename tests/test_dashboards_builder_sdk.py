@@ -1176,3 +1176,39 @@ def test_batch_with_own_ratio_queries_gets_no_http_panels(tmp_path, numerator):
     titles = _panel_titles(ManifestDashboardBuilder(manifest).build())
     assert "Service Health" not in titles
     assert "Request Rate" not in titles
+
+
+class TestOwnQueryLookupDecidesHttpPanels:
+    """Every place an SLO's own query is read from counts (opensrm-svrf).
+
+    DashboardBuilderSDK takes resources from callers other than the manifest
+    builder, with the query at spec.query or as an attribute of an object
+    spec; an ai-gate whose SLO brings its own query there gets no HTTP panels.
+    """
+
+    def test_top_level_spec_query(self):
+        resource = Resource(
+            kind="SLO",
+            name="outcomes",
+            spec={"name": "outcomes", "objective": 95, "query": R5_GATE_OUTCOMES_QUERY},
+        )
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
+        assert builder._build_health_panels() == []
+
+    def test_object_spec_query(self):
+        from types import SimpleNamespace
+
+        spec = SimpleNamespace(name="outcomes", target=95, query=R5_GATE_OUTCOMES_QUERY)
+        resource = Resource(kind="SLO", name="outcomes", spec=spec)
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
+        assert builder._build_health_panels() == []
+
+    def test_object_spec_without_query_is_http(self):
+        """Non-vacuous: the same object spec with no query is charted over HTTP."""
+        from types import SimpleNamespace
+
+        spec = SimpleNamespace(name="availability", target=99.9, query="")
+        resource = Resource(kind="SLO", name="availability", spec=spec)
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
+        assert builder._build_health_panels() != []
+

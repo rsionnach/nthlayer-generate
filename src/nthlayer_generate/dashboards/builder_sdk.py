@@ -357,10 +357,9 @@ class DashboardBuilderSDK:
         queries (the demo's r5-gate, nthlayer_* counters only) gets no HTTP
         panels, rather than panels that stay empty.
         """
-        service_type = (self.context.type or "").lower()
-        if not service_type or get_template_or_none(service_type) is not None:
-            # No type (the HTTP default, as before), an HTTP type, or a type
-            # with panels of its own (stream, worker).
+        # ServiceContext refuses an empty type, so there is always one.
+        if get_template_or_none(self.context.type) is not None:
+            # An HTTP type, or a type with panels of its own (stream, worker).
             return True
         return any(_charted_over_http(r) for r in self.slo_resources)
 

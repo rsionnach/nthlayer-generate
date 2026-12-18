@@ -1223,6 +1223,9 @@ class TestWizardNameIsNotImplicitlyRetyped:
     """
 
     RESOLVABLE = ["no", "yes", "on", "off", "true", "false", "null"]
+    # RESOLVABLE plus an ordinary name, written out: a literal list is
+    # visibly non-empty at collection (r5_provenance_checks).
+    PROMQL_NAMES = ["no", "yes", "on", "off", "true", "false", "null", "payment-api"]
 
     def test_the_resolvable_table_is_not_empty(self):
         assert self.RESOLVABLE
@@ -1267,7 +1270,7 @@ class TestWizardNameIsNotImplicitlyRetyped:
             f"name {name!r}: {result.errors}"
         )
 
-    @pytest.mark.parametrize("name", RESOLVABLE + ["payment-api"])
+    @pytest.mark.parametrize("name", PROMQL_NAMES)
     def test_the_promql_queries_are_not_double_quoted(self, name):
         """The PromQL sites must NOT be routed through `yaml_scalar`.
 

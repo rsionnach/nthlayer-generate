@@ -135,3 +135,23 @@ class TestTheAvailabilitySloIsFoundByKind:
         # slo_kind reads the name when an SLO has no type (core/slo_kind.py).
         manifest = _with_slos(_slo("availability", 99.0, slo_type=None))
         assert build_failure_models([manifest])[0].availability_target == pytest.approx(0.99)
+
+    def test_a_judgment_slo_is_never_the_availability_slo(self):
+        # common loads a v2 reversal_rate SLO (maximum 0.05) as kind
+        # availability, target 95 (service-manifest-full.yaml's judgment_slo).
+        judgment = _slo("payment-service-reversal_rate", 95.0)
+        judgment.judgment_type = "reversal_rate"
+        with pytest.raises(ValueError, match="has no availability SLO"):
+            build_failure_models([_with_slos(judgment)])
+
+    def test_judgment_slos_do_not_make_an_availability_slo_one_of_several(self):
+        judgment = _slo("payment-service-hcf", 98.0)
+        judgment.judgment_type = "high_confidence_failure"
+        manifest = _with_slos(_slo("payment-availability", 99.95), judgment)
+        assert build_failure_models([manifest])[0].availability_target == pytest.approx(0.9995)
+
+    @pytest.mark.parametrize("target", [100.0, 1.0], ids=["percent", "ratio"])
+    def test_a_target_of_100_percent_is_refused_naming_the_slo(self, target: float):
+        manifest = _with_slos(_slo("reconciliation-success-rate", target))
+        with pytest.raises(ValueError, match="'reconciliation-success-rate'"):
+            build_failure_models([manifest])

@@ -33,11 +33,20 @@ def _get_availability_target(manifest: ReliabilityManifest) -> float:
     nthlayer-common types judgment SLOs as availability too); with several
     and none so named, it is refused, naming them, rather than simulated
     against a target picked for it (Rob's ruling, 2026-12-18).
+
+    A judgment SLO is never a candidate, though common gives it the kind
+    availability: its target bounds a judgment rate (a 5% reversal limit
+    loads as 95), not the service's uptime (Rob's ruling, 2026-12-18).
+    A target of 100% or more is refused: it leaves no failures to model.
     """
-    found = [slo for slo in manifest.slos if slo_kind(slo) == "availability"]
+    found = [
+        slo
+        for slo in manifest.slos
+        if slo_kind(slo) == "availability" and not slo.is_judgment_slo()
+    ]
     if not found:
         raise ValueError(
-            f"Service '{manifest.name}' has no availability SLO — " f"required for simulation"
+            f"Service '{manifest.name}' has no availability SLO — required for simulation"
         )
     named = [slo for slo in found if slo.name == "availability"]
     if len(found) > 1 and len(named) == 1:
@@ -48,7 +57,13 @@ def _get_availability_target(manifest: ReliabilityManifest) -> float:
             f"Service '{manifest.name}' has {len(found)} availability SLOs ({names}); "
             f"simulation needs exactly one"
         )
-    return _normalize_availability(found[0].target)
+    target = _normalize_availability(found[0].target)
+    if target >= 1.0:
+        raise ValueError(
+            f"Service '{manifest.name}' availability SLO '{found[0].name}' has a target of "
+            f"100% or more, which leaves no failures to simulate"
+        )
+    return target
 
 
 def build_failure_models(

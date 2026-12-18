@@ -268,15 +268,10 @@ class DashboardBuilderSDK:
             if isinstance(slo_spec, dict):
                 slo_name = slo_spec.get("name", slo_resource.name or "Unknown SLO")
                 objective = slo_spec.get("objective", 99.9)
-                # Check for query in multiple places (spec.query or spec.indicator.query)
-                slo_query = slo_spec.get("query", "")
-                if not slo_query:
-                    indicator = slo_spec.get("indicator", {})
-                    slo_query = indicator.get("query", "")
             else:
                 slo_name = getattr(slo_spec, "name", slo_resource.name or "Unknown SLO")
                 objective = getattr(slo_spec, "target", 99.9)
-                slo_query = getattr(slo_spec, "query", "")
+            slo_query = _slo_own_query(slo_resource)
 
             # Create prometheus query
             if slo_query:
@@ -318,8 +313,11 @@ class DashboardBuilderSDK:
 
     def _build_intent_health_panels(self) -> List[Any]:
         """Build health panels using intent-based templates."""
-        panels = []
+        panels: List[Any] = []
         service_type = self.context.type
+
+        if not self._has_http_health_data():
+            return panels
 
         # Get appropriate intent template for service type
         health_template = self._get_health_intent_template(service_type)
@@ -343,6 +341,27 @@ class DashboardBuilderSDK:
             panels = self._build_legacy_health_panels()
 
         return panels
+
+    def _has_http_health_data(self) -> bool:
+        """Whether the HTTP health panels have data to show (opensrm-svrf).
+
+        An HTTP service type (api, web, service) serves HTTP by declaration,
+        and a stream or worker gets its own panels. Any other type (ai-gate,
+        batch, ...) has no health template of its own and falls back to the
+        HTTP one, whose panels read http_requests_total and
+        http_request_duration_seconds. Those series exist only when the
+        manifest says the service handles HTTP: here, when one of its SLOs
+        has no query of its own, so its panel is itself charted over
+        http_requests_total. A service whose SLOs all bring their own
+        queries (the demo's r5-gate, nthlayer_* counters only) gets no HTTP
+        panels, rather than panels that stay empty.
+        """
+        service_type = (self.context.type or "").lower()
+        if not service_type or get_template_or_none(service_type) is not None:
+            # No type (the HTTP default, as before), an HTTP type, or a type
+            # with panels of its own (stream, worker).
+            return True
+        return any(not _slo_own_query(r) for r in self.slo_resources)
 
     def _get_health_intent_template(self, service_type: str):
         """Get intent-based health template for service type.
@@ -439,7 +458,7 @@ class DashboardBuilderSDK:
             )
             panels.append(latency_panel)
 
-        else:
+        elif self._has_http_health_data():
             # Default: HTTP-based services (api, web, service)
             rate_query = self.adapter.create_prometheus_query(
                 expr='sum(rate(http_requests_total{service="$service"}[5m]))',
@@ -699,3 +718,15 @@ class DashboardBuilderSDK:
         # to allow offline dashboard generation. The validator checks intents
         # against Prometheus metrics, but this requires connectivity.
         return panels
+
+
+def _slo_own_query(slo_resource: Resource) -> str:
+    """The SLO's own query (spec.query, or spec.indicator.query), or ""."""
+    slo_spec = slo_resource.spec
+    if isinstance(slo_spec, dict):
+        query = slo_spec.get("query", "")
+        if not query:
+            indicator = slo_spec.get("indicator", {})
+            query = indicator.get("query", "") if isinstance(indicator, dict) else ""
+        return query or ""
+    return getattr(slo_spec, "query", "") or ""

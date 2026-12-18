@@ -991,3 +991,94 @@ class TestValidatePanels:
 
         # Validation is intentionally minimal in _validate_panels
         assert result == mock_panels
+
+
+# opensrm-svrf: a service type with no health template of its own (ai-gate here)
+# used to fall back to the HTTP template, so the overview showed Request Rate,
+# Error Rate and p95 latency over http_* series the service never emits. The SLO
+# query below is the front door's demo/specs/r5-gate.yaml `outcomes` SLO
+# (an ai-gate that emits only nthlayer_* decision/outcome counters).
+R5_GATE_OUTCOMES_QUERY = (
+    "1 - (\n"
+    '  (sum(nthlayer_outcomes_total{service="r5-gate",outcome_value="incorrect"}) or vector(0))\n'
+    '  / clamp_min(sum(nthlayer_decisions_total{service="r5-gate",decision_type="gate",'
+    'decision_value="pass"}), 1)\n'
+    ")"
+)
+
+
+def _ai_gate_context() -> ServiceContext:
+    return ServiceContext(name="r5-gate", team="nthlayer", tier="standard", type="ai-gate")
+
+
+def _own_query_slo() -> Resource:
+    return Resource(
+        kind="SLO",
+        name="outcomes",
+        spec={
+            "name": "outcomes",
+            "objective": 95,
+            "window": "30d",
+            "indicator": {"query": R5_GATE_OUTCOMES_QUERY},
+        },
+    )
+
+
+def _panel_exprs(dashboard: dict) -> list[str]:
+    dash = dashboard.get("dashboard", dashboard)
+    return [t.get("expr", "") for p in dash["panels"] for t in p.get("targets", [])]
+
+
+def _panel_titles(dashboard: dict) -> list[str]:
+    dash = dashboard.get("dashboard", dashboard)
+    return [p.get("title") for p in dash["panels"]]
+
+
+class TestHttpHealthPanelsNeedHttpData:
+    """HTTP health panels appear only where there is HTTP data for them (opensrm-svrf)."""
+
+    @pytest.mark.parametrize("use_intent_templates", [True, False])
+    def test_ai_gate_with_own_query_slo_gets_no_http_panels(self, use_intent_templates):
+        builder = DashboardBuilderSDK(
+            service_context=_ai_gate_context(),
+            resources=[_own_query_slo()],
+            use_intent_templates=use_intent_templates,
+        )
+        dashboard = builder.build()
+        titles = _panel_titles(dashboard)
+        assert "outcomes" in titles  # non-vacuous: the SLO panel is still built
+        assert not any("http_" in expr for expr in _panel_exprs(dashboard))
+        assert "Service Health" not in titles
+        assert builder._build_health_panels() == []
+
+    @pytest.mark.parametrize("use_intent_templates", [True, False])
+    def test_ai_gate_with_canned_slo_keeps_http_panels(self, use_intent_templates, slo_resource):
+        """A canned SLO with no query of its own is charted over http_requests_total,
+        so the service declares HTTP traffic and the health panels have data."""
+        builder = DashboardBuilderSDK(
+            service_context=_ai_gate_context(),
+            resources=[slo_resource],
+            use_intent_templates=use_intent_templates,
+        )
+        dashboard = builder.build()
+        titles = _panel_titles(dashboard)
+        assert "Service Health" in titles
+        assert "Request Rate" in titles
+
+    def test_ai_gate_with_no_slos_gets_no_http_panels(self):
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[])
+        assert builder._build_health_panels() == []
+
+    @pytest.mark.parametrize("use_intent_templates", [True, False])
+    def test_api_service_keeps_http_panels_with_own_query_slo(
+        self, api_context, use_intent_templates
+    ):
+        """An HTTP service type serves HTTP by declaration, whatever its SLO queries."""
+        builder = DashboardBuilderSDK(
+            service_context=api_context,
+            resources=[_own_query_slo()],
+            use_intent_templates=use_intent_templates,
+        )
+        titles = _panel_titles(builder.build())
+        assert "Service Health" in titles
+        assert "Request Rate" in titles

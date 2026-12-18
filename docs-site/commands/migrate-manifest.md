@@ -51,7 +51,7 @@ carry over exactly is listed as a warning, in one of two kinds:
   For example, a calibration SLO is converted with a fixed number of
   measurement bins. These never block the write; check each one.
 
-For example, converting the OpenSRM `api-full` example lists, among others:
+For example, converting the OpenSRM `api-full` example with `--service-type api` lists, among others:
 
 ```text
 ⚠ Not migrated: spec.slos.throughput — v1 declares a rate (e.g. 1000 rps); an OpenSLO objective needs a ratio target (AUTHORING §7.3)

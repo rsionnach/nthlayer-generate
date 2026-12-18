@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from nthlayer_common.manifest import ReliabilityManifest
 
+from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.simulate.models import (
     DependencyModel,
     ServiceFailureModel,
@@ -22,13 +23,32 @@ def _normalize_availability(target: float) -> float:
 
 
 def _get_availability_target(manifest: ReliabilityManifest) -> float:
-    """Extract and normalize availability target from manifest."""
-    for slo in manifest.slos:
-        if slo.name == "availability":
-            return _normalize_availability(slo.target)
-    raise ValueError(
-        f"Service '{manifest.name}' has no availability SLO — " f"required for simulation"
-    )
+    """The target of the manifest's one availability SLO, as a 0-1 ratio.
+
+    Found by kind, as every other generator finds it (core.slo_kind): in v2
+    an SLO's name is free text, so ``reconciliation-success-rate`` is an
+    availability SLO too (opensrm-wdhy). A manifest with none cannot be
+    simulated. With several, the one named ``availability`` is the service's
+    own (legacy manifests pair it with per-feature success rates, and
+    nthlayer-common types judgment SLOs as availability too); with several
+    and none so named, it is refused, naming them, rather than simulated
+    against a target picked for it (Rob's ruling, 2026-12-18).
+    """
+    found = [slo for slo in manifest.slos if slo_kind(slo) == "availability"]
+    if not found:
+        raise ValueError(
+            f"Service '{manifest.name}' has no availability SLO — " f"required for simulation"
+        )
+    named = [slo for slo in found if slo.name == "availability"]
+    if len(found) > 1 and len(named) == 1:
+        found = named
+    if len(found) > 1:
+        names = ", ".join(repr(slo.name) for slo in found)
+        raise ValueError(
+            f"Service '{manifest.name}' has {len(found)} availability SLOs ({names}); "
+            f"simulation needs exactly one"
+        )
+    return _normalize_availability(found[0].target)
 
 
 def build_failure_models(

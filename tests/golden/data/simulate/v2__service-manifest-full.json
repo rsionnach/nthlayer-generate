@@ -1,6 +1,6 @@
 {
   "error": [
     "ValueError",
-    "Service 'payment-service' has no availability SLO — required for simulation"
+    "Service 'payment-service' has 3 availability SLOs ('payment-availability', 'payment-service-reversal_rate', 'payment-service-hcf'); simulation needs exactly one"
   ]
 }

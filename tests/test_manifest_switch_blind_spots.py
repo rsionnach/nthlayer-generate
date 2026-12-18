@@ -477,8 +477,8 @@ def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Pat
     """for_duration overrides each alert's ``for`` by severity: page for
     critical, ticket otherwise (docs/plans/2026-03-10-alert-for-budget-policy.md:
     "overrides AlertRule.duration by severity"). With no block, each alert
-    keeps its template's own duration — except a template ``for: 0m``, which
-    is raised to the 1m minimum.
+    keeps its template's own duration — except a zero or empty template
+    ``for``, which is raised to the 1m minimum.
 
     Both rules, and the page/ticket defaults, are documented in
     docs-site/commands/generate-alerts.md, "Alert durations (for)"

@@ -173,11 +173,13 @@ The simulator reads from standard OpenSRM manifest fields:
 | Availability target | `spec.slo[].spec.objectives[].target` of the availability SLO | **Required** |
 | Dependency graph | `spec.dependencies[].service` | Standalone service |
 | Criticality | `spec.dependencies[].criticality` (`critical` or `high` makes a dependency critical) | Not critical |
-| Dependency availability | the dependency's own manifest, found in `--manifests-dir` | The dependency is not modelled |
+| Dependency availability | the dependency's own manifest, found in `--manifests-dir` | Treated as never failing, so the result is optimistic |
 
 The availability target is the target of the service's availability SLO, found by its kind, not its name: a v2 SLO named `reconciliation-success-rate` of kind availability is used. With several availability SLOs, the one named `availability` is used; with several and none so named, `simulate` refuses and names them, rather than pick one. Judgment SLOs (`judgment_slo`, such as a reversal rate) are never used: their target bounds a judgment rate, not the service's uptime. A target of 100% or more is refused, since it leaves no failures to simulate.
 
 ### Example Manifest
+
+<!-- tests/test_simulate_docs_example.py loads this YAML and checks it simulates as the table above says. -->
 
 ```yaml
 apiVersion: opensrm.nthlayer.io/v2

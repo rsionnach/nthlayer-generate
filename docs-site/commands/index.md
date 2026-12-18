@@ -76,6 +76,7 @@ subcommand of the `nthlayer-workers` console script.
 | [`nthlayer setup`](setup.md) | Interactive first-time setup |
 | [`nthlayer init`](init.md) | Initialize new NthLayer service |
 | [`nthlayer migrate`](migrate.md) | Migrate legacy format to OpenSRM |
+| [`nthlayer migrate-manifest`](migrate-manifest.md) | Convert an srm/v1 or opensrm/v1 manifest to v2 |
 | [`nthlayer config`](config.md) | Configuration management |
 | `nthlayer secrets` | Secrets management |
 

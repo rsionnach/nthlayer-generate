@@ -121,6 +121,8 @@ Alert severity is adjusted based on service tier:
 
 ## Alert durations (`for`)
 
+<!-- tests/test_manifest_switch_blind_spots.py reads the defaults table and the raise-to-minimum sentence below: keep their shape. -->
+
 How long an alert's condition must hold before it fires depends on whether the manifest has an alerting block:
 
 - **No alerting block** (or an empty one): each alert keeps the `for` of the technology template it comes from.

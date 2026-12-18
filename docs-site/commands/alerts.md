@@ -89,7 +89,7 @@ Display the effective alert rules for a service — both explicitly defined rule
 **Example:**
 
 ```bash
-nthlayer alerts show checkout-api.yaml
+nthlayer alerts show services/api.yaml
 ```
 
 Output, for the OpenSRM v2 `services/api.yaml` example (a critical-tier service with two SLOs and no alerting rules of its own):
@@ -115,6 +115,8 @@ Tier: critical | Rules: 8
 ```
 
 #### Tier default rules
+
+<!-- tests/test_manifest_switch_blind_spots.py reads this table: keep its heading and columns. -->
 
 Unless the manifest's alerting block sets `auto_rules: false`, every SLO gets its tier's default rules. A rule the manifest declares for the same name and SLO replaces the default; a manifest with no alerting block gets the defaults alone.
 

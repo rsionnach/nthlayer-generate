@@ -136,7 +136,9 @@ def _org_id(value: str | None, key: str) -> int:
     """
     if not value:
         return 1
-    if not (value.isascii() and value.isdigit()) or int(value) < 1:
+    # The length bound keeps int() under CPython's 4300-digit limit; Grafana's
+    # org ids are 64-bit, so 19 digits is already more than any can have.
+    if not (value.isascii() and value.isdigit()) or len(value) > 19 or int(value) < 1:
         raise _ConfigSetError(f"Invalid value for {key}: {value!r}. Use a whole number, 1 or more")
     return int(value)
 

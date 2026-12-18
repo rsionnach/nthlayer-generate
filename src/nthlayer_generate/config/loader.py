@@ -383,8 +383,16 @@ def _replace_file(path: Path, text: str) -> None:
     is followed, so the link stays and its target is replaced. The file keeps
     its mode; a new one gets the umask's. A read-only file is refused as an
     in-place write was: the rename would succeed where the write did not.
+
+    Every failure is an OSError naming ``path``, which the callers' handlers
+    report: a symlink loop makes ``resolve()`` raise RuntimeError, and a
+    directory that refuses the temporary file would otherwise be named by the
+    temporary file's path.
     """
-    target = path.resolve()
+    try:
+        target = path.resolve()
+    except RuntimeError:  # a symlink loop, before Python 3.13 made it OSError
+        raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(path)) from None
     if target.exists():
         mode = stat.S_IMODE(target.stat().st_mode)
         if not os.access(target, os.W_OK):
@@ -393,7 +401,12 @@ def _replace_file(path: Path, text: str) -> None:
         umask = os.umask(0)
         os.umask(umask)
         mode = 0o666 & ~umask
-    fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    try:
+        fd, tmp_name = tempfile.mkstemp(
+            dir=target.parent, prefix=f".{target.name}.", suffix=".tmp"
+        )
+    except OSError as e:
+        raise type(e)(e.errno, f"{e.strerror} (writing beside it)", str(path)) from e
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)

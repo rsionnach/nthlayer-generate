@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 import subprocess
@@ -206,3 +207,57 @@ class TestOrgIdIsAPositiveWholeNumber:
         assert config_set_command(self.KEY, "7") == 0
         saved = yaml.safe_load(config_file.read_text("utf-8"))
         assert saved["grafana"]["profiles"]["prod"]["org_id"] == 7
+
+
+class TestAPathTheSaveCannotUseIsReportedAsOSError:
+    """Every way the replace can fail is an OSError naming the config, so the
+    (OSError, RecursionError) handlers of config set, setup and config init
+    report it (opensrm-qc4c edge-cases pass)."""
+
+    def test_a_symlink_loop_is_an_oserror(self, tmp_path):
+        a, b = tmp_path / "a.yaml", tmp_path / "b.yaml"
+        a.symlink_to(b)
+        b.symlink_to(a)
+
+        with pytest.raises(OSError) as raised:
+            save_config(IntegrationConfig.default(), a)
+
+        assert raised.value.errno == errno.ELOOP
+        assert raised.value.filename == str(a)
+
+    def test_config_init_reports_a_symlink_loop(self, tmp_path, monkeypatch):
+        # config init always writes ~/.nthlayer/config.yaml; config set would
+        # pass over a path it cannot resolve and save to another one.
+        _answer_every_prompt_with_its_default(monkeypatch)
+        directory = tmp_path / ".nthlayer"
+        directory.mkdir()
+        (directory / "config.yaml").symlink_to(directory / "loop.yaml")
+        (directory / "loop.yaml").symlink_to(directory / "config.yaml")
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+        assert config_init_command() == 1
+
+    def test_a_read_only_directory_names_the_config_not_the_temporary_file(self, tmp_path):
+        directory = tmp_path / "ro"
+        directory.mkdir()
+        path = directory / "config.yaml"
+        path.write_text(A_HAND_WRITTEN_CONFIG, encoding="utf-8")
+        directory.chmod(0o555)
+        try:
+            # the state must really refuse; as root it does not, and this fails
+            with pytest.raises(OSError):
+                (directory / "probe").touch()
+
+            with pytest.raises(PermissionError) as raised:
+                save_config(IntegrationConfig.default(), path)
+        finally:
+            directory.chmod(0o755)
+
+        assert raised.value.filename == str(path)
+        assert path.read_text(encoding="utf-8") == A_HAND_WRITTEN_CONFIG
+
+
+def test_an_org_id_too_long_to_convert_is_refused(config_file):
+    """int() refuses past 4300 digits with a ValueError of its own."""
+    assert config_set_command("grafana.profiles.prod.org_id", "1" * 5000) == 1
+    assert config_file.read_text(encoding="utf-8") == A_HAND_WRITTEN_CONFIG

@@ -148,6 +148,9 @@ def migrate_manifest_command(
         error(f"Cannot convert {manifest_path}: apiVersion {api_version!r} is not srm/v1 or opensrm/v1")
         return 1
 
+    # Before the round trip, so the parse below checks the values written.
+    v2_data = _tidy_floats(v2_data)
+
     out_path = Path(output_path) if output_path else in_path.with_suffix(".v2.yaml")
     try:
         placed = _place_refs(v2_data, in_path, out_path)
@@ -221,6 +224,30 @@ def migrate_manifest_command(
 
     success(f"Migrated {in_path.name} → {out_path}")
     return 0
+
+
+_TIDY_DIGITS = 12
+"""Significant digits a migrated float keeps. A converted percentage
+(``pct / 100``, or ``1 - pct / 100`` for a ceiling) is off by under 1e-15
+relative, so 12 digits drop the binary noise and keep any value a manifest
+plausibly declares."""
+
+
+def _tidy_floats(value: Any) -> Any:
+    """Return *value* with every float written as the decimal it names (opensrm-18uw).
+
+    The v1 converters divide percentages by 100, which leaves binary noise
+    (99.9 becomes 0.9990000000000001) in a file people read and commit.
+    Each float is rounded to ``_TIDY_DIGITS`` significant digits; ints,
+    bools, strings and None are kept, and *value* is not changed.
+    """
+    if isinstance(value, float):
+        return float(f"{value:.{_TIDY_DIGITS}g}")
+    if isinstance(value, dict):
+        return {key: _tidy_floats(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_tidy_floats(item) for item in value]
+    return value
 
 
 def _openslo_ref_items(v2_data: dict[str, Any]) -> list[dict[str, Any]]:

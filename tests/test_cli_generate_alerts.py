@@ -348,7 +348,8 @@ class TestGenerateAlertsCommand:
 def test_spec_not_a_mapping_exits_1(tmp_path):
     """A legacy resource spec that is not a mapping; before wo62.4.3 the legacy
     parser's error was reported, and the switch must not turn it into a
-    traceback (opensrm-wo62.4.10)."""
+    traceback. common reports it as a ManifestLoadError (opensrm-wo62.4.10);
+    generate no longer catches AttributeError for it (opensrm-wo62.4.29)."""
     path = tmp_path / "bad-service.yaml"
     path.write_text(
         "service:\n  name: bad-service\n  team: platform\n  tier: standard\n  type: api\n"

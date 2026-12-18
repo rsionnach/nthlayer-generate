@@ -5,7 +5,9 @@
 - wo62.4 D6: ownership passed getattr(context, "owner"), which ServiceContext
   never had, so the declared owner was always None.
 - diff-envs must report, not raise, on a resource spec common's loader cannot
-  read (opensrm-wo62.4.10). The legacy path exited 0 on these.
+  read (opensrm-wo62.4.10), through common's ManifestLoadError since generate
+  stopped catching AttributeError/TypeError (opensrm-wo62.4.29). The legacy
+  path exited 0 on these.
 
 Manifests are committed examples unless stated.
 """

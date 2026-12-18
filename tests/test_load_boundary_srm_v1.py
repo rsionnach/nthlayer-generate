@@ -1,11 +1,10 @@
 """A malformed srm/v1 manifest is reported, not raised (opensrm-wo62.4.25).
 
-nthlayer-common 5.12.1 reports a malformed LEGACY file as a ManifestLoadError
-(opensrm-wo62.4.10), but its srm/v1 and v2 branches still let AttributeError
-and TypeError out of `load_manifest` (opensrm-wo62.4.28). The commands
-therefore keep catching both at the load boundary, and these tests are what
-says so: the catches go once common keeps its contract for every format
-(opensrm-wo62.4.29), and these must pass then too.
+nthlayer-common 5.12.1 reported a malformed LEGACY file as a ManifestLoadError
+(opensrm-wo62.4.10), and 5.12.2 does the same for srm/v1 and v2
+(opensrm-wo62.4.28). The commands used to catch AttributeError and TypeError at
+the load boundary for these; since opensrm-wo62.4.29 they do not, so these
+tests now say that common's own error is what reports the file.
 
 Both fixtures are examples/opensrm/api-critical.reliability.yaml with one field
 given a type the srm/v1 schema forbids: `metadata` must be a mapping and

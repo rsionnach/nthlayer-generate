@@ -103,7 +103,10 @@ dependencies = [
     # opensrm.nthlayer.io/latency-threshold annotation, in threshold_ms;
     # displayName no longer sets unit=ms, so the objective is never read as
     # the bound (the goldens pin the spec examples' declared bounds).
-    "nthlayer-common>=5.23.0,<6.0.0",
+    # 5.24.0 (opensrm-90xp): the outcomes judgment ratio (incorrect over
+    # correct-or-incorrect nthlayer_outcomes_total) is in the judgment ratio
+    # contract, which the outcomes recording rules record.
+    "nthlayer-common>=5.24.0,<6.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",
     "pydantic-settings>=2.2.1,<3.0.0",

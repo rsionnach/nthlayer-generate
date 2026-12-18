@@ -110,8 +110,8 @@ def validate(path: Path, env: Env) -> Any:
 
 
 def alerts_evaluate(path: Path, env: Env) -> Any:
-    # no_notify is a no-op today: AlertPipeline hard-codes notify=False
-    # (slos/pipeline.py:94). It is passed anyway so a notifier can never be hit.
+    # no_notify is a no-op today: ``AlertPipeline.__init__`` hard-codes
+    # notify=False. It is passed anyway so a notifier can never be hit.
     table = alerts_evaluate_command(str(path), no_notify=True)
     env.discard_output()  # drop the table so stdout holds only the JSON below
     as_json = alerts_evaluate_command(str(path), no_notify=True, output_format="json")

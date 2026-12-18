@@ -50,12 +50,13 @@ MASKED = "<masked>"
 # the cell it was found in.
 MASK: frozenset[str] = frozenset(
     {
-        # backstage: entity timestamp, datetime.now (generators/backstage.py:194).
+        # backstage: entity timestamp, datetime.now
+        # (``_build_backstage_entity_from_manifest``).
         "generatedAt",
         # pipeline: AlertEvent.triggered_at, datetime.now.
         "triggered_at",
         # pipeline: AlertEvent.id is f"alert-<service>-<epoch seconds>"
-        # (slos/alerts.py:142,191,258). The key is also the dashboard cell's
+        # (the three ``AlertEvaluator.evaluate_*`` methods). The key is also the dashboard cell's
         # panels[].id, which this masks too: the mask is by key name only,
         # and "id" is the only stable name the alert id has. Every panel id
         # is the integer 0 today, so nothing is lost now; if panel ids ever
@@ -63,7 +64,7 @@ MASK: frozenset[str] = frozenset(
         # targets and order stay pinned.
         "id",
         # pipeline: ErrorBudget.period start/end, now minus/at now
-        # (slos/pipeline.py:212).
+        # (``_calculate_budget``).
         "start",
         "end",
         # pipeline: ErrorBudget.updated_at, datetime.now.

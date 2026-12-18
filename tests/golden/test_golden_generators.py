@@ -109,10 +109,11 @@ def dashboard(path: Path, tmp: Path) -> Any:
 def loki(path: Path, tmp: Path) -> Any:
     _alerts, ruler_file = generate_loki_alerts_from_manifest(_load(path), tmp)
     ruler = _read_yaml(ruler_file)
-    # Rule order follows set iteration over the dependency technologies
-    # (specs/helpers.py:94, ``list(set(technologies))``), so it varies with
-    # PYTHONHASHSEED. Pin the rules as a set: sorted by their full content.
-    # Every rule's content is still pinned; only today's arbitrary order is not.
+    # Rule order followed set iteration over the dependency technologies, so
+    # the rules were pinned as a set: sorted by their full content. Since
+    # opensrm-wo62.4.3 ``extract_dependency_technologies`` keeps declaration
+    # order, so the sort now hides a deterministic order; pinning it means
+    # re-pinning 40 goldens (opensrm-6ts1). Every rule's content is pinned.
     for group in (ruler or {}).get("groups", []):
         group["rules"] = sorted(group["rules"], key=lambda r: json.dumps(r, sort_keys=True))
     return ruler
@@ -149,7 +150,7 @@ def policies(path: Path, tmp: Path) -> Any:
 
 def validate(path: Path, tmp: Path) -> Any:
     # The brief names ``validate_manifest``; no such function exists. The
-    # manifest-path validator is ``validate_service_file`` (specs/validator.py:68).
+    # manifest-path validator is ``validate_service_file`` (specs/validator.py).
     result = validate_service_file(
         path, contract_registry=ContractRegistry.from_directory(EX / "opensrm")
     )

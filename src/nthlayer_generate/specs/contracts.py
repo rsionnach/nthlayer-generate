@@ -24,6 +24,8 @@ from nthlayer_common.manifest import (
     SourceFormat,
 )
 
+from nthlayer_generate.specs.scan import could_not_tell_line
+
 logger = structlog.get_logger()
 
 # Decimal places for comparing and printing availabilities: enough to absorb
@@ -58,6 +60,7 @@ class ContractRegistry:
     def __init__(self) -> None:
         self._contracts: dict[str, list[ReliabilityContract]] = {}
         self._unloaded: list[UnloadedRegistryFile] = []
+        self._unclassified: list[Path] = []
 
     def register(self, manifest: ReliabilityManifest) -> None:
         """Register a manifest's contracts by service name.
@@ -100,6 +103,16 @@ class ContractRegistry:
         """Files ``from_directory`` found but could not load, in scan order."""
         return list(self._unloaded)
 
+    @property
+    def unclassified(self) -> list[Path]:
+        """Files ``from_directory`` could not tell were manifests, in scan order.
+
+        classify_manifest_file's UNREADABLE (opensrm-3435): a file that could
+        not be read, or does not parse while naming an OpenSRM format. Any
+        contracts such a file declares are not in the registry.
+        """
+        return list(self._unclassified)
+
     @classmethod
     def from_manifests(cls, manifests: list[ReliabilityManifest]) -> ContractRegistry:
         """Build registry from a list of pre-loaded manifests."""
@@ -113,12 +126,15 @@ class ContractRegistry:
         """
         Build registry by scanning a directory for manifest files.
 
-        Loads each manifest file found via is_manifest_file() and
-        registers any contracts.
+        Classifies each file with classify_manifest_file(): a manifest is
+        loaded and its contracts registered, any other YAML is skipped, and
+        a file it cannot tell about is recorded in ``unclassified``
+        (opensrm-3435).
         """
         from nthlayer_common.manifest import (
+            ManifestFileKind,
             ManifestLoadError,
-            is_manifest_file,
+            classify_manifest_file,
             load_manifest,
         )
         from nthlayer_common.manifest.target_validation import TargetConventionWarning
@@ -132,7 +148,11 @@ class ContractRegistry:
 
         for pattern in ("*.yaml", "*.yml"):
             for file_path in sorted(path.rglob(pattern)):
-                if not is_manifest_file(file_path):
+                kind = classify_manifest_file(file_path)
+                if kind is ManifestFileKind.UNREADABLE:
+                    registry._unclassified.append(file_path)
+                    continue
+                if kind is not ManifestFileKind.MANIFEST:
                     continue
                 try:
                     # The registry only reads contracts; a target-convention
@@ -155,17 +175,22 @@ class ContractRegistry:
 
 
 def unloaded_registry_file_warnings(registry: ContractRegistry) -> list[str]:
-    """One warning per registry file that did not load.
+    """One warning per registry file that did not load, then one for every
+    file the scan could not classify.
 
-    Without it a provider whose manifest is broken looks the same as a
-    provider that promises nothing: the checks below find no contract and
-    say nothing (opensrm-ohs1).
+    Without them a provider whose manifest is broken, or cannot be read,
+    looks the same as a provider that promises nothing: the checks below
+    find no contract and say nothing (opensrm-ohs1, opensrm-3435).
     """
-    return [
+    found = [
         f"Registry file {unloaded.path} did not load, so its contracts were not checked: "
         f"{unloaded.error}"
         for unloaded in registry.unloaded
     ]
+    unclassified = could_not_tell_line(registry.unclassified)
+    if unclassified is not None:
+        found.append(f"Contract registry {unclassified}")
+    return found
 
 
 def _expected_ratio(manifest: ReliabilityManifest, dep: Dependency) -> float | None:

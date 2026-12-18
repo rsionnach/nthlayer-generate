@@ -51,11 +51,11 @@ from nthlayer_generate.generators.slo_not_evaluable_alerts import (
 from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
 from nthlayer_generate.slos.pipeline import AlertPipeline
 from nthlayer_generate.specs.alerting import (
-    TIER_DEFAULT_RULES,
     AlertChannels,
     AlertingConfig,
     ForDuration,
     SpecAlertRule,
+    resolve_effective_rules,
 )
 from nthlayer_generate.specs.contracts import (
     ContractRegistry,
@@ -274,27 +274,62 @@ ALERTING_CASES: dict[str, tuple[Any, str, list[str], AlertingConfig | None]] = {
 }
 
 
+ALERTS_PAGE = REPO / "docs-site" / "commands" / "alerts.md"
+TIER_TABLE_HEADING = "#### Tier default rules"
+TIER_TABLE_HEADER = "| Tier | Rule | Type | Threshold | Severity |"
+
+
+def _documented_tier_defaults() -> dict[str, list[tuple[str, str, float, str]]]:
+    """The "Tier default rules" table of docs-site/commands/alerts.md, by tier:
+    (rule name, type, threshold, severity) in the table's order."""
+    text = ALERTS_PAGE.read_text(encoding="utf-8")
+    assert text.count(TIER_TABLE_HEADING) == 1, f"{ALERTS_PAGE}: no single {TIER_TABLE_HEADING!r}"
+    section = text.split(TIER_TABLE_HEADING, 1)[1]
+    lines = section[section.index(TIER_TABLE_HEADER) :].splitlines()
+    table: dict[str, list[tuple[str, str, float, str]]] = {}
+    for line in lines[2:]:  # past the header and its |---| separator
+        if not line.startswith("|"):
+            break
+        tier, rule, rule_type, threshold, severity = (
+            cell.strip() for cell in line.strip("|").split("|")
+        )
+        table.setdefault(tier, []).append(
+            (rule.strip("`"), rule_type.strip("`"), float(threshold), severity)
+        )
+    return table
+
+
+DOCUMENTED_TIER_DEFAULTS = _documented_tier_defaults()
+# An empty or partial parse would make the missing-block expectation vacuous.
+assert set(DOCUMENTED_TIER_DEFAULTS) == {"critical", "high", "standard", "low"}
+
+
+@pytest.mark.parametrize("tier", sorted(DOCUMENTED_TIER_DEFAULTS))
+def test_each_tier_gets_the_documented_default_rules(tier: str) -> None:
+    # The alerting cases below cover only the critical tier; this pins every
+    # row of the documented table against what generate puts in force.
+    rules = resolve_effective_rules(AlertingConfig(), tier, ["availability"])
+    assert [(r.name, r.type, r.threshold, r.severity) for r in rules] == DOCUMENTED_TIER_DEFAULTS[
+        tier
+    ]
+    assert {r.slo for r in rules} == {"availability"}
+
+
 def _expected_effective_rules(case: str) -> Counter[tuple[str, str, float, str]]:
     """(name, slo, threshold, severity) of the rules that should be in force.
 
     Valid blocks: the explicit rules, a ``slo: "*"`` rule once per SLO
     (SpecAlertRule: "SLO name or '*' for all"), and nothing auto-generated
     because the block sets ``auto_rules: false``. Missing block: the tier's
-    auto-generated defaults for every SLO (docs-site/commands/alerts.md:
-    "auto-generated rules based on service tier"; TIER_DEFAULT_RULES is
-    their single definition).
-
-    PROVENANCE LIMIT: the tier-default table is not documented anywhere a
-    test could cite (alerts.md's example table shows rule names the code has
-    never used), so the missing-block expectation is read from
-    TIER_DEFAULT_RULES. It detects a change in what a missing block MEANS
-    across the switch, not a change to the defaults themselves.
+    default rules for every SLO, read from the "Tier default rules" table of
+    docs-site/commands/alerts.md (opensrm-njrn), so a change to the defaults
+    that the docs do not make fails here.
     """
     _fixture, tier, slos, config = ALERTING_CASES[case]
     if config is None:
         return Counter(
             (name, slo, threshold, severity)
-            for name, _type, threshold, severity in TIER_DEFAULT_RULES[tier]
+            for name, _type, threshold, severity in DOCUMENTED_TIER_DEFAULTS[tier]
             for slo in slos
         )
     out: Counter[tuple[str, str, float, str]] = Counter()
@@ -359,7 +394,7 @@ def test_alerts_evaluate_counts_the_rules_the_block_puts_in_force(
 #                 simulated burn rate is 80/50 = 1.6 (slos/pipeline.py
 #                 _calculate_budget, ">50% -> >1x"). Worst is warning, so 1.
 #   missing block the critical tier's defaults include a critical
-#                 budget_threshold at 0.75 (TIER_DEFAULT_RULES), which fires,
+#                 budget_threshold at 0.75 (alerts.md, Tier default rules), which fires,
 #                 so 2.
 # Matches the Checkpoint B goldens cli_alerts_test uat__payment-api (1) and
 # opensrm__api-critical.reliability (2).
@@ -379,12 +414,12 @@ def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Pat
     critical, ticket otherwise (docs/plans/2026-03-10-alert-for-budget-policy.md:
     "overrides AlertRule.duration by severity"). With no block, each alert
     keeps its template's own duration — except a template ``for: 0m``, which
-    AlertRule.validate_and_fix documents raising to the 1m minimum.
+    is raised to the 1m minimum.
 
-    PROVENANCE LIMIT (no-block case): the template durations and the 0m->1m
-    rule are read from AlertTemplateLoader and a src docstring; neither is in
-    user documentation. This detects the block's effect changing across the
-    switch, not a change to the templates or to that rule."""
+    Both rules, and the page/ticket defaults, are documented in
+    docs-site/commands/generate-alerts.md, "Alert durations (for)"
+    (opensrm-njrn). The no-block case reads each template's own duration
+    from AlertTemplateLoader, as that section says it is kept."""
     config = ALERTING_CASES[case][3]
     generated = generate_alerts_from_manifest(load(ALERTING_CASES[case][0](tmp_path)), quiet=True)
     # SLONotEvaluable is not a template alert: for_duration never applies to

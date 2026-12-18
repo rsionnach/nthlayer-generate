@@ -119,6 +119,20 @@ Alert severity is adjusted based on service tier:
 | Tier 2 (Standard) | > 1% | > 500ms |
 | Tier 3 (Low) | > 5% | > 1s |
 
+## Alert durations (`for`)
+
+How long an alert's condition must hold before it fires depends on whether the manifest has an alerting block:
+
+- **No alerting block:** each alert keeps the `for` of the technology template it comes from, except that a template's `for: 0m` is raised to `1m`, so a single bad scrape cannot page.
+- **An alerting block:** `for_duration` sets the `for` of every template alert by severity. `page` applies to `critical` alerts and `ticket` to every other severity. Either key left out takes its default:
+
+| Key | Applies to | Default |
+|-----|------------|---------|
+| `for_duration.page` | `critical` alerts | `2m` |
+| `for_duration.ticket` | every other severity | `15m` |
+
+`SLONotEvaluable` (below) is not a template alert and is never changed by `for_duration`.
+
 ## SLO not evaluable
 
 Every SLO that `generate-recording-rules` records a value for gets one

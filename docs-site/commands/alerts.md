@@ -89,25 +89,51 @@ Display the effective alert rules for a service — both explicitly defined rule
 **Example:**
 
 ```bash
-nthlayer alerts show services/payment-api.yaml
+nthlayer alerts show checkout-api.yaml
 ```
 
-Output:
+Output, for the OpenSRM v2 `services/api.yaml` example (a critical-tier service with two SLOs and no alerting rules of its own):
 ```
-Effective Alert Rules: payment-api
-Tier: critical | Rules: 6
+╭───────────────────────────────────────╮
+│  Effective Alert Rules: checkout-api  │
+╰───────────────────────────────────────╯
 
-┏━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┓
-┃ Name                    ┃ Type     ┃ SLO          ┃ Threshold ┃ Severity ┃ Enabled ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━┩
-│ budget_burn_fast        │ burn     │ availability │      0.02 │ critical │ yes     │
-│ budget_burn_slow        │ burn     │ availability │      0.05 │ warning  │ yes     │
-│ budget_burn_fast        │ burn     │ latency      │      0.02 │ critical │ yes     │
-│ budget_burn_slow        │ burn     │ latency      │      0.05 │ warning  │ yes     │
-│ slo_target_miss         │ target   │ availability │      0.99 │ warning  │ yes     │
-│ slo_target_miss         │ target   │ latency      │      0.99 │ warning  │ yes     │
-└─────────────────────────┴──────────┴──────────────┴───────────┴──────────┴─────────┘
+Tier: critical | Rules: 8
+
+┏━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┓
+┃ Name              ┃ Type              ┃ SLO                   ┃ Threshold ┃ Severity ┃ Enabled ┃
+┡━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━┩
+│ budget-warning    │ budget_threshold  │ checkout-availability │       0.5 │ warning  │ yes     │
+│ budget-warning    │ budget_threshold  │ checkout-latency-p99  │       0.5 │ warning  │ yes     │
+│ budget-critical   │ budget_threshold  │ checkout-availability │      0.75 │ critical │ yes     │
+│ budget-critical   │ budget_threshold  │ checkout-latency-p99  │      0.75 │ critical │ yes     │
+│ burn-rate-warning │ burn_rate         │ checkout-availability │       2.0 │ warning  │ yes     │
+│ burn-rate-warning │ burn_rate         │ checkout-latency-p99  │       2.0 │ warning  │ yes     │
+│ budget-exhaustion │ budget_exhaustion │ checkout-availability │      12.0 │ critical │ yes     │
+│ budget-exhaustion │ budget_exhaustion │ checkout-latency-p99  │      12.0 │ critical │ yes     │
+└───────────────────┴───────────────────┴───────────────────────┴───────────┴──────────┴─────────┘
 ```
+
+#### Tier default rules
+
+Unless the manifest's alerting block sets `auto_rules: false`, every SLO gets its tier's default rules. A rule the manifest declares for the same name and SLO replaces the default; a manifest with no alerting block gets the defaults alone.
+
+| Tier | Rule | Type | Threshold | Severity |
+|------|------|------|-----------|----------|
+| critical | `budget-warning` | `budget_threshold` | 0.50 | warning |
+| critical | `budget-critical` | `budget_threshold` | 0.75 | critical |
+| critical | `burn-rate-warning` | `burn_rate` | 2.0 | warning |
+| critical | `budget-exhaustion` | `budget_exhaustion` | 12.0 | critical |
+| high | `budget-warning` | `budget_threshold` | 0.65 | warning |
+| high | `budget-critical` | `budget_threshold` | 0.85 | critical |
+| high | `burn-rate-warning` | `burn_rate` | 3.0 | warning |
+| high | `budget-exhaustion` | `budget_exhaustion` | 6.0 | critical |
+| standard | `budget-warning` | `budget_threshold` | 0.80 | warning |
+| standard | `budget-critical` | `budget_threshold` | 0.95 | critical |
+| standard | `burn-rate-warning` | `burn_rate` | 5.0 | warning |
+| low | `budget-critical` | `budget_threshold` | 0.95 | critical |
+
+A `budget_threshold` fires when that fraction of the error budget is spent, a `burn_rate` when the budget burns that many times faster than the window allows, and a `budget_exhaustion` when the budget is forecast to run out within that many hours.
 
 ### alerts test
 

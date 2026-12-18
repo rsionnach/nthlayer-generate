@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.0.9](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.8...v5.0.9) (2026-12-18)
+
+
+### Code Refactoring
+
+* YAML scalar helpers move to cli/_yaml.py (opensrm-d5ce) ([1f5822e](https://github.com/rsionnach/nthlayer-generate/commit/1f5822eb129f0505bec9ccb0f679fd94b03186b1))
+
+
+### Documentation
+
+* advisory note folded in before the verdict · opensrm-d5ce ([f1fd528](https://github.com/rsionnach/nthlayer-generate/commit/f1fd528889459853c7b8cdd4cbac6c5fdea3dee3))
+* advisory notes folded in before the verdict · opensrm-jqn0 ([4cb8dbc](https://github.com/rsionnach/nthlayer-generate/commit/4cb8dbc85e777eec09193a01e9ab77efd0132223))
+
 ## [5.0.8](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.7...v5.0.8) (2026-12-18)
 
 

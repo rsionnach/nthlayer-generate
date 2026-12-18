@@ -167,6 +167,14 @@ class EnvSecretBackend(BaseSecretBackend):
         return without_prefix.lower().replace("_", "/")
 
 
+class SecretModeError(PermissionError):
+    """The secret was written, but its file's mode could not be set to 0600.
+
+    Raised after the write, so the caller can say the secret is stored (at
+    the umask's permissions) rather than that it was not (opensrm-820z).
+    """
+
+
 class FileSecretBackend(BaseSecretBackend):
     """File-based secret backend using credentials.yaml."""
 
@@ -222,9 +230,12 @@ class FileSecretBackend(BaseSecretBackend):
         self.credentials_file.parent.mkdir(parents=True, exist_ok=True)
         with open(self.credentials_file, "w", encoding="utf-8") as f:
             yaml.dump(data, f, default_flow_style=False)
-
-        os.chmod(self.credentials_file, 0o600)
         self._cache = data
+
+        try:
+            os.chmod(self.credentials_file, 0o600)
+        except OSError as e:
+            raise SecretModeError(e.errno, e.strerror, str(self.credentials_file)) from e
         return True
 
     def list_secrets(self) -> list[str]:

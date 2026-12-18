@@ -16,6 +16,8 @@ directory: storing a secret and saving the configuration.
 from __future__ import annotations
 
 import ast
+import errno
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,12 +52,35 @@ def _is_mkdir_call(node: ast.AST) -> bool:
     return name in _MKDIR_NAMES
 
 
-def _handler_catches_oserror(handler: ast.ExceptHandler) -> bool:
-    # A handler that re-raises still ends in a traceback, and one that only
-    # passes reports nothing: neither is a guard.
-    if any(isinstance(stmt, ast.Raise) and stmt.exc is None for stmt in handler.body):
+def _does_nothing(stmt: ast.stmt) -> bool:
+    """``pass``, ``...`` or a bare string (a docstring)."""
+    return isinstance(stmt, ast.Pass) or (
+        isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+    )
+
+
+def _re_raises(handler: ast.ExceptHandler) -> bool:
+    """A bare ``raise`` anywhere in the handler, even behind a condition, but
+    not inside a function it defines (that raise is the function's)."""
+    pending: list[ast.AST] = list(handler.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Raise) and node.exc is None:
+            return True
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            pending.extend(ast.iter_child_nodes(node))
+    return False
+
+
+def _handler_guards_oserror(handler: ast.ExceptHandler) -> bool:
+    """Whether the handler catches OSError and reports it.
+
+    A handler that can re-raise still ends in a traceback, and one that does
+    nothing reports nothing: neither is a guard.
+    """
+    if _re_raises(handler):
         return False
-    if all(isinstance(stmt, ast.Pass) for stmt in handler.body):
+    if all(_does_nothing(stmt) for stmt in handler.body):
         return False
     if handler.type is None:
         return True
@@ -90,7 +115,7 @@ def unguarded_mkdir_lines(source: str) -> tuple[list[int], int]:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             guarded = False
         if isinstance(node, ast.Try):
-            catches = any(_handler_catches_oserror(h) for h in node.handlers)
+            catches = any(_handler_guards_oserror(h) for h in node.handlers)
             for child in node.body:
                 visit(child, guarded or catches)
             for child in [*node.handlers, *node.orelse, *node.finalbody]:
@@ -107,6 +132,11 @@ HANDLERS_THAT_DO_NOT_REPORT = [
     pytest.param("    raise\n", id="re-raise"),
     pytest.param("    log()\n    raise\n", id="log-then-re-raise"),
     pytest.param("    pass\n", id="pass"),
+    # opensrm-820z: a re-raise behind a condition, and bodies that do nothing
+    pytest.param("    if retry:\n        raise\n", id="conditional-re-raise"),
+    pytest.param("    ...\n", id="ellipsis"),
+    pytest.param('    """Ignored."""\n', id="docstring-only"),
+    pytest.param("    pass\n    ...\n", id="pass-and-ellipsis"),
 ]
 assert HANDLERS_THAT_DO_NOT_REPORT
 
@@ -162,6 +192,17 @@ class TestEveryCliMkdirIsGuarded:
         # `raise SomeError(...) from e` is a report by another route, unlike a
         # bare `raise`, which lets the OSError through as it is.
         source = "try:\n    p.mkdir()\nexcept OSError as e:\n    raise UsageError(str(e)) from e\n"
+        assert unguarded_mkdir_lines(source) == ([], 1)
+
+    def test_a_handler_that_reports_and_has_a_docstring_is_a_guard(self):
+        source = 'try:\n    p.mkdir()\nexcept OSError as e:\n    """Why."""\n    report(e)\n'
+        assert unguarded_mkdir_lines(source) == ([], 1)
+
+    def test_a_raise_in_a_function_the_handler_defines_is_not_a_re_raise(self):
+        source = (
+            "try:\n    p.mkdir()\nexcept OSError as e:\n"
+            "    def later():\n        raise\n    report(e)\n"
+        )
         assert unguarded_mkdir_lines(source) == ([], 1)
 
     def test_a_try_around_a_nested_function_does_not_guard_its_body(self):
@@ -252,6 +293,9 @@ SECRET_PROMPTS = [
 ]
 assert SECRET_PROMPTS
 NO_SECRETS = [False, False, False]
+# The same answers, without what is stored, for tests that store nothing.
+SECRET_ANSWERS = [pytest.param(p.values[0], id=p.id) for p in SECRET_PROMPTS]
+assert len(SECRET_ANSWERS) == len(SECRET_PROMPTS) > 0
 
 
 class TestQuickSetupReportsAnUnusableConfigDirectory:
@@ -315,10 +359,10 @@ class TestQuickSetupReportsAnUnusableConfigDirectory:
         reported.assert_called_once()
         assert asked == 0
 
-    @pytest.mark.parametrize(("answers", "stored"), SECRET_PROMPTS)
+    @pytest.mark.parametrize("answers", SECRET_ANSWERS)
     @pytest.mark.parametrize(("make", "plain_call"), UNWRITABLE_CREDENTIALS_STATES)
     def test_a_secret_that_cannot_be_stored_is_reported_and_setup_stops(
-        self, make, plain_call, answers, stored, home
+        self, make, plain_call, answers, home
     ):
         # Entering a secret writes credentials.yaml into the config directory,
         # before the configuration is saved.
@@ -332,6 +376,35 @@ class TestQuickSetupReportsAnUnusableConfigDirectory:
         reported.assert_called_once()
         succeeded.assert_not_called()
         assert not (home / ".nthlayer" / "config.yaml").exists()
+
+    @pytest.mark.parametrize(("answers", "stored"), SECRET_PROMPTS)
+    def test_a_secret_whose_mode_cannot_be_set_is_kept_and_setup_goes_on(
+        self, answers, stored, home
+    ):
+        """chmod failing after the write (EPERM on a file someone else owns)
+        leaves the secret on disk; setup says so instead of 'could not store'
+        (opensrm-820z)."""
+        real_chmod = os.chmod
+
+        def chmod(path, mode, *args, **kwargs):
+            # os is one module: refuse the credentials file only, not the
+            # configuration save that follows.
+            if Path(path).name == "credentials.yaml":
+                raise PermissionError(errno.EPERM, "Operation not permitted")
+            return real_chmod(path, mode, *args, **kwargs)
+
+        with (
+            patch("nthlayer_generate.config.secrets.os.chmod", side_effect=chmod),
+            patch("nthlayer_generate.cli.setup.warning") as warned,
+        ):
+            rc, reported, succeeded, _ = self._run(home, answers)
+
+        assert rc == 0
+        reported.assert_not_called()
+        warned.assert_called_once()
+        succeeded.assert_called_once()
+        credentials = home / ".nthlayer" / "credentials.yaml"
+        assert yaml.safe_load(credentials.read_text(encoding="utf-8")) == stored
 
     @pytest.mark.parametrize(("answers", "stored"), SECRET_PROMPTS)
     def test_a_secret_is_stored_beside_the_configuration(self, answers, stored, home):

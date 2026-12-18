@@ -196,7 +196,9 @@ def init_command(
 
     # Create service file
     service_file = Path(f"{service_name}.yaml")
-    if service_file.exists():
+    # is_symlink() first: exists() follows the link, and raises for one into
+    # a directory that cannot be searched (opensrm-wqzn).
+    if service_file.is_symlink() or service_file.exists():
         _report_existing_service_file(service_file)
         return 1
 
@@ -327,13 +329,18 @@ def _report_existing_service_file(service_file: Path) -> None:
 
     A symlink that does not resolve (its target is missing, or it loops) is
     named as one, because ``exists()`` is False for it and "already exists"
-    alone would not explain the refusal.
+    alone would not explain the refusal; so is one ``exists()`` cannot follow.
     """
     console.print()
-    if service_file.is_symlink() and not service_file.exists():
-        error(f"{service_file} already exists (a symbolic link that does not resolve)")
-    else:
-        error(f"{service_file} already exists")
+    detail = ""
+    if service_file.is_symlink():
+        try:
+            if not service_file.exists():
+                detail = " (a symbolic link that does not resolve)"
+        except OSError as e:
+            # its target's directory cannot be searched (opensrm-wqzn)
+            detail = f" (a symbolic link that cannot be followed: {e.strerror})"
+    error(f"{service_file} already exists{detail}")
     console.print("   [muted]Remove the existing file or choose a different service name[/muted]")
 
 

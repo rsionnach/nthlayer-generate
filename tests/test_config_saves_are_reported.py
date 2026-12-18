@@ -34,7 +34,7 @@ from nthlayer_generate.config.cli import (
     config_set_command,
 )
 from nthlayer_generate.config.integrations import IntegrationConfig
-from nthlayer_generate.config.loader import save_config
+from nthlayer_generate.config.loader import save_config, save_failure_reason
 
 
 def _home_config(home: Path, text: str) -> Path:
@@ -93,7 +93,7 @@ _SAVE_UNDER_A_FILE_SIZE_LIMIT = textwrap.dedent(
     """
     import resource, signal, sys
     from nthlayer_generate.config.integrations import IntegrationConfig
-    from nthlayer_generate.config.loader import save_config
+    from nthlayer_generate.config.loader import save_config, save_failure_reason
 
     signal.signal(signal.SIGXFSZ, signal.SIG_IGN)  # EFBIG instead of a kill
     resource.setrlimit(resource.RLIMIT_FSIZE, (64, 64))
@@ -232,6 +232,11 @@ class TestOrgIdIsAPositiveWholeNumber:
 
         assert config_set_command(self.KEY, largest + "0") == 1
 
+    def test_an_org_id_too_long_to_convert_is_refused(self, config_file):
+        """int() refuses past 4300 digits with a ValueError of its own."""
+        assert config_set_command(self.KEY, "1" * 5000) == 1
+        assert config_file.read_text(encoding="utf-8") == A_HAND_WRITTEN_CONFIG
+
     def test_a_positive_number_is_saved(self, config_file):
         assert config_set_command(self.KEY, "7") == 0
         saved = yaml.safe_load(config_file.read_text("utf-8"))
@@ -286,7 +291,14 @@ class TestAPathTheSaveCannotUseIsReportedAsOSError:
         assert path.read_text(encoding="utf-8") == A_HAND_WRITTEN_CONFIG
 
 
-def test_an_org_id_too_long_to_convert_is_refused(config_file):
-    """int() refuses past 4300 digits with a ValueError of its own."""
-    assert config_set_command("grafana.profiles.prod.org_id", "1" * 5000) == 1
-    assert config_file.read_text(encoding="utf-8") == A_HAND_WRITTEN_CONFIG
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (RecursionError("maximum recursion depth exceeded"), "nested too deeply to write"),
+        (RecursionError(), "nested too deeply to write"),
+        (OSError(errno.ENOSPC, "No space left on device"), "No space left on device"),
+        (OSError(), "OSError"),
+    ],
+)
+def test_a_save_failure_is_described_so_the_user_can_act(error, reason):
+    assert reason in save_failure_reason(error)

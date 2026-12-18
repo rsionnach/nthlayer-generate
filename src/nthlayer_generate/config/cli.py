@@ -27,6 +27,7 @@ from nthlayer_generate.config.loader import (
     get_config_path,
     load_config,
     save_config,
+    save_failure_reason,
 )
 from nthlayer_generate.config.secrets import (
     SecretBackend,
@@ -313,7 +314,7 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
     try:
         save_config(config)
     except (OSError, RecursionError) as e:
-        print(f"Could not save the configuration: {e or type(e).__name__}")
+        print(f"Could not save the configuration: {save_failure_reason(e)}")
         return 1
     print(f"Updated {key}")
     return 0
@@ -457,7 +458,7 @@ def config_init_command() -> int:
         save_config(config, config_path)
     except (OSError, RecursionError) as e:
         # RecursionError: a kept section nested too deeply to dump (opensrm-qc4c)
-        print(f"Could not save the configuration to {config_path}: {e or type(e).__name__}")
+        print(f"Could not save the configuration to {config_path}: {save_failure_reason(e)}")
         return 1
     
     print("=" * 60)

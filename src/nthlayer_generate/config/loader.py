@@ -374,6 +374,18 @@ class ConfigLoader:
         return {key: value for key, value in existing.items() if key not in owned}
 
 
+def save_failure_reason(e: OSError | RecursionError) -> str:
+    """Why a config save failed, in words a user can act on (opensrm-1xkb).
+
+    RecursionError comes from a kept section nested too deeply for the YAML
+    writer, and its own message says nothing about the file. An exception
+    object is always truthy, so the fallback is on its text, not on it.
+    """
+    if isinstance(e, RecursionError):
+        return "a section of the existing file is nested too deeply to write"
+    return str(e) or type(e).__name__
+
+
 def _replace_file(path: Path, text: str) -> None:
     """Write ``text`` to ``path`` whole or not at all (opensrm-qc4c).
 

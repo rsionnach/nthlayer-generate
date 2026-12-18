@@ -46,6 +46,7 @@ from nthlayer_generate.config.loader import (
     get_config_path,
     load_config,
     save_config,
+    save_failure_reason,
 )
 from nthlayer_generate.config.secrets import SecretModeError, SecretResolver, get_secret_resolver
 from nthlayer_generate.specs.names import is_valid_service_name
@@ -233,7 +234,7 @@ def _quick_setup() -> int:
         save_config(config, config_path)
     except (OSError, RecursionError) as e:
         # RecursionError: a kept section nested too deeply to dump (opensrm-qc4c)
-        error(f"Could not save configuration to {config_path}: {e or type(e).__name__}")
+        error(f"Could not save configuration to {config_path}: {save_failure_reason(e)}")
         _print_config_dir_hint(config_dir, config_path)
         return 1
     success(f"Configuration saved to: {config_path}")
@@ -252,6 +253,9 @@ def _print_config_dir_hint(config_dir: Path, config_path: Path) -> None:
 
 def _store_secret(resolver: SecretResolver, name: str, value: str) -> bool:
     """Store one secret; report a filesystem failure instead of raising it.
+
+    A secret that was written but whose file could not be set to 0600
+    (SecretModeError) is stored: setup warns and goes on (opensrm-820z).
 
     The file backend writes ``credentials.yaml`` beside the configuration, so
     an unwritable config directory fails here first (opensrm-mnzi).

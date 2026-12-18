@@ -198,6 +198,15 @@ def test_the_key_format_hint_names_settable_keys(key):
     _resolve_set_key(key)  # raises _ConfigSetError for a key that sets nothing
 
 
+def test_the_key_format_hint_prints_the_examples(capsys):
+    """The hint as printed, not only the constant behind it."""
+    assert config_set_command("nodot", "x") == 1
+
+    printed = capsys.readouterr().out.splitlines()
+    (hint,) = [line for line in printed if line.startswith("Use: section.key")]
+    assert all(example in hint for example in _KEY_EXAMPLES)
+
+
 @pytest.fixture
 def config_file(tmp_path, monkeypatch) -> Path:
     monkeypatch.chdir(tmp_path)
@@ -214,6 +223,14 @@ class TestOrgIdIsAPositiveWholeNumber:
     def test_a_refused_value_exits_1_and_leaves_the_file_alone(self, value, config_file):
         assert config_set_command(self.KEY, value) == 1
         assert config_file.read_text(encoding="utf-8") == A_HAND_WRITTEN_CONFIG
+
+    def test_the_largest_64_bit_id_is_saved_and_one_digit_more_refused(self, config_file):
+        largest = "9223372036854775807"  # 19 digits: Grafana org ids are int64
+        assert config_set_command(self.KEY, largest) == 0
+        saved = yaml.safe_load(config_file.read_text("utf-8"))
+        assert saved["grafana"]["profiles"]["prod"]["org_id"] == int(largest)
+
+        assert config_set_command(self.KEY, largest + "0") == 1
 
     def test_a_positive_number_is_saved(self, config_file):
         assert config_set_command(self.KEY, "7") == 0

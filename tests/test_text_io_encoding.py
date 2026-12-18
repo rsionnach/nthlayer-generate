@@ -123,6 +123,7 @@ FLAGGED = [
     pytest.param("os.fdopen(fd, 'w')\n", id="fdopen"),
     pytest.param("tempfile.NamedTemporaryFile('w')\n", id="text-temporary-file"),
     pytest.param("tempfile.NamedTemporaryFile(mode='w+')\n", id="text-temporary-file-keyword"),
+    pytest.param("tempfile.TemporaryFile('w')\n", id="text-unnamed-temporary-file"),
     pytest.param("open(p, mode)\n", id="mode-not-a-literal"),
     pytest.param("open(p, encoding=None)\n", id="encoding-none-is-the-locale"),
     pytest.param("io.open('db.yaml')\n", id="io-open-with-a-literal-path"),
@@ -138,6 +139,7 @@ ACCEPTED = [
     pytest.param("open(p, mode='ab')\n", 0, id="binary-mode-keyword"),
     pytest.param("os.open(p, flags)\n", 0, id="file-descriptor"),
     pytest.param("tempfile.NamedTemporaryFile()\n", 0, id="binary-temporary-file"),
+    pytest.param("tempfile.TemporaryFile()\n", 0, id="binary-unnamed-temporary-file"),
     pytest.param("webbrowser.open(url)\n", 0, id="not-a-file"),
 ]
 assert ACCEPTED

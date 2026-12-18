@@ -16,6 +16,7 @@ from nthlayer_common.manifest import ReliabilityManifest, SourceFormat
 from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.dashboards.builder_sdk import DashboardBuilderSDK
 from nthlayer_generate.dashboards.templates import get_template_or_none
+from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
 from nthlayer_generate.specs.context import service_context_from_manifest
 from nthlayer_generate.specs.helpers import dependency_technology
 from nthlayer_generate.specs.models import Resource, ServiceContext
@@ -128,6 +129,14 @@ class ManifestDashboardBuilder:
             }
             if indicator:
                 spec["indicator"] = indicator
+            # Read by the health panels (opensrm-svrf): a judgment SLO counts
+            # decisions, not HTTP requests, and an SLO with its own good/bad
+            # and total queries reads its own metrics, even when (bad + total)
+            # nthlayer-common composes no indicator query for it.
+            if slo.is_judgment_slo():
+                spec["judgment_type"] = slo.judgment_type
+            if has_own_queries(slo):
+                spec["own_queries"] = True
 
             resources.append(
                 Resource(

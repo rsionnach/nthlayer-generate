@@ -991,3 +991,224 @@ class TestValidatePanels:
 
         # Validation is intentionally minimal in _validate_panels
         assert result == mock_panels
+
+
+# opensrm-svrf: a service type with no health template of its own (ai-gate here)
+# used to fall back to the HTTP template, so the overview showed Request Rate,
+# Error Rate and p95 latency over http_* series the service never emits. The SLO
+# query below is the front door's demo/specs/r5-gate.yaml `outcomes` SLO
+# (an ai-gate that emits only nthlayer_* decision/outcome counters).
+R5_GATE_OUTCOMES_QUERY = (
+    "1 - (\n"
+    '  (sum(nthlayer_outcomes_total{service="r5-gate",outcome_value="incorrect"}) or vector(0))\n'
+    '  / clamp_min(sum(nthlayer_decisions_total{service="r5-gate",decision_type="gate",'
+    'decision_value="pass"}), 1)\n'
+    ")"
+)
+
+
+def _ai_gate_context() -> ServiceContext:
+    return ServiceContext(name="r5-gate", team="nthlayer", tier="standard", type="ai-gate")
+
+
+def _own_query_slo() -> Resource:
+    return Resource(
+        kind="SLO",
+        name="outcomes",
+        spec={
+            "name": "outcomes",
+            "objective": 95,
+            "window": "30d",
+            "indicator": {"query": R5_GATE_OUTCOMES_QUERY},
+        },
+    )
+
+
+def _panel_exprs(dashboard: dict) -> list[str]:
+    dash = dashboard.get("dashboard", dashboard)
+    return [t.get("expr", "") for p in dash["panels"] for t in p.get("targets", [])]
+
+
+def _panel_titles(dashboard: dict) -> list[str]:
+    dash = dashboard.get("dashboard", dashboard)
+    return [p.get("title") for p in dash["panels"]]
+
+
+class TestHttpHealthPanelsNeedHttpData:
+    """HTTP health panels appear only where there is HTTP data for them (opensrm-svrf)."""
+
+    @pytest.mark.parametrize("use_intent_templates", [True, False])
+    def test_ai_gate_with_own_query_slo_gets_no_http_panels(self, use_intent_templates):
+        builder = DashboardBuilderSDK(
+            service_context=_ai_gate_context(),
+            resources=[_own_query_slo()],
+            use_intent_templates=use_intent_templates,
+        )
+        dashboard = builder.build()
+        titles = _panel_titles(dashboard)
+        assert "outcomes" in titles  # non-vacuous: the SLO panel is still built
+        assert not any("http_" in expr for expr in _panel_exprs(dashboard))
+        assert "Service Health" not in titles
+        assert builder._build_health_panels() == []
+
+    @pytest.mark.parametrize("use_intent_templates", [True, False])
+    def test_ai_gate_with_canned_slo_keeps_http_panels(self, use_intent_templates, slo_resource):
+        """A canned SLO with no query of its own is charted over http_requests_total,
+        so the service declares HTTP traffic and the health panels have data."""
+        builder = DashboardBuilderSDK(
+            service_context=_ai_gate_context(),
+            resources=[slo_resource],
+            use_intent_templates=use_intent_templates,
+        )
+        dashboard = builder.build()
+        titles = _panel_titles(dashboard)
+        assert "Service Health" in titles
+        assert "Request Rate" in titles
+
+    def test_ai_gate_with_no_slos_gets_no_http_panels(self):
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[])
+        assert builder._build_health_panels() == []
+
+    @pytest.mark.parametrize("use_intent_templates", [True, False])
+    def test_api_service_keeps_http_panels_with_own_query_slo(
+        self, api_context, use_intent_templates
+    ):
+        """An HTTP service type serves HTTP by declaration, whatever its SLO queries."""
+        builder = DashboardBuilderSDK(
+            service_context=api_context,
+            resources=[_own_query_slo()],
+            use_intent_templates=use_intent_templates,
+        )
+        titles = _panel_titles(builder.build())
+        assert "Service Health" in titles
+        assert "Request Rate" in titles
+
+
+def test_ai_gate_with_only_judgment_slos_gets_no_http_panels(tmp_path):
+    """A judgment SLO reads nthlayer_* decision counters, not HTTP (opensrm-svrf).
+
+    The manifest is the spec's own v2 ai-gate example with its classical
+    spec.slo removed and its inline judgment_slo items kept (the $ref items
+    resolve only beside the example, not from tmp_path).
+    """
+    import yaml
+    from golden._corpus import V2_EXAMPLES
+    from nthlayer_common.manifest import load_manifest
+
+    from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
+
+    source = V2_EXAMPLES / "services" / "ai-gate.yaml"
+    doc = yaml.safe_load(source.read_text())
+    assert doc["spec"].pop("slo")  # non-vacuous: the example has classical SLOs to remove
+    doc["spec"]["judgment_slo"] = [j for j in doc["spec"]["judgment_slo"] if "$ref" not in j]
+    assert doc["spec"]["judgment_slo"]
+    path = tmp_path / "ai-gate.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    manifest = load_manifest(str(path), suppress_deprecation_warning=True)
+    assert manifest.slos and all(s.is_judgment_slo() for s in manifest.slos)
+
+    titles = _panel_titles(ManifestDashboardBuilder(manifest).build())
+    assert "Service Health" not in titles
+    assert "Request Rate" not in titles
+
+
+@pytest.mark.parametrize("numerator", ["good", "bad"])
+def test_batch_with_own_ratio_queries_gets_no_http_panels(tmp_path, numerator):
+    """An own-query SLO counts as the service's own data, whichever OpenSLO
+    ratioMetric numerator it uses (opensrm-svrf). nthlayer-common composes
+    no indicator_query for bad + total, so the bad form is the case that
+    reaches the builder with no query in its spec.
+
+    The manifest is the spec's v2 batch example plus one inline OpenSLO SLO
+    (ratioMetric: total and good or bad, per the openslo/v1 schema) over
+    batch-job counters.
+    """
+    import yaml
+    from golden._corpus import V2_EXAMPLES
+    from nthlayer_common.manifest import load_manifest
+
+    from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
+    from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
+
+    doc = yaml.safe_load((V2_EXAMPLES / "services" / "batch.yaml").read_text())
+    service = doc["spec"]["service"]["name"]
+    source = {
+        "good": f'sum(rate(jobs_succeeded_total{{service="{service}"}}[5m]))',
+        "bad": f'sum(rate(jobs_failed_total{{service="{service}"}}[5m]))',
+    }[numerator]
+    doc["spec"]["slo"] = [
+        {
+            "apiVersion": "openslo/v1",
+            "kind": "SLO",
+            "metadata": {"name": "job-success"},
+            "spec": {
+                "service": service,
+                "indicator": {
+                    "metadata": {"name": "job-success"},
+                    "spec": {
+                        "ratioMetric": {
+                            "counter": True,
+                            numerator: {
+                                "metricSource": {"type": "Prometheus", "spec": {"query": source}}
+                            },
+                            "total": {
+                                "metricSource": {
+                                    "type": "Prometheus",
+                                    "spec": {
+                                        "query": f'sum(rate(jobs_total{{service="{service}"}}[5m]))'
+                                    },
+                                }
+                            },
+                        }
+                    },
+                },
+                "timeWindow": [{"duration": "30d", "isRolling": True}],
+                "objectives": [{"target": 0.99}],
+            },
+        }
+    ]
+    path = tmp_path / "batch.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    manifest = load_manifest(str(path), suppress_deprecation_warning=True)
+    (slo,) = manifest.slos
+    assert has_own_queries(slo)  # non-vacuous: the SLO brings its own queries
+
+    titles = _panel_titles(ManifestDashboardBuilder(manifest).build())
+    assert "Service Health" not in titles
+    assert "Request Rate" not in titles
+
+
+class TestOwnQueryLookupDecidesHttpPanels:
+    """Every place an SLO's own query is read from counts (opensrm-svrf).
+
+    DashboardBuilderSDK takes resources from callers other than the manifest
+    builder, with the query at spec.query or as an attribute of an object
+    spec; an ai-gate whose SLO brings its own query there gets no HTTP panels.
+    """
+
+    def test_top_level_spec_query(self):
+        resource = Resource(
+            kind="SLO",
+            name="outcomes",
+            spec={"name": "outcomes", "objective": 95, "query": R5_GATE_OUTCOMES_QUERY},
+        )
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
+        assert builder._build_health_panels() == []
+
+    def test_object_spec_query(self):
+        from types import SimpleNamespace
+
+        spec = SimpleNamespace(name="outcomes", target=95, query=R5_GATE_OUTCOMES_QUERY)
+        resource = Resource(kind="SLO", name="outcomes", spec=spec)
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
+        assert builder._build_health_panels() == []
+
+    def test_object_spec_without_query_is_http(self):
+        """Non-vacuous: the same object spec with no query is charted over HTTP."""
+        from types import SimpleNamespace
+
+        spec = SimpleNamespace(name="availability", target=99.9, query="")
+        resource = Resource(kind="SLO", name="availability", spec=spec)
+        builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
+        assert builder._build_health_panels() != []
+

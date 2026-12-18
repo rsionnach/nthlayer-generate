@@ -307,9 +307,17 @@ def test_service_placeholders_are_substituted(tmp_path: Path):
 def test_own_queries_win_over_the_canned_latency_budget(tmp_path: Path):
     manifest = _v2(tmp_path, _V2_GOOD_TOTAL_LATENCY)
     records = {r.record for r in _rules(manifest) if r.labels.get("slo") == "checkout-latency-p99"}
-    assert {"slo:latency:ratio", "slo:sli_good:rate", "slo:sli_total:rate", "slo:sli:ratio"} <= (
-        records
-    )
+    assert {"slo:sli_good:rate", "slo:sli_total:rate", "slo:sli:ratio"} <= records
+    # opensrm-lkfh (Rob, 2026-12-18): the good query holds the SLO's bound, so
+    # no rule is synthesized from a threshold beside it; the bound is written
+    # once and cannot drift.
+    assert not {r for r in records if r.startswith("slo:latency")}, records
+    # The percentiles hold no bound, and workers' correlate reads p99: kept.
+    assert {
+        "slo:http_request_duration_seconds:p50",
+        "slo:http_request_duration_seconds:p95",
+        "slo:http_request_duration_seconds:p99",
+    } <= records
     (budget,) = _budgets(manifest)["checkout-latency-p99"]
     assert budget.expr == _budget_expr(
         _sel("slo:sli:ratio", "checkout-api", "checkout-latency-p99"), 99.0

@@ -52,7 +52,8 @@
     `_budget_skip_reason` refusing unusable objectives and guessed latency
     bounds. An SLO's own good/total queries are recorded as
     `slo:sli_good:rate` / `slo:sli_total:rate` and summed into `slo:sli:ratio`
-    (opensrm-zo0o)
+    (opensrm-zo0o); a latency SLO with its own queries skips the canned
+    `slo:latency*` rules and keeps only the percentile records (opensrm-lkfh)
 - `core/placeholders.py` — `${service}`-style placeholder substitution shared
   by the Sloth generator and the recording-rule builder
 - `core/slo_kind.py` — `slo_kind`: the rule family an SLO dispatches to, shared

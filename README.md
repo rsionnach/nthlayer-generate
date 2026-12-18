@@ -153,7 +153,10 @@ incorrect over correct-or-incorrect `nthlayer_outcomes_total`, so pending and
 ceiling on that rate, one minus the declared floor:
 `desired_outcome_rate: 0.9` gives `target="0.1"`. An outcomes SLO that declares
 its own indicator query (srm/v1) is measured by that query and gets no
-`ai_gate:outcomes:ratio`.
+`ai_gate:outcomes:ratio`. Every other outcomes SLO also gains a NotEvaluable
+alert on the record, which fires while the window holds no `correct` or
+`incorrect` outcome (`nthlayer_outcomes_total` not yet emitted, or only
+`indeterminate` ones).
 
 **A query or alert that selects on the old value no longer matches**: change
 `target="95.0"` to `target="0.05"`, or stop selecting on `target`. Nothing in

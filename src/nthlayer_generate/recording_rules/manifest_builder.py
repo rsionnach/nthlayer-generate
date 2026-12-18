@@ -3,7 +3,7 @@
 This module provides recording rule generation for:
 - Standard SLOs (availability, latency, error_rate, throughput), with an
   error budget for each request-ratio SLO (opensrm-zo0o)
-- AI Gate judgment SLOs (reversal_rate, high_confidence_failure)
+- AI Gate judgment SLOs (reversal_rate, high_confidence_failure, outcomes)
 - AI Gate judgment thresholds (calibration, feedback_latency), from nthlayer-common's
   JudgmentThreshold (opensrm-wo62.1, spec §5.3)
 
@@ -11,12 +11,11 @@ Zero traffic (opensrm-r0bx, Rob 2026-11-25): every ratio written here is
 ABSENT when its denominator is zero or missing, because the expression says
 so: the denominator is filtered with ``> 0`` (``_ratio``). A ratio is never
 NaN, and never a made-up 0 or 1. With a positive denominator, a numerator
-that has no series counts as zero (``_or_zero``). reversal_rate takes the
-same two shapes from nthlayer-common's judgment ratio contract
-(``judgment_ratio_terms``, ``guarded_ratio``, opensrm-wo62.3), so its rules
-are the expression workers' measure queries, and so does outcomes
-(opensrm-90xp); ``_ratio`` without ``on`` is
-``guarded_ratio``. The alerts generator
+that has no series counts as zero (``_or_zero``). reversal_rate and
+outcomes (opensrm-90xp) take the same two shapes from nthlayer-common's
+judgment ratio contract (``judgment_ratio_terms``, ``guarded_ratio``,
+opensrm-wo62.3), so their rules are the expressions workers' measure
+queries use; ``_ratio`` without ``on`` is ``guarded_ratio``. The alerts generator
 writes one NotEvaluable alert per SLO whose value a rule here records
 (``slo_value_series``: the ratios, and throughput compliance), so the
 silence is visible.

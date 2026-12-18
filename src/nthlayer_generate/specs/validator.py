@@ -264,6 +264,8 @@ def validate_service_file(
         try:
             warnings.extend(manifest.validate_contracts())
             if contract_registry is not None:
+                # Files that did not load, and the one "could not tell" line
+                # for files the scan could not classify (opensrm-3435).
                 warnings.extend(unloaded_registry_file_warnings(contract_registry))
                 warnings.extend(validate_dependency_expectations(manifest, contract_registry))
                 warnings.extend(validate_transitive_feasibility(manifest, contract_registry))

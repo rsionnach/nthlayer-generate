@@ -20,6 +20,7 @@ def could_not_tell_line(paths: Sequence[Path]) -> str | None:
     noun = "file" if len(paths) == 1 else "files"
     names = ", ".join(str(p) for p in paths)
     return (
-        f"could not tell: {len(paths)} {noun} (unreadable, or YAML that does not parse "
-        f"though it names an OpenSRM format): {names}"
+        f"could not tell: {len(paths)} {noun} (unreadable, or YAML that does not decode or "
+        f"parse though it names an OpenSRM format; fix it, or name a manifest "
+        f"<service>.reliability.yaml to see its own load error): {names}"
     )

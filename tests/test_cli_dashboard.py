@@ -362,9 +362,8 @@ service:
 
 # Malformed legacy resource specs: common's loader raised a bare AttributeError
 # on each until 5.12.1 (opensrm-wo62.4.10) and now raises a ManifestLoadError
-# naming the resource, which the command reports (the AttributeError catch went
-# in opensrm-wo62.4.29). What the
-# legacy path did at 88057bb, probed:
+# naming the resource, which the command reports. The AttributeError catch was
+# removed in opensrm-wo62.4.29. What the legacy path did at 88057bb, probed:
 # - dependencies-spec-str: ignored the spec and exited 0. Exit 1 is now
 #   stricter, from common's loader, not from any rule of the legacy format.
 # - databases-not-a-list, database-entry-str: rejected, exit 1.

@@ -74,6 +74,8 @@ nthlayer alerts evaluate --path services/ \
   --prometheus-url http://prometheus:9090
 ```
 
+YAML files that are not manifests are skipped. Files whose kind cannot be told (unreadable, or YAML that does not decode or parse but names an OpenSRM format) are listed in one `Warning: could not tell: N files` line on stderr, so `--format json` output stays parseable.
+
 ### alerts show
 
 Display the effective alert rules for a service — both explicitly defined rules and auto-generated rules based on service tier.

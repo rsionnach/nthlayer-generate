@@ -1230,6 +1230,10 @@ class TestWizardNameIsNotImplicitlyRetyped:
     def test_the_resolvable_table_is_not_empty(self):
         assert self.RESOLVABLE
 
+    def test_the_promql_names_cover_every_resolvable_name(self):
+        """PROMQL_NAMES is written out by hand; it must not drift from RESOLVABLE."""
+        assert set(self.RESOLVABLE) < set(self.PROMQL_NAMES)
+
     def test_every_value_is_accepted_by_the_name_rule(self):
         """They matter only because the rule admits them."""
         from nthlayer_generate.specs.names import is_valid_service_name

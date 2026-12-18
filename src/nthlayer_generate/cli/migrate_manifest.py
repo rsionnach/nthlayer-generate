@@ -227,9 +227,11 @@ def migrate_manifest_command(
 
 
 _TIDY_DIGITS = 12
-"""Significant digits a migrated float keeps. A converted percentage
-(``pct / 100``, or ``1 - pct / 100`` for a ceiling) is off by under 1e-15
-relative, so 12 digits drop the binary noise and keep any value a manifest
+"""Decimal places, and significant digits, a migrated float keeps. A
+percentage converted to a ratio carries binary noise near 1e-16: relative
+for ``pct / 100``, absolute for a ceiling's ``1 - pct / 100`` (99.999 gives
+1.0000000000065512e-05). Rounding to 12 places removes the absolute noise,
+12 significant digits the relative noise, and both keep any value a manifest
 plausibly declares."""
 
 
@@ -238,11 +240,12 @@ def _tidy_floats(value: Any) -> Any:
 
     The v1 converters divide percentages by 100, which leaves binary noise
     (99.9 becomes 0.9990000000000001) in a file people read and commit.
-    Each float is rounded to ``_TIDY_DIGITS`` significant digits; ints,
+    Each float is rounded to ``_TIDY_DIGITS`` decimal places, then to as
+    many significant digits; ints,
     bools, strings and None are kept, and *value* is not changed.
     """
     if isinstance(value, float):
-        return float(f"{value:.{_TIDY_DIGITS}g}")
+        return float(f"{round(value, _TIDY_DIGITS):.{_TIDY_DIGITS}g}")
     if isinstance(value, dict):
         return {key: _tidy_floats(item) for key, item in value.items()}
     if isinstance(value, list):

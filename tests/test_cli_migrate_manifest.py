@@ -190,11 +190,9 @@ class TestMigratedTargetsHaveNoFloatNoise:
         return yaml.safe_load(src.read_text())["spec"]["slos"], yaml.safe_load(out.read_text())["spec"]
 
     @staticmethod
-    def _decimal(value) -> str:
-        """The shortest text of *value*, as a migrated manifest should hold it."""
-        from decimal import Decimal
-
-        return str(Decimal(value).normalize())
+    def _decimal(value) -> float:
+        """The float nearest the exact decimal *value*: what the manifest should hold."""
+        return float(value)
 
     @pytest.mark.parametrize("filename", ["payment-api.yaml", "fraud-detect.yaml"])
     def test_classical_target_is_the_percentage_over_100(self, tmp_path, filename: str):
@@ -205,7 +203,7 @@ class TestMigratedTargetsHaveNoFloatNoise:
         assert written, f"{filename}: no classical SLO written"
         for name, target in written.items():
             expected = self._decimal(Decimal(str(slos[name]["target"])) / 100)
-            assert repr(target) == expected, f"{filename} {name}: {target!r} != {expected}"
+            assert target == expected, f"{filename} {name}: {target!r} != {expected!r}"
 
     def test_reversal_rate_ceiling_is_one_minus_the_percentage(self, tmp_path):
         from decimal import Decimal
@@ -214,7 +212,29 @@ class TestMigratedTargetsHaveNoFloatNoise:
         (item,) = [j for j in spec["judgment_slo"] if j["judgment_type"] == "reversal_rate"]
         ceiling = item["target"]["maximum_reversal_rate"]
         expected = self._decimal(1 - Decimal(str(slos["reversal_rate"]["target"])) / 100)
-        assert repr(ceiling) == expected
+        assert ceiling == expected, f"{ceiling!r} != {expected!r}"
+
+    @pytest.mark.parametrize("percent", ["99.999", "99.9995", "99.9999"])
+    def test_small_ceiling_has_no_noise(self, tmp_path, percent: str):
+        """1 - pct / 100 carries ~1e-16 absolute error, which for a ceiling near
+        zero is large relative error: five or more nines must still come out clean."""
+        from decimal import Decimal
+
+        from nthlayer_generate.cli.migrate_manifest import migrate_manifest_command
+
+        doc = yaml.safe_load((DEMO_SPECS / "fraud-detect.yaml").read_text())
+        doc["spec"]["slos"]["reversal_rate"]["target"] = float(percent)
+        src = tmp_path / "fraud-detect.yaml"
+        src.write_text(yaml.safe_dump(doc))
+        out = tmp_path / "fraud-detect.v2.yaml"
+        assert migrate_manifest_command(str(src), output_path=str(out)) == 0
+        spec = yaml.safe_load(out.read_text())["spec"]
+        (item,) = [j for j in spec["judgment_slo"] if j["judgment_type"] == "reversal_rate"]
+        ceiling = item["target"]["maximum_reversal_rate"]
+        expected = self._decimal(1 - Decimal(percent) / 100)
+        assert ceiling == expected, f"{ceiling!r} != {expected!r}"
+        # Non-vacuous: the plain binary complement is noisy for this input.
+        assert 1 - float(percent) / 100.0 != expected
 
     def test_noisy_demo_values_are_present(self):
         """Non-vacuous: the fixtures hold percentages whose binary ratio is noisy."""

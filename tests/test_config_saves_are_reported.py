@@ -163,6 +163,18 @@ class TestAReplacedFileKeepsWhatItWas:
         saved = yaml.safe_load(real.read_text("utf-8"))
         assert saved["prometheus"] == IntegrationConfig.default().to_dict()["prometheus"]
 
+    def test_a_dangling_symlink_creates_its_target(self, tmp_path):
+        """Only a loop is refused: a link to a file not yet written is followed."""
+        real = tmp_path / "dotfiles" / "nthlayer.yaml"
+        real.parent.mkdir()
+        link = tmp_path / "config.yaml"
+        link.symlink_to(real)
+
+        save_config(IntegrationConfig.default(), link)
+
+        assert link.is_symlink()
+        assert yaml.safe_load(real.read_text("utf-8"))["prometheus"]
+
     def test_a_read_only_file_is_still_refused(self, tmp_path):
         """A replace would succeed where an in-place write did not; the
         read-only bit is the owner saying no, so it still refuses."""

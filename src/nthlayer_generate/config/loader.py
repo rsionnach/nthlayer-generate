@@ -391,8 +391,13 @@ def _replace_file(path: Path, text: str) -> None:
     """
     try:
         target = path.resolve()
-    except RuntimeError:  # a symlink loop, before Python 3.13 made it OSError
+    except RuntimeError:  # how 3.11 and 3.12 report a symlink loop
         raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(path)) from None
+    if path.is_symlink():
+        # 3.13+ resolve() a loop without raising; stat() raises ELOOP on every
+        # version. A dangling link is fine: its target is created.
+        with contextlib.suppress(FileNotFoundError):
+            os.stat(path)
     if target.exists():
         mode = stat.S_IMODE(target.stat().st_mode)
         if not os.access(target, os.W_OK):

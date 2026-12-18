@@ -36,6 +36,7 @@ import yaml
 from golden._corpus import OPENSRM
 
 from nthlayer_generate.alerts.loader import AlertTemplateLoader
+from nthlayer_generate.alerts.models import AlertRule
 from nthlayer_generate.cli.alerts import (
     alerts_evaluate_command,
     alerts_show_command,
@@ -412,6 +413,59 @@ def test_alerts_test_exit_code_follows_the_block(case: str, tmp_path: Path) -> N
     assert exit_code == ALERTS_TEST_EXIT[case]
 
 
+GENERATE_ALERTS_PAGE = REPO / "docs-site" / "commands" / "generate-alerts.md"
+DURATIONS_HEADING = "## Alert durations (`for`)"
+RAISE_SENTENCE = "Either way, a `for` of "
+
+
+def _documented_durations() -> tuple[dict[str, str], list[str], str]:
+    """From generate-alerts.md's "Alert durations (for)" section: the
+    for_duration defaults by key, the durations raised to a minimum, and
+    that minimum (opensrm-njrn)."""
+    text = GENERATE_ALERTS_PAGE.read_text(encoding="utf-8")
+    assert text.count(DURATIONS_HEADING) == 1, (
+        f"{GENERATE_ALERTS_PAGE}: no single {DURATIONS_HEADING!r}"
+    )
+    section = text.split(DURATIONS_HEADING, 1)[1].split("\n## ", 1)[0]
+    defaults: dict[str, str] = {}
+    for line in section.splitlines():
+        cells = (
+            [c.strip().strip("`") for c in line.strip("|").split("|")]
+            if line.startswith("| `")
+            else []
+        )
+        if cells and cells[0].startswith("for_duration."):
+            defaults[cells[0].removeprefix("for_duration.")] = cells[2]
+    assert section.count(RAISE_SENTENCE) == 1, "the raise rule sentence is missing or repeated"
+    rule = section.split(RAISE_SENTENCE, 1)[1].split("\n", 1)[0]
+    raised_from = rule.split(" (from", 1)[0].replace("`", "").split(" or ")
+    minimum = rule.split("is raised to `", 1)[1].split("`", 1)[0]
+    return defaults, raised_from, minimum
+
+
+DOCUMENTED_FOR_DEFAULTS, DOCUMENTED_RAISED_FROM, DOCUMENTED_MINIMUM_FOR = _documented_durations()
+# A parse that came out empty would make the checks below vacuous.
+assert set(DOCUMENTED_FOR_DEFAULTS) == {"page", "ticket"}
+assert DOCUMENTED_RAISED_FROM and DOCUMENTED_MINIMUM_FOR
+
+
+def test_for_duration_defaults_are_the_documented_ones() -> None:
+    fd = ForDuration()
+    assert {"page": fd.page, "ticket": fd.ticket} == DOCUMENTED_FOR_DEFAULTS
+
+
+# The page also names a template's empty ``for``; it is raised like the rest.
+RAISED_DURATIONS = [*DOCUMENTED_RAISED_FROM, ""]
+assert RAISED_DURATIONS
+
+
+@pytest.mark.parametrize("duration", RAISED_DURATIONS)
+def test_a_documented_zero_for_is_raised_to_the_documented_minimum(duration: str) -> None:
+    alert = AlertRule(name="ZeroFor", expr="up == 0", duration=duration, severity="critical")
+    fixed, _result = alert.validate_and_fix()
+    assert fixed.duration == DOCUMENTED_MINIMUM_FOR
+
+
 @pytest.mark.parametrize("case", sorted(ALERTING_CASES))
 def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Path) -> None:
     """for_duration overrides each alert's ``for`` by severity: page for
@@ -422,8 +476,9 @@ def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Pat
 
     Both rules, and the page/ticket defaults, are documented in
     docs-site/commands/generate-alerts.md, "Alert durations (for)"
-    (opensrm-njrn). The no-block case reads each template's own duration
-    from AlertTemplateLoader, as that section says it is kept."""
+    (opensrm-njrn), and read from there (_documented_durations). The
+    no-block case reads each template's own duration from
+    AlertTemplateLoader, as that section says it is kept."""
     config = ALERTING_CASES[case][3]
     generated = generate_alerts_from_manifest(load(ALERTING_CASES[case][0](tmp_path)), quiet=True)
     # SLONotEvaluable is not a template alert: for_duration never applies to
@@ -447,13 +502,14 @@ def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Pat
             for tech in {a.technology for a in alerts}
             for a in loader.load_technology(tech)
         }
-        assert {a.duration for a in alerts} - {"2m", "15m"}, (
+        assert {a.duration for a in alerts} - set(DOCUMENTED_FOR_DEFAULTS.values()), (
             "every template duration equals a for_duration default, so this case "
             "cannot tell 'no block' from 'block without for_duration'"
         )
         for alert in alerts:
             own = template[(alert.technology, alert.name)]
-            assert alert.duration == ("1m" if own == "0m" else own), alert.name
+            raised = own in DOCUMENTED_RAISED_FROM
+            assert alert.duration == (DOCUMENTED_MINIMUM_FOR if raised else own), alert.name
 
 
 # --- malformed: fails where it is used, at every use site --------------------

@@ -22,6 +22,7 @@ Recording rules pre-aggregate metrics so dashboards load in milliseconds instead
 | `--env, --environment ENV` | Environment name (dev, staging, prod) |
 | `--auto-env` | Auto-detect environment from CI/CD context |
 | `--dry-run` | Print YAML without writing file |
+| `--verbose, -v` | Log info events on stderr, such as `error budget skipped` with its `reason` for an SLO that gets no budget |
 
 ## Examples
 

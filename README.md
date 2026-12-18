@@ -335,7 +335,8 @@ ratio rules are still written. A budget is skipped when:
   budget, at the declared bound, from nthlayer-common 5.23.0 on.
 
 Skips are logged at info level as `error budget skipped`, with a `reason`.
-Run with `-v` to see them (they were logged at debug before opensrm-5ojq).
+Run `generate-recording-rules`, `plan` or `apply` with `-v` to see them (they
+were logged at debug before opensrm-5ojq).
 
 ## ⚠️ Upgrading to 4.0.0: the legacy `parse_service_file` API is removed
 

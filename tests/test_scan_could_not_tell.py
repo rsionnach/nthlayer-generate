@@ -86,7 +86,8 @@ assert UNCLASSIFIABLE
 def registry_dir(tmp_path: Path):
     yield tmp_path
     for path in tmp_path.iterdir():
-        path.chmod(0o644)  # so pytest can remove the mode-0 file
+        if path.is_file() and not path.is_symlink():
+            path.chmod(0o644)  # so pytest can remove the mode-0 file
 
 
 # --- validate --registry-dir --------------------------------------------------
@@ -120,6 +121,23 @@ def test_the_same_broken_yaml_without_a_marker_is_not_reported(registry_dir: Pat
     registry = ContractRegistry.from_directory(registry_dir)
     assert registry.unclassified == []
     assert unloaded_registry_file_warnings(registry) == []
+
+
+def test_a_directory_named_like_yaml_is_not_reported(registry_dir: Path) -> None:
+    # common answers UNREADABLE for it (reading a directory is an OSError),
+    # but it is not a file that could be a manifest.
+    consumer = _consumer(registry_dir)
+    (registry_dir / "charts.yaml").mkdir()
+    registry = ContractRegistry.from_directory(registry_dir)
+    assert registry.unclassified == []
+    assert validate_command(str(consumer), registry_dir=str(registry_dir), strict=True) == 0
+
+
+def test_a_dangling_symlink_is_still_reported(registry_dir: Path) -> None:
+    _consumer(registry_dir)
+    link = registry_dir / "moved-provider.yaml"
+    link.symlink_to(registry_dir / "gone.yaml")
+    assert ContractRegistry.from_directory(registry_dir).unclassified == [link]
 
 
 @pytest.mark.parametrize("make", UNCLASSIFIABLE)
@@ -166,6 +184,15 @@ def test_alerts_evaluate_reports_them_on_stderr_and_keeps_json_clean(
     out, err = capsys.readouterr()
     assert [r["service"] for r in json.loads(out)] == ["payment-api"]
     assert err == f"Warning: {could_not_tell_line(paths)}\n"
+
+
+def test_alerts_evaluate_skips_a_directory_named_like_yaml(registry_dir: Path, capsys) -> None:
+    _consumer(registry_dir)
+    (registry_dir / "charts.yaml").mkdir()
+    alerts_evaluate_command(
+        "", dry_run=True, no_notify=True, output_format="json", path=str(registry_dir)
+    )
+    assert capsys.readouterr().err == ""
 
 
 def test_alerts_evaluate_says_nothing_when_every_file_is_classified(

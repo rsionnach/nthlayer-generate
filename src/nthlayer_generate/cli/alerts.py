@@ -189,8 +189,10 @@ def _evaluate_directory(pipeline: object, dir_path: str) -> list:
     for yaml_file in sorted(p.glob("*.yaml")) + sorted(p.glob("*.yml")):
         kind = classify_manifest_file(yaml_file)
         if kind is ManifestFileKind.UNREADABLE:
-            # Reported once below, after the scan (opensrm-3435).
-            unclassified.append(yaml_file)
+            # Reported once below, after the scan (opensrm-3435); a directory
+            # named like YAML is not a file, and is skipped.
+            if not yaml_file.is_dir():
+                unclassified.append(yaml_file)
             continue
         if kind is not ManifestFileKind.MANIFEST:
             continue

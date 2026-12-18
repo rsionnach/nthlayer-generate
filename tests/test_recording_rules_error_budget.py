@@ -555,3 +555,27 @@ def test_a_skipped_budget_is_logged_at_info(tmp_path: Path, snippet: str, slo: s
     skips = [e for e in logs if e["event"] == "error budget skipped" and e["slo"] == slo]
     assert skips, logs
     assert {(e["log_level"], e["reason"]) for e in skips} == {("info", reason)}
+
+
+@pytest.mark.parametrize(("argv_tail", "level"), [(["-v"], "INFO"), ([], "WARNING")])
+def test_generate_recording_rules_takes_verbose(argv_tail: list[str], level: str):
+    """-v is how an operator sees a skipped budget on the command that writes
+    the budgets (opensrm-5ojq); without it the CLI logs warnings only."""
+    import logging
+    from unittest.mock import patch
+
+    from nthlayer_generate.demo import main
+
+    example = SERVICES / "payment-api.yaml"
+    with (
+        patch("nthlayer_generate.demo.structlog.is_configured", return_value=False),
+        patch("nthlayer_generate.demo.configure_logging") as configure,
+        patch(
+            "nthlayer_generate.cli.recording_rules.generate_recording_rules_command",
+            return_value=0,
+        ),
+        pytest.raises(SystemExit) as exited,
+    ):
+        main(["generate-recording-rules", str(example), "--dry-run", *argv_tail])
+    assert exited.value.code == 0
+    configure.assert_called_once_with(getattr(logging, level))

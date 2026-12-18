@@ -150,7 +150,11 @@ class ContractRegistry:
             for file_path in sorted(path.rglob(pattern)):
                 kind = classify_manifest_file(file_path)
                 if kind is ManifestFileKind.UNREADABLE:
-                    registry._unclassified.append(file_path)
+                    # A directory named like YAML is not a file at all. (One
+                    # named like a manifest is MANIFEST by name, and its load
+                    # error is reported below, as before.)
+                    if not file_path.is_dir():
+                        registry._unclassified.append(file_path)
                     continue
                 if kind is not ManifestFileKind.MANIFEST:
                     continue

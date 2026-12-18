@@ -20,6 +20,8 @@ The `migrate` command converts legacy flat-YAML service specifications to the Op
 
 If the input file is already in OpenSRM format, the command reports this and exits cleanly.
 
+To convert an `srm/v1` or `opensrm/v1` manifest to `opensrm.nthlayer.io/v2`, use [nthlayer migrate-manifest](migrate-manifest.md).
+
 ## Exit Codes
 
 | Code | Meaning |

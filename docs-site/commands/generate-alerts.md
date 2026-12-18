@@ -119,6 +119,26 @@ Alert severity is adjusted based on service tier:
 | Tier 2 (Standard) | > 1% | > 500ms |
 | Tier 3 (Low) | > 5% | > 1s |
 
+## Alert durations (`for`)
+
+<!-- tests/test_manifest_switch_blind_spots.py reads the defaults table and the raise-to-minimum sentence below: keep their shape. -->
+
+How long an alert's condition must hold before it fires depends on whether the manifest has an alerting block:
+
+- **No alerting block** (or an empty one): each alert keeps the `for` of the technology template it comes from.
+- **An alerting block:** `for_duration` sets the `for` of every template alert by severity. `page` applies to `critical` alerts and `ticket` to every other severity. Either key left out takes its default:
+
+| Key | Applies to | Default |
+|-----|------------|---------|
+| `for_duration.page` | `critical` alerts | `2m` |
+| `for_duration.ticket` | every other severity | `15m` |
+
+A key set to an empty value or `null` overrides nothing: those alerts keep their template's `for`.
+
+Either way, a `for` of `0m` or `0s` (from a template or from `for_duration`), or a template's empty `for`, is raised to `1m`, so a single bad scrape cannot page.
+
+`SLONotEvaluable` (below) is not a template alert and is never changed by `for_duration`.
+
 ## SLO not evaluable
 
 Every SLO that `generate-recording-rules` records a value for gets one

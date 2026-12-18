@@ -36,6 +36,7 @@ import yaml
 from golden._corpus import OPENSRM
 
 from nthlayer_generate.alerts.loader import AlertTemplateLoader
+from nthlayer_generate.alerts.models import AlertRule
 from nthlayer_generate.cli.alerts import (
     alerts_evaluate_command,
     alerts_show_command,
@@ -51,11 +52,11 @@ from nthlayer_generate.generators.slo_not_evaluable_alerts import (
 from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
 from nthlayer_generate.slos.pipeline import AlertPipeline
 from nthlayer_generate.specs.alerting import (
-    TIER_DEFAULT_RULES,
     AlertChannels,
     AlertingConfig,
     ForDuration,
     SpecAlertRule,
+    resolve_effective_rules,
 )
 from nthlayer_generate.specs.contracts import (
     ContractRegistry,
@@ -274,27 +275,66 @@ ALERTING_CASES: dict[str, tuple[Any, str, list[str], AlertingConfig | None]] = {
 }
 
 
+ALERTS_PAGE = REPO / "docs-site" / "commands" / "alerts.md"
+TIER_TABLE_HEADING = "#### Tier default rules"
+TIER_TABLE_HEADER = "| Tier | Rule | Type | Threshold | Severity |"
+
+
+def _documented_tier_defaults() -> dict[str, list[tuple[str, str, float, str]]]:
+    """The "Tier default rules" table of docs-site/commands/alerts.md, by tier:
+    (rule name, type, threshold, severity) in the table's order."""
+    text = ALERTS_PAGE.read_text(encoding="utf-8")
+    assert text.count(TIER_TABLE_HEADING) == 1, f"{ALERTS_PAGE}: no single {TIER_TABLE_HEADING!r}"
+    section = text.split(TIER_TABLE_HEADING, 1)[1]
+    lines = section[section.index(TIER_TABLE_HEADER) :].splitlines()
+    table: dict[str, list[tuple[str, str, float, str]]] = {}
+    for line in lines[2:]:  # past the header and its |---| separator
+        if not line.startswith("|"):
+            break
+        tier, rule, rule_type, threshold, severity = (
+            cell.strip() for cell in line.strip("|").split("|")
+        )
+        table.setdefault(tier, []).append(
+            (rule.strip("`"), rule_type.strip("`"), float(threshold), severity)
+        )
+    return table
+
+
+DOCUMENTED_TIER_DEFAULTS = _documented_tier_defaults()
+# An empty or partial parse would make the missing-block expectation vacuous.
+assert set(DOCUMENTED_TIER_DEFAULTS) == {"critical", "high", "standard", "low"}
+
+
+DOCUMENTED_TIERS = sorted(DOCUMENTED_TIER_DEFAULTS)
+assert DOCUMENTED_TIERS
+
+
+@pytest.mark.parametrize("tier", DOCUMENTED_TIERS)
+def test_each_tier_gets_the_documented_default_rules(tier: str) -> None:
+    # The alerting cases below cover only the critical tier; this pins every
+    # row of the documented table against what generate puts in force.
+    rules = resolve_effective_rules(AlertingConfig(), tier, ["availability"])
+    assert [(r.name, r.type, r.threshold, r.severity) for r in rules] == DOCUMENTED_TIER_DEFAULTS[
+        tier
+    ]
+    assert {r.slo for r in rules} == {"availability"}
+
+
 def _expected_effective_rules(case: str) -> Counter[tuple[str, str, float, str]]:
     """(name, slo, threshold, severity) of the rules that should be in force.
 
     Valid blocks: the explicit rules, a ``slo: "*"`` rule once per SLO
     (SpecAlertRule: "SLO name or '*' for all"), and nothing auto-generated
     because the block sets ``auto_rules: false``. Missing block: the tier's
-    auto-generated defaults for every SLO (docs-site/commands/alerts.md:
-    "auto-generated rules based on service tier"; TIER_DEFAULT_RULES is
-    their single definition).
-
-    PROVENANCE LIMIT: the tier-default table is not documented anywhere a
-    test could cite (alerts.md's example table shows rule names the code has
-    never used), so the missing-block expectation is read from
-    TIER_DEFAULT_RULES. It detects a change in what a missing block MEANS
-    across the switch, not a change to the defaults themselves.
+    default rules for every SLO, read from the "Tier default rules" table of
+    docs-site/commands/alerts.md (opensrm-njrn), so a change to the defaults
+    that the docs do not make fails here.
     """
     _fixture, tier, slos, config = ALERTING_CASES[case]
     if config is None:
         return Counter(
             (name, slo, threshold, severity)
-            for name, _type, threshold, severity in TIER_DEFAULT_RULES[tier]
+            for name, _type, threshold, severity in DOCUMENTED_TIER_DEFAULTS[tier]
             for slo in slos
         )
     out: Counter[tuple[str, str, float, str]] = Counter()
@@ -359,7 +399,7 @@ def test_alerts_evaluate_counts_the_rules_the_block_puts_in_force(
 #                 simulated burn rate is 80/50 = 1.6 (slos/pipeline.py
 #                 _calculate_budget, ">50% -> >1x"). Worst is warning, so 1.
 #   missing block the critical tier's defaults include a critical
-#                 budget_threshold at 0.75 (TIER_DEFAULT_RULES), which fires,
+#                 budget_threshold at 0.75 (alerts.md, Tier default rules), which fires,
 #                 so 2.
 # Matches the Checkpoint B goldens cli_alerts_test uat__payment-api (1) and
 # opensrm__api-critical.reliability (2).
@@ -373,18 +413,78 @@ def test_alerts_test_exit_code_follows_the_block(case: str, tmp_path: Path) -> N
     assert exit_code == ALERTS_TEST_EXIT[case]
 
 
+GENERATE_ALERTS_PAGE = REPO / "docs-site" / "commands" / "generate-alerts.md"
+DURATIONS_HEADING = "## Alert durations (`for`)"
+RAISE_SENTENCE = "Either way, a `for` of "
+EMPTY_FOR_CLAUSE = "or a template's empty `for`"
+
+
+def _documented_durations() -> tuple[dict[str, str], list[str], str]:
+    """From generate-alerts.md's "Alert durations (for)" section: the
+    for_duration defaults by key, the durations raised to a minimum, and
+    that minimum (opensrm-njrn)."""
+    text = GENERATE_ALERTS_PAGE.read_text(encoding="utf-8")
+    assert text.count(DURATIONS_HEADING) == 1, (
+        f"{GENERATE_ALERTS_PAGE}: no single {DURATIONS_HEADING!r}"
+    )
+    section = text.split(DURATIONS_HEADING, 1)[1].split("\n## ", 1)[0]
+    defaults: dict[str, str] = {}
+    for line in section.splitlines():
+        cells = (
+            [c.strip().strip("`") for c in line.strip("|").split("|")]
+            if line.startswith("| `")
+            else []
+        )
+        if cells and cells[0].startswith("for_duration."):
+            defaults[cells[0].removeprefix("for_duration.")] = cells[2]
+    assert section.count(RAISE_SENTENCE) == 1, "the raise rule sentence is missing or repeated"
+    rule = section.split(RAISE_SENTENCE, 1)[1].split("\n", 1)[0]
+    raised_from = rule.split(" (from", 1)[0].replace("`", "").split(" or ")
+    if EMPTY_FOR_CLAUSE in rule:
+        raised_from.append("")
+    minimum = rule.split("is raised to `", 1)[1].split("`", 1)[0]
+    return defaults, raised_from, minimum
+
+
+DOCUMENTED_FOR_DEFAULTS, DOCUMENTED_RAISED_FROM, DOCUMENTED_MINIMUM_FOR = _documented_durations()
+# A parse that came out empty would make the checks below vacuous.
+assert set(DOCUMENTED_FOR_DEFAULTS) == {"page", "ticket"}
+assert DOCUMENTED_RAISED_FROM and DOCUMENTED_MINIMUM_FOR
+
+
+def test_for_duration_defaults_are_the_documented_ones() -> None:
+    fd = ForDuration()
+    assert {"page": fd.page, "ticket": fd.ticket} == DOCUMENTED_FOR_DEFAULTS
+
+
+# Fixed candidates, checked both ways: each is raised exactly when the page
+# lists it, so the page can neither claim a value the code leaves alone nor
+# leave out one the code raises. "5m" stands for an ordinary duration.
+FOR_CANDIDATES = ["0m", "0s", "0h", "0", "", "5m"]
+assert set(DOCUMENTED_RAISED_FROM) <= set(FOR_CANDIDATES), DOCUMENTED_RAISED_FROM
+
+
+@pytest.mark.parametrize("duration", FOR_CANDIDATES)
+def test_a_for_is_raised_exactly_when_the_page_says(duration: str) -> None:
+    alert = AlertRule(name="ZeroFor", expr="up == 0", duration=duration, severity="critical")
+    fixed, _result = alert.validate_and_fix()
+    raised = fixed.duration == DOCUMENTED_MINIMUM_FOR and duration != DOCUMENTED_MINIMUM_FOR
+    assert raised == (duration in DOCUMENTED_RAISED_FROM), (duration, fixed.duration)
+
+
 @pytest.mark.parametrize("case", sorted(ALERTING_CASES))
 def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Path) -> None:
     """for_duration overrides each alert's ``for`` by severity: page for
     critical, ticket otherwise (docs/plans/2026-03-10-alert-for-budget-policy.md:
     "overrides AlertRule.duration by severity"). With no block, each alert
-    keeps its template's own duration — except a template ``for: 0m``, which
-    AlertRule.validate_and_fix documents raising to the 1m minimum.
+    keeps its template's own duration — except a zero or empty template
+    ``for``, which is raised to the 1m minimum.
 
-    PROVENANCE LIMIT (no-block case): the template durations and the 0m->1m
-    rule are read from AlertTemplateLoader and a src docstring; neither is in
-    user documentation. This detects the block's effect changing across the
-    switch, not a change to the templates or to that rule."""
+    Both rules, and the page/ticket defaults, are documented in
+    docs-site/commands/generate-alerts.md, "Alert durations (for)"
+    (opensrm-njrn), and read from there (_documented_durations). The
+    no-block case reads each template's own duration from
+    AlertTemplateLoader, as that section says it is kept."""
     config = ALERTING_CASES[case][3]
     generated = generate_alerts_from_manifest(load(ALERTING_CASES[case][0](tmp_path)), quiet=True)
     # SLONotEvaluable is not a template alert: for_duration never applies to
@@ -408,13 +508,14 @@ def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Pat
             for tech in {a.technology for a in alerts}
             for a in loader.load_technology(tech)
         }
-        assert {a.duration for a in alerts} - {"2m", "15m"}, (
+        assert {a.duration for a in alerts} - set(DOCUMENTED_FOR_DEFAULTS.values()), (
             "every template duration equals a for_duration default, so this case "
             "cannot tell 'no block' from 'block without for_duration'"
         )
         for alert in alerts:
             own = template[(alert.technology, alert.name)]
-            assert alert.duration == ("1m" if own == "0m" else own), alert.name
+            raised = own in DOCUMENTED_RAISED_FROM
+            assert alert.duration == (DOCUMENTED_MINIMUM_FOR if raised else own), alert.name
 
 
 # --- malformed: fails where it is used, at every use site --------------------

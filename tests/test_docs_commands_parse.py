@@ -78,6 +78,7 @@ PAGES_WITH_INVOCATIONS = (
     "docs-site/commands/identity.md",
     "docs-site/commands/index.md",
     "docs-site/commands/init.md",
+    "docs-site/commands/migrate-manifest.md",
     "docs-site/commands/migrate.md",
     "docs-site/commands/ownership.md",
     "docs-site/commands/recommend-metrics.md",
@@ -134,7 +135,9 @@ _JENKINS_SH = re.compile(r"""^sh\s+(['"])(.*)\1$""")
 _CI_PLACEHOLDER = re.compile(r"\$\{\{.*?\}\}|\$\((?:params|inputs|context|workspaces)\.[^)]*\)")
 
 # Shell keywords that may lead a command without being its argv[0].
-_SHELL_KEYWORDS = frozenset({"if", "then", "elif", "else", "do", "!", "time", "exec", "while", "until"})
+_SHELL_KEYWORDS = frozenset(
+    {"if", "then", "elif", "else", "do", "!", "time", "exec", "while", "until"}
+)
 
 # Characters that, in a punctuation token shlex emits (punctuation_chars=True),
 # end one command and start the next. shlex groups a run of them into one
@@ -189,7 +192,11 @@ def _fenced_blocks(text: str) -> list[tuple[int, list[str]]]:
         start = index
         while index < len(lines):
             closing = _FENCE_CLOSE.match(lines[index].rstrip("\r"))
-            if closing and closing.group(1)[0] == marker[0] and len(closing.group(1)) >= len(marker):
+            if (
+                closing
+                and closing.group(1)[0] == marker[0]
+                and len(closing.group(1)) >= len(marker)
+            ):
                 break
             index += 1
         blocks.append((start + 1, lines[start:index]))
@@ -389,7 +396,9 @@ def extract_invocations(
             if "nthlayer" not in stripped:
                 continue
             command, precommit_entry = _unwrap(stripped)
-            command = _CI_PLACEHOLDER.sub(PLACEHOLDER_ARG, _PLACEHOLDER.sub(PLACEHOLDER_ARG, command))
+            command = _CI_PLACEHOLDER.sub(
+                PLACEHOLDER_ARG, _PLACEHOLDER.sub(PLACEHOLDER_ARG, command)
+            )
             try:
                 argvs = _entry_point_argvs(command, line_no)
             except _LexError as exc:
@@ -484,7 +493,12 @@ def parse_error(argv: list[str], capsys: pytest.CaptureFixture[str]) -> str | No
             known = _all_option_strings()
             for token in argv:
                 flag = token.split("=", 1)[0]
-                if flag.startswith("-") and len(flag) > 1 and not flag[1:].isdigit() and flag not in known:
+                if (
+                    flag.startswith("-")
+                    and len(flag) > 1
+                    and not flag[1:].isdigit()
+                    and flag not in known
+                ):
                     return f"{flag}: no subcommand accepts this option"
             return None
         lines = stderr.strip().splitlines()
@@ -492,14 +506,22 @@ def parse_error(argv: list[str], capsys: pytest.CaptureFixture[str]) -> str | No
     return None
 
 
-@pytest.mark.parametrize(
-    "argv",
-    [pytest.param(argv, id=f"{page}:{line_no}") for page, line_no, argv in INVOCATIONS]
+DOCUMENTED_INVOCATION_CASES = [
+    pytest.param(argv, id=f"{page}:{line_no}") for page, line_no, argv in INVOCATIONS
+] + [
     # A line shlex cannot tokenise fails as its own case, named by page:line,
     # instead of erroring every test in this module at import.
-    + [pytest.param(message, id=f"{page}:{line_no}") for page, line_no, message in UNLEXABLE],
-)
-def test_documented_invocation_parses(argv: list[str] | str, capsys: pytest.CaptureFixture[str]) -> None:
+    pytest.param(message, id=f"{page}:{line_no}")
+    for page, line_no, message in UNLEXABLE
+]
+# An empty list would skip the test below rather than fail it.
+assert DOCUMENTED_INVOCATION_CASES
+
+
+@pytest.mark.parametrize("argv", DOCUMENTED_INVOCATION_CASES)
+def test_documented_invocation_parses(
+    argv: list[str] | str, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert not isinstance(argv, str), argv
     error = parse_error(argv, capsys)
     assert error is None, f"`nthlayer {shlex.join(argv)}` is rejected by the parser: {error}"
@@ -619,7 +641,7 @@ class TestExtraction:
                 "        entry: nthlayer validate-spec services/",
                 "        pass_filenames: false",
                 "      - id: loop",
-                "        entry: bash -c 'for f in \"$@\"; do nthlayer apply \"$f\" --lint || exit 1; done' --",
+                '        entry: bash -c \'for f in "$@"; do nthlayer apply "$f" --lint || exit 1; done\' --',
                 "        language: system",
                 "```",
             ]
@@ -700,9 +722,11 @@ class TestExtraction:
     # Current behaviour, pinned: CRLF pages extract exactly like LF pages.
     def test_crlf_matches_lf(self) -> None:
         lf = "```bash\nnthlayer plan svc.yaml \\\n  --env prod\n```\n"
-        assert extract_invocations(lf.replace("\n", "\r\n")) == extract_invocations(lf) == [
-            (2, ["plan", "svc.yaml", "--env", "prod"])
-        ]
+        assert (
+            extract_invocations(lf.replace("\n", "\r\n"))
+            == extract_invocations(lf)
+            == [(2, ["plan", "svc.yaml", "--env", "prod"])]
+        )
 
     # Current behaviour, pinned: a cmd.exe `^` continuation is NOT joined. The
     # `^` reaches argparse as an argument, so such a line fails loudly rather
@@ -764,15 +788,21 @@ class TestParseCheck:
             ["--version"],
         ],
     )
-    def test_accepts_placeholder_choices_and_help(self, argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    def test_accepts_placeholder_choices_and_help(
+        self, argv: list[str], capsys: pytest.CaptureFixture[str]
+    ) -> None:
         assert parse_error(argv, capsys) is None
 
-    def test_placeholder_does_not_excuse_an_unknown_flag(self, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_placeholder_does_not_excuse_an_unknown_flag(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         # `nthlayer <command> --bogus-flag`: argparse stops at the placeholder
         # choice, so the flag must be checked separately.
         assert parse_error([PLACEHOLDER_ARG, "--bogus-flag"], capsys) is not None
         assert parse_error(["slo", PLACEHOLDER_ARG, "--bogus-flag=1"], capsys) is not None
 
-    def test_placeholder_does_not_excuse_a_bad_command(self, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_placeholder_does_not_excuse_a_bad_command(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         # The placeholder exemption covers only the choice the placeholder sits in.
         assert parse_error(["drift", PLACEHOLDER_ARG], capsys) is not None

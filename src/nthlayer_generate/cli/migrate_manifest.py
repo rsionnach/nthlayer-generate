@@ -259,7 +259,7 @@ def _openslo_ref_items(v2_data: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-class RefPlacement(NamedTuple):
+class _RefPlacement(NamedTuple):
     """Where _place_refs put each openslo $ref."""
 
     written: dict[str, Any]
@@ -276,7 +276,7 @@ class RefPlacement(NamedTuple):
     (which a default load refuses), with its original when rewritten."""
 
 
-def _place_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) -> RefPlacement:
+def _place_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) -> _RefPlacement:
     """Make every openslo $ref one the v2 rule accepts (opensrm-vwwd).
 
     A v2 $ref is a relative path (opensrm-a742); opensrm/v1's
@@ -298,19 +298,21 @@ def _place_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) -> RefPl
     targets: list[str] = []
     kept: list[str] = []
     climbing: list[tuple[str, str | None]] = []
-    for item, checked_item in zip(_openslo_ref_items(written), _openslo_ref_items(checked), strict=True):
-        ref = item["$ref"]
+    for written_item, checked_item in zip(
+        _openslo_ref_items(written), _openslo_ref_items(checked), strict=True
+    ):
+        ref = written_item["$ref"]
         target = (in_dir / ref).resolve()
         targets.append(str(target))
         if Path(ref).is_absolute():
             checked_item["$ref"] = Path(os.path.relpath(target, in_dir)).as_posix()
-            item["$ref"] = Path(os.path.relpath(target, out_dir)).as_posix()
+            written_item["$ref"] = Path(os.path.relpath(target, out_dir)).as_posix()
         else:
             kept.append(ref)
-        if not (out_dir / item["$ref"]).resolve().is_relative_to(out_dir):
-            climbing.append((item["$ref"], ref if item["$ref"] != ref else None))
+        if not (out_dir / written_item["$ref"]).resolve().is_relative_to(out_dir):
+            climbing.append((written_item["$ref"], ref if written_item["$ref"] != ref else None))
     root = Path(os.path.commonpath([str(in_dir), *targets]))
-    return RefPlacement(written, checked, root, kept, climbing)
+    return _RefPlacement(written, checked, root, kept, climbing)
 
 
 def _warn_relative_refs(refs: list[str], in_path: Path, out_path: Path) -> None:

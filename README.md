@@ -334,7 +334,8 @@ ratio rules are still written. A budget is skipped when:
   not declare one. A v2 latency SLO that carries the annotation gets its
   budget, at the declared bound, from nthlayer-common 5.23.0 on.
 
-Skips are logged at debug level as `error budget skipped`, with a `reason`.
+Skips are logged at info level as `error budget skipped`, with a `reason`.
+Run with `-v` to see them (they were logged at debug before opensrm-5ojq).
 
 ## ⚠️ Upgrading to 4.0.0: the legacy `parse_service_file` API is removed
 

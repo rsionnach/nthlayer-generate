@@ -231,8 +231,9 @@ def _quick_setup() -> int:
     # that is fatal: the configuration is what this function is for.
     try:
         save_config(config, config_path)
-    except OSError as e:
-        error(f"Could not save configuration to {config_path}: {e}")
+    except (OSError, RecursionError) as e:
+        # RecursionError: a kept section nested too deeply to dump (opensrm-qc4c)
+        error(f"Could not save configuration to {config_path}: {e or type(e).__name__}")
         _print_config_dir_hint(config_dir, config_path)
         return 1
     success(f"Configuration saved to: {config_path}")

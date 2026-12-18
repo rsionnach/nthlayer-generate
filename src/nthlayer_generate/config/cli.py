@@ -130,12 +130,15 @@ def _enum_value(enum_cls, value: str | None, default, key: str):
 
 
 def _org_id(value: str | None, key: str) -> int:
+    """A Grafana org id: ASCII digits only, 1 or more (opensrm-qc4c).
+
+    ``int()`` alone took ``-1``, ``0``, ``+3``, ``2_0`` and non-ASCII digits.
+    """
     if not value:
         return 1
-    try:
-        return int(value)
-    except ValueError:
-        raise _ConfigSetError(f"Invalid value for {key}: {value!r}. Use a whole number") from None
+    if not (value.isascii() and value.isdigit()) or int(value) < 1:
+        raise _ConfigSetError(f"Invalid value for {key}: {value!r}. Use a whole number, 1 or more")
+    return int(value)
 
 
 _TRUE_WORDS = ("true", "1", "yes")
@@ -202,6 +205,10 @@ _ALERTING_FIELDS = {
 }
 
 
+# Examples the key-format hint gives; each must be settable (a test resolves them).
+_KEY_EXAMPLES = ("prometheus.default", "grafana.profiles.prod.url")
+
+
 def _settable_keys() -> list[str]:
     """Every key `config set` accepts, with <name> for a profile name."""
     keys = []
@@ -261,7 +268,7 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
 
     if len(parts) < 2:
         print(f"Invalid key format: {key}")
-        print("Use: section.key (e.g., grafana.url, prometheus.default)")
+        print(f"Use: section.key (e.g., {', '.join(_KEY_EXAMPLES)})")
         return 1
 
     section = parts[0]
@@ -444,7 +451,12 @@ def config_init_command() -> int:
     print()
     
     config_path = Path.home() / ".nthlayer" / "config.yaml"
-    save_config(config, config_path)
+    try:
+        save_config(config, config_path)
+    except (OSError, RecursionError) as e:
+        # RecursionError: a kept section nested too deeply to dump (opensrm-qc4c)
+        print(f"Could not save the configuration to {config_path}: {e or type(e).__name__}")
+        return 1
     
     print("=" * 60)
     print(f"Configuration saved to: {config_path}")

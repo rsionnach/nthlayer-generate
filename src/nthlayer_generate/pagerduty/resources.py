@@ -131,8 +131,8 @@ class PagerDutyResourceManager:
             if users:
                 self._default_user_id = users[0]["id"]
                 return self._default_user_id
-        except (pagerduty.HttpError, pagerduty.ServerHttpError):
-            pass
+        except (pagerduty.HttpError, pagerduty.ServerHttpError) as e:
+            logger.warning("pagerduty_default_user_lookup_failed", error=str(e))
         return None
 
     def setup_service(
@@ -638,8 +638,8 @@ class PagerDutyResourceManager:
             for team in response.json().get("teams", []):
                 if team["name"].lower() == team_name.lower():
                     return team
-        except (pagerduty.HttpError, pagerduty.ServerHttpError):
-            pass
+        except (pagerduty.HttpError, pagerduty.ServerHttpError) as e:
+            logger.warning("pagerduty_lookup_failed", kind="team", name=team_name, error=str(e))
         return None
 
     def _find_schedule(self, schedule_name: str) -> dict[str, Any] | None:
@@ -650,8 +650,10 @@ class PagerDutyResourceManager:
             for schedule in response.json().get("schedules", []):
                 if schedule["name"].lower() == schedule_name.lower():
                     return schedule
-        except (pagerduty.HttpError, pagerduty.ServerHttpError):
-            pass
+        except (pagerduty.HttpError, pagerduty.ServerHttpError) as e:
+            logger.warning(
+                "pagerduty_lookup_failed", kind="schedule", name=schedule_name, error=str(e)
+            )
         return None
 
     def _find_escalation_policy(self, policy_name: str) -> dict[str, Any] | None:
@@ -662,8 +664,10 @@ class PagerDutyResourceManager:
             for policy in response.json().get("escalation_policies", []):
                 if policy["name"].lower() == policy_name.lower():
                     return policy
-        except (pagerduty.HttpError, pagerduty.ServerHttpError):
-            pass
+        except (pagerduty.HttpError, pagerduty.ServerHttpError) as e:
+            logger.warning(
+                "pagerduty_lookup_failed", kind="escalation_policy", name=policy_name, error=str(e)
+            )
         return None
 
     def _find_service(self, service_name: str) -> dict[str, Any] | None:
@@ -674,8 +678,10 @@ class PagerDutyResourceManager:
             for service in response.json().get("services", []):
                 if service["name"].lower() == service_name.lower():
                     return service
-        except (pagerduty.HttpError, pagerduty.ServerHttpError):
-            pass
+        except (pagerduty.HttpError, pagerduty.ServerHttpError) as e:
+            logger.warning(
+                "pagerduty_lookup_failed", kind="service", name=service_name, error=str(e)
+            )
         return None
 
     def _find_service_by_id(self, service_id: str) -> dict[str, Any] | None:
@@ -684,6 +690,6 @@ class PagerDutyResourceManager:
             response = self.client.get(f"/services/{service_id}")
             response.raise_for_status()
             return response.json().get("service")
-        except (pagerduty.HttpError, pagerduty.ServerHttpError):
-            pass
+        except (pagerduty.HttpError, pagerduty.ServerHttpError) as e:
+            logger.warning("pagerduty_lookup_failed", kind="service", id=service_id, error=str(e))
         return None

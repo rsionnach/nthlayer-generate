@@ -274,7 +274,7 @@ class ZookeeperDepProvider(BaseDepProvider):
                         )
 
         except NoNodeError:
-            pass
+            pass  # intentionally ignored: no registry node means no discovered dependencies
         except ZookeeperError as e:
             raise ZookeeperDepProviderError(f"Zookeeper error: {e}") from e
 

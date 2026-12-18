@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+import structlog
 
 from nthlayer_generate.core.errors import ProviderError
 from nthlayer_generate.dependencies.models import DependencyType, DiscoveredDependency
@@ -23,6 +24,8 @@ from nthlayer_generate.dependencies.providers.base import (
     ProviderHealth,
     deduplicate_dependencies,
 )
+
+logger = structlog.get_logger()
 
 
 class PrometheusDepProviderError(ProviderError):
@@ -365,7 +368,8 @@ class PrometheusDepProvider(BaseDepProvider):
                     for key, value in metric.items():
                         if key not in ["__name__", "service"] and value:
                             attributes[key] = value
-        except Exception:
-            pass
+        except Exception as e:
+            # Attributes are best-effort enrichment: report and return what was found.
+            logger.warning("prometheus_service_attributes_failed", service=service, error=str(e))
 
         return attributes

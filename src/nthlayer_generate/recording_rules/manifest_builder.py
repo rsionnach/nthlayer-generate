@@ -3,7 +3,7 @@
 This module provides recording rule generation for:
 - Standard SLOs (availability, latency, error_rate, throughput), with an
   error budget for each request-ratio SLO (opensrm-zo0o)
-- AI Gate judgment SLOs (reversal_rate, high_confidence_failure)
+- AI Gate judgment SLOs (reversal_rate, high_confidence_failure, outcomes)
 - AI Gate judgment thresholds (calibration, feedback_latency), from nthlayer-common's
   JudgmentThreshold (opensrm-wo62.1, spec §5.3)
 
@@ -11,11 +11,11 @@ Zero traffic (opensrm-r0bx, Rob 2026-11-25): every ratio written here is
 ABSENT when its denominator is zero or missing, because the expression says
 so: the denominator is filtered with ``> 0`` (``_ratio``). A ratio is never
 NaN, and never a made-up 0 or 1. With a positive denominator, a numerator
-that has no series counts as zero (``_or_zero``). reversal_rate takes the
-same two shapes from nthlayer-common's judgment ratio contract
-(``judgment_ratio_terms``, ``guarded_ratio``, opensrm-wo62.3), so its rules
-are the expression workers' measure queries; ``_ratio`` without ``on`` is
-``guarded_ratio``. The alerts generator
+that has no series counts as zero (``_or_zero``). reversal_rate and
+outcomes (opensrm-90xp) take the same two shapes from nthlayer-common's
+judgment ratio contract (``judgment_ratio_terms``, ``guarded_ratio``,
+opensrm-wo62.3), so their rules are the expressions workers' measure
+queries use; ``_ratio`` without ``on`` is ``guarded_ratio``. The alerts generator
 writes one NotEvaluable alert per SLO whose value a rule here records
 (``slo_value_series``: the ratios, and throughput compliance), so the
 silence is visible.
@@ -83,6 +83,7 @@ THROUGHPUT_COMPLIANCE_RECORD = "slo:throughput:compliance"
 JUDGMENT_RATIO_RECORDS: dict[str, str] = {
     "reversal_rate": "ai_gate:reversal_rate:ratio",
     "high_confidence_failure": "ai_gate:high_confidence_failure:ratio",
+    "outcomes": "ai_gate:outcomes:ratio",
 }
 
 # The raw series the judgment rules read, as OPENSRM-TELEMETRY-ADDENDUM-v2
@@ -548,6 +549,7 @@ class ManifestRecordingRuleBuilder:
         These metrics are expected by Backstage JudgmentCard:
         - ai_gate:reversal_rate:ratio{service="..."}
         - ai_gate:high_confidence_failure:ratio{service="..."}
+        - ai_gate:outcomes:ratio{service="..."} (the incorrect rate)
         """
         service = self.manifest.name
         window = slo.window
@@ -561,7 +563,26 @@ class ManifestRecordingRuleBuilder:
             return self._build_high_confidence_failure_rules(
                 service, self._judgment_label_target(slo), window
             )
+        if slo.judgment_type == "outcomes" and records_judgment_ratio(slo):
+            return self._build_outcomes_rules(
+                service, self._outcomes_label_target(slo), window, slo.name
+            )
         return []
+
+    def _outcomes_label_target(self, slo: SLODefinition) -> float:
+        """The outcomes record's ``target`` label (Rob, 2026-12-18).
+
+        The record holds the INCORRECT rate, so in an OpenSRM v2 manifest
+        the label is the ceiling on it, one minus the declared
+        ``desired_outcome_rate``, in the record's unit, as reversal_rate's
+        is (opensrm-s7y3): ``desired_outcome_rate: 0.95`` gives ``"0.05"``.
+        Rounded to 12 places, as ``_judgment_label_target``. srm/v1 targets
+        are written as declared.
+        """
+        if self.manifest.source_format != SourceFormat.OPENSRM_V2:
+            return slo.target
+        floor = judgment_target_ratio(JUDGMENT_TARGET_FIELDS["outcomes"], slo.target)
+        return round(1 - floor, 12)
 
     def _judgment_label_target(self, slo: SLODefinition) -> float:
         """The ``target`` label for a judgment ratio record (opensrm-s7y3).
@@ -706,6 +727,62 @@ class ManifestRecordingRuleBuilder:
         )
 
         return rules
+
+    def _build_outcomes_rules(
+        self, service: str, target: float, window: str, slo_name: str
+    ) -> list[RecordingRule]:
+        """Build rules for the outcomes judgment SLO (opensrm-90xp).
+
+        nthlayer-common's judgment ratio contract, as for reversal_rate:
+        incorrect outcomes over correct or incorrect ones (A1 §4.5), so a
+        decision awaiting its outcome, or resolved indeterminate, is in
+        neither count. The terms are recorded, then divided with
+        ``guarded_ratio``; no resolved outcome in the window gives no sample.
+        The series counts outcome events, not decisions (N5), until the
+        decision/outcome join exists (opensrm-r860).
+
+        A window or service the contract refuses gets no rules and a warning,
+        as in ``_build_reversal_rate_rules``.
+        """
+        try:
+            incorrect_expr, resolved_expr = judgment_ratio_terms("outcomes", service, window)
+        except ValueError as exc:
+            logger.warning(
+                "judgment SLO has no rules",
+                component="recording_rules",
+                service=service,
+                slo=slo_name,
+                judgment_type="outcomes",
+                window=window,
+                reason=str(exc),
+            )
+            return []
+        incorrect_record = f"ai_gate:outcomes_incorrect:{window}"
+        resolved_record = f"ai_gate:outcomes_resolved:{window}"
+        selector = f'{{service="{_label_value(service)}"}}'
+        return [
+            # Outcomes resolved correct or incorrect in the window
+            RecordingRule(
+                record=resolved_record,
+                expr=resolved_expr,
+                labels={"service": service},
+            ),
+            # Incorrect outcomes, zero where only the resolved count has a series
+            RecordingRule(
+                record=incorrect_record,
+                expr=incorrect_expr,
+                labels={"service": service},
+            ),
+            RecordingRule(
+                record=JUDGMENT_RATIO_RECORDS["outcomes"],
+                expr=guarded_ratio(incorrect_record + selector, resolved_record + selector),
+                labels={
+                    "service": service,
+                    "target": str(target),
+                    "slo": "outcomes",
+                },
+            ),
+        ]
 
     def _build_high_confidence_failure_rules(
         self, service: str, target: float, window: str
@@ -1018,6 +1095,8 @@ def slo_value_series(manifest: ReliabilityManifest) -> list[tuple[str, str]]:
             judgment_record = JUDGMENT_RATIO_RECORDS.get(slo.judgment_type or "")
             if judgment_record is None or judgment_record in seen:
                 continue
+            if not records_judgment_ratio(slo):
+                continue
             seen.add(judgment_record)
             series.append((slo.name, f'{judgment_record}{{service="{service}"}}'))
     return series
@@ -1041,6 +1120,18 @@ def prometheus_le(value: float) -> str:
     digits = "".join(map(str, shortest.as_tuple().digits)).rstrip("0") or "0"
     mantissa = digits[0] + (f".{digits[1:]}" if len(digits) > 1 else "")
     return f"{mantissa}e{'+' if exponent >= 0 else '-'}{abs(exponent):02d}"
+
+
+def records_judgment_ratio(slo: SLODefinition) -> bool:
+    """False for an outcomes SLO that declares its own indicator query.
+
+    Its declared query is how it is measured, so the contract ratio is not
+    recorded for it (Rob, 2026-12-18, opensrm-90xp; workers' side is
+    opensrm-hkb6): the front door's r5-gate counts known escapes over gate
+    passes and has no correct outcomes, which the contract ratio would read
+    as 100% incorrect. Other judgment types are unchanged.
+    """
+    return not (slo.judgment_type == "outcomes" and slo.indicator_query)
 
 
 def has_own_queries(slo: SLODefinition) -> bool:

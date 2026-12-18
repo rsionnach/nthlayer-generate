@@ -275,6 +275,14 @@ class TestTidyFloats:
         for value in (0.999, 0.99999, 0.0005, 1e-06, 0.123456789012, 250.0, 0.0):
             assert _tidy_floats(value) == value
 
+    def test_large_floats_keep_every_digit(self):
+        """Only decimal places are cut: a float copied through from the input
+        keeps its significant digits, however many it has."""
+        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+
+        for value in (12345.678901234567, 1234567890123.5, 250.123456789012):
+            assert _tidy_floats(value) == value
+
     def test_input_is_not_changed(self):
         from nthlayer_generate.cli.migrate_manifest import _tidy_floats
 

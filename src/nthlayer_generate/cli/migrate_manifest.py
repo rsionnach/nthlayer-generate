@@ -226,15 +226,15 @@ def migrate_manifest_command(
     return 0
 
 
-_TIDY_DIGITS = 12
-"""Decimal places, and significant digits, a migrated float keeps. A
-percentage converted to a ratio carries binary noise near 1e-16: relative
-for ``pct / 100``, absolute for a ceiling's ``1 - pct / 100`` (99.999 gives
-1.0000000000065512e-05). Rounding to 12 places removes the absolute noise,
-12 significant digits the relative noise, and both keep any value a manifest
-plausibly declares. Past that domain the cut changes the value: a float
-below 5e-13 becomes 0.0, and a percentage with 12 or more nines (99.99999999996)
-becomes a target of 1.0."""
+_TIDY_PLACES = 12
+"""Decimal places a migrated float keeps. The converters write ratios in
+[0, 1] (``pct / 100``, or ``1 - pct / 100`` for a ceiling), whose binary
+noise is near 1e-16 absolute (99.9 gives 0.9990000000000001, a 99.999
+ceiling 1.0000000000065512e-05); 12 places remove it and keep any ratio a
+manifest plausibly declares. A float copied through from the input is
+already the shortest text of its value, and keeps every digit unless it has
+more than 12 decimal places: below 5e-13 it becomes 0.0, and a percentage
+with 12 or more nines (99.99999999996) becomes a target of 1.0."""
 
 
 def _tidy_floats(value: Any) -> Any:
@@ -242,12 +242,11 @@ def _tidy_floats(value: Any) -> Any:
 
     The v1 converters divide percentages by 100, which leaves binary noise
     (99.9 becomes 0.9990000000000001) in a file people read and commit.
-    Each float is rounded to ``_TIDY_DIGITS`` decimal places, then to as
-    many significant digits; ints,
-    bools, strings and None are kept, and *value* is not changed.
+    Each float is rounded to ``_TIDY_PLACES`` decimal places; ints, bools,
+    strings and None are kept, and *value* is not changed.
     """
     if isinstance(value, float):
-        return float(f"{round(value, _TIDY_DIGITS):.{_TIDY_DIGITS}g}")
+        return round(value, _TIDY_PLACES)
     if isinstance(value, dict):
         return {key: _tidy_floats(item) for key, item in value.items()}
     if isinstance(value, list):

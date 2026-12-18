@@ -1110,3 +1110,69 @@ def test_ai_gate_with_only_judgment_slos_gets_no_http_panels(tmp_path):
     titles = _panel_titles(ManifestDashboardBuilder(manifest).build())
     assert "Service Health" not in titles
     assert "Request Rate" not in titles
+
+
+@pytest.mark.parametrize("numerator", ["good", "bad"])
+def test_batch_with_own_ratio_queries_gets_no_http_panels(tmp_path, numerator):
+    """An own-query SLO counts as the service's own data, whichever OpenSLO
+    ratioMetric numerator it uses (opensrm-svrf). nthlayer-common composes
+    no indicator_query for bad + total, so the bad form is the case that
+    reaches the builder with no query in its spec.
+
+    The manifest is the spec's v2 batch example plus one inline OpenSLO SLO
+    (ratioMetric: total and good or bad, per the openslo/v1 schema) over
+    batch-job counters.
+    """
+    import yaml
+    from golden._corpus import V2_EXAMPLES
+    from nthlayer_common.manifest import load_manifest
+
+    from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
+    from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
+
+    doc = yaml.safe_load((V2_EXAMPLES / "services" / "batch.yaml").read_text())
+    service = doc["spec"]["service"]["name"]
+    source = {
+        "good": f'sum(rate(jobs_succeeded_total{{service="{service}"}}[5m]))',
+        "bad": f'sum(rate(jobs_failed_total{{service="{service}"}}[5m]))',
+    }[numerator]
+    doc["spec"]["slo"] = [
+        {
+            "apiVersion": "openslo/v1",
+            "kind": "SLO",
+            "metadata": {"name": "job-success"},
+            "spec": {
+                "service": service,
+                "indicator": {
+                    "metadata": {"name": "job-success"},
+                    "spec": {
+                        "ratioMetric": {
+                            "counter": True,
+                            numerator: {
+                                "metricSource": {"type": "Prometheus", "spec": {"query": source}}
+                            },
+                            "total": {
+                                "metricSource": {
+                                    "type": "Prometheus",
+                                    "spec": {
+                                        "query": f'sum(rate(jobs_total{{service="{service}"}}[5m]))'
+                                    },
+                                }
+                            },
+                        }
+                    },
+                },
+                "timeWindow": [{"duration": "30d", "isRolling": True}],
+                "objectives": [{"target": 0.99}],
+            },
+        }
+    ]
+    path = tmp_path / "batch.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    manifest = load_manifest(str(path), suppress_deprecation_warning=True)
+    (slo,) = manifest.slos
+    assert has_own_queries(slo)  # non-vacuous: the SLO brings its own queries
+
+    titles = _panel_titles(ManifestDashboardBuilder(manifest).build())
+    assert "Service Health" not in titles
+    assert "Request Rate" not in titles

@@ -724,9 +724,11 @@ class DashboardBuilderSDK:
 def _charted_over_http(slo_resource: Resource) -> bool:
     """Whether the SLO says the service serves HTTP: a classical SLO with no
     query of its own, charted over http_requests_total. A judgment SLO counts
-    decisions (nthlayer_* counters), whatever its panel shows."""
+    decisions (nthlayer_* counters), and an SLO with its own ratio queries
+    (``own_queries``, set for bad + total too, which has no indicator query)
+    reads its own metrics, whatever their panels show."""
     spec = slo_resource.spec
-    if isinstance(spec, dict) and spec.get("judgment_type"):
+    if isinstance(spec, dict) and (spec.get("judgment_type") or spec.get("own_queries")):
         return False
     return not _slo_own_query(slo_resource)
 

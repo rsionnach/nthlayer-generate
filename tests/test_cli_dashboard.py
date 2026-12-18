@@ -379,9 +379,11 @@ _MALFORMED = {
     ),
     "slo-spec-int": "  - kind: SLO\n    name: availability\n    spec: 5\n",
 }
+MALFORMED = [pytest.param(resources, id=name) for name, resources in _MALFORMED.items()]
+assert MALFORMED
 
 
-@pytest.mark.parametrize("resources", _MALFORMED.values(), ids=_MALFORMED.keys())
+@pytest.mark.parametrize("resources", MALFORMED)
 def test_malformed_legacy_spec_exits_1(resources, tmp_path):
     path = tmp_path / "bad-service.yaml"
     path.write_text(

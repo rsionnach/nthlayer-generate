@@ -19,6 +19,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from golden._corpus import V2_EXAMPLES
 
 from nthlayer_generate.cli.environments import diff_envs_command
 from nthlayer_generate.cli.ownership import ownership_command
@@ -129,9 +130,11 @@ _MALFORMED = {
     ),
     "resources-str": None,
 }
+MALFORMED = [pytest.param(resources, id=name) for name, resources in _MALFORMED.items()]
+assert MALFORMED
 
 
-@pytest.mark.parametrize("resources", _MALFORMED.values(), ids=_MALFORMED.keys())
+@pytest.mark.parametrize("resources", MALFORMED)
 def test_diff_envs_reports_a_malformed_spec(resources, tmp_path):
     head = "service:\n  name: bad-service\n  team: platform\n  tier: standard\n  type: api\n"
     body = "resources: oops\n" if resources is None else "resources:\n" + resources
@@ -149,7 +152,6 @@ def test_diff_envs_reports_a_malformed_spec(resources, tmp_path):
 # error_rate SLO's bound in target, so treating it as a 0-100 objective
 # printed "Objective: 5000.0%" and a negative budget, with exit 0.
 
-OPENSRM = Path(__file__).resolve().parents[2] / "opensrm"
 
 
 def _load(path: Path):
@@ -191,7 +193,7 @@ def _load(path: Path):
         ),
         # v2 converts every target to percent on load (latency 99.0, unit ms)
         pytest.param(
-            OPENSRM / "spec" / "v2" / "examples" / "migration" / "api-full-v2.yaml",
+            V2_EXAMPLES / "migration" / "api-full-v2.yaml",
             {
                 "payment-api-availability": True,
                 "payment-api-latency": True,

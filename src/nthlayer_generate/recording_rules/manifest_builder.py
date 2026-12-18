@@ -199,7 +199,11 @@ class ManifestRecordingRuleBuilder:
         # Ruling Z3 (opensrm-zo0o): an SLO with its own good/total queries
         # gets its budget from them, whatever its request-ratio kind; the
         # kind's canned rules are still written, for dashboards, but without
-        # a budget, so no SLO has two.
+        # a budget, so no SLO has two. Latency is the exception
+        # (opensrm-lkfh, Rob 2026-12-18): its canned ratio counts requests
+        # under a threshold the good query already holds, so only the
+        # percentile records (no bound; workers' correlate reads p99) are
+        # written, and the bound is declared once.
         own_queries = has_own_queries(slo)
         canned_budget = not own_queries
 
@@ -208,9 +212,10 @@ class ManifestRecordingRuleBuilder:
                 self._build_availability_rules(service, slo_name, slo, with_budget=canned_budget)
             )
         elif kind == "latency":
-            rules.extend(
-                self._build_latency_rules(service, slo_name, slo, with_budget=canned_budget)
-            )
+            if own_queries:
+                rules.extend(_latency_percentile_rules(service, slo_name))
+            else:
+                rules.extend(self._build_latency_rules(service, slo_name, slo, with_budget=True))
         elif kind == "error_rate":
             rules.extend(
                 self._build_error_rate_rules(service, slo_name, slo, with_budget=canned_budget)
@@ -424,22 +429,7 @@ class ManifestRecordingRuleBuilder:
                 )
             )
 
-        # Percentiles for dashboards
-        for quantile in [0.50, 0.95, 0.99]:
-            rules.append(
-                RecordingRule(
-                    record=f"slo:http_request_duration_seconds:p{int(quantile * 100)}",
-                    expr=(
-                        f"histogram_quantile({quantile}, "
-                        f'rate(http_request_duration_seconds_bucket{{service="{service}"}}[5m]))'
-                    ),
-                    labels={
-                        "service": service,
-                        "slo": slo_name,
-                    },
-                )
-            )
-
+        rules.extend(_latency_percentile_rules(service, slo_name))
         return rules
 
     def _build_error_rate_rules(
@@ -1096,6 +1086,25 @@ def _or_zero(numerator: str, denominator: str) -> str:
 def _slo_selector(record: str, service: str, slo_name: str) -> str:
     """``record{service="...",slo="..."}``, as every SLO rule here selects."""
     return f'{record}{{service="{service}",slo="{slo_name}"}}'
+
+
+def _latency_percentile_rules(service: str, slo_name: str) -> list[RecordingRule]:
+    """p50/p95/p99 of the service's request duration, for dashboards and for
+    workers' correlate (which reads p99). They hold no SLO bound."""
+    return [
+        RecordingRule(
+            record=f"slo:http_request_duration_seconds:p{int(quantile * 100)}",
+            expr=(
+                f"histogram_quantile({quantile}, "
+                f'rate(http_request_duration_seconds_bucket{{service="{service}"}}[5m]))'
+            ),
+            labels={
+                "service": service,
+                "slo": slo_name,
+            },
+        )
+        for quantile in [0.50, 0.95, 0.99]
+    ]
 
 
 def budget_skip_reason(slo: SLODefinition) -> str | None:

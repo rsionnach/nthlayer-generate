@@ -64,32 +64,6 @@
           "record": "slo:error_budget_remaining:ratio"
         },
         {
-          "expr": "sum(increase(http_request_duration_seconds_count{service=\"invoice-reconciler\"}[30d]))",
-          "labels": {
-            "service": "invoice-reconciler",
-            "slo": "reconciliation-processing-time"
-          },
-          "record": "slo:latency_requests_total:30d"
-        },
-        {
-          "expr": "(sum(increase(http_request_duration_seconds_bucket{service=\"invoice-reconciler\",le=\"900.0\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"invoice-reconciler\"}[30d]))))",
-          "labels": {
-            "service": "invoice-reconciler",
-            "slo": "reconciliation-processing-time",
-            "threshold": "900000ms"
-          },
-          "record": "slo:latency_requests_fast:30d"
-        },
-        {
-          "expr": "slo:latency_requests_fast:30d{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"} / on(service, slo) (slo:latency_requests_total:30d{service=\"invoice-reconciler\",slo=\"reconciliation-processing-time\"} > 0)",
-          "labels": {
-            "objective": "95.0",
-            "service": "invoice-reconciler",
-            "slo": "reconciliation-processing-time"
-          },
-          "record": "slo:latency:ratio"
-        },
-        {
           "expr": "histogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"invoice-reconciler\"}[5m]))",
           "labels": {
             "service": "invoice-reconciler",

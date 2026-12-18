@@ -232,7 +232,9 @@ percentage converted to a ratio carries binary noise near 1e-16: relative
 for ``pct / 100``, absolute for a ceiling's ``1 - pct / 100`` (99.999 gives
 1.0000000000065512e-05). Rounding to 12 places removes the absolute noise,
 12 significant digits the relative noise, and both keep any value a manifest
-plausibly declares."""
+plausibly declares. Past that domain the cut changes the value: a float
+below 5e-13 becomes 0.0, and a percentage with 12 or more nines (99.99999999996)
+becomes a target of 1.0."""
 
 
 def _tidy_floats(value: Any) -> Any:

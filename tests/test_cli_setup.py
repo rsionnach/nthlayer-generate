@@ -1045,7 +1045,7 @@ class TestWizardQuotesUserSuppliedValues:
     the document and a newline injected a sibling field that then validated
     clean. Same defect opensrm-t4rd closed for init, one command over.
 
-    HOSTILE is traced to YAML behaviour, not to `_yaml_scalar`: each value is
+    HOSTILE is traced to YAML behaviour, not to `yaml_scalar`: each value is
     one pyyaml retypes, reshapes or chokes on. See
     tests/test_init.py::TestQuotingMechanismRoundTrips for the full corpus and
     its provenance guard.
@@ -1125,7 +1125,7 @@ class TestTheNameRuleHasExactlyOneHome:
 class TestTeamIsGatedAtTheWizardBoundary:
     """opensrm-h9fq: `team` reached the template with no validation at all.
 
-    `_yaml_scalar` already makes the document safe, so this gate is not what
+    `yaml_scalar` already makes the document safe, so this gate is not what
     prevents injection. It is what turns a newline in a typed team name into a
     clear error rather than a silently escaped `\n` sitting in the manifest,
     which is the same reasoning opensrm-t4rd recorded for init.
@@ -1223,9 +1223,16 @@ class TestWizardNameIsNotImplicitlyRetyped:
     """
 
     RESOLVABLE = ["no", "yes", "on", "off", "true", "false", "null"]
+    # RESOLVABLE plus an ordinary name, written out: a literal list is
+    # visibly non-empty at collection (r5_provenance_checks).
+    PROMQL_NAMES = ["no", "yes", "on", "off", "true", "false", "null", "payment-api"]
 
     def test_the_resolvable_table_is_not_empty(self):
         assert self.RESOLVABLE
+
+    def test_the_promql_names_cover_every_resolvable_name(self):
+        """PROMQL_NAMES is written out by hand; it must not drift from RESOLVABLE."""
+        assert set(self.RESOLVABLE) < set(self.PROMQL_NAMES)
 
     def test_every_value_is_accepted_by_the_name_rule(self):
         """They matter only because the rule admits them."""
@@ -1267,9 +1274,9 @@ class TestWizardNameIsNotImplicitlyRetyped:
             f"name {name!r}: {result.errors}"
         )
 
-    @pytest.mark.parametrize("name", RESOLVABLE + ["payment-api"])
+    @pytest.mark.parametrize("name", PROMQL_NAMES)
     def test_the_promql_queries_are_not_double_quoted(self, name):
-        """The PromQL sites must NOT be routed through `_yaml_scalar`.
+        """The PromQL sites must NOT be routed through `yaml_scalar`.
 
         They sit inside a double-quoted PromQL matcher inside a YAML block
         scalar, so wrapping them yields `service=""no""` and corrupts the
@@ -1280,7 +1287,7 @@ class TestWizardNameIsNotImplicitlyRetyped:
 
         assert f'service="{name}"' in written, (
             f"the PromQL matcher for {name!r} is not a plain quoted string; "
-            f"it was probably wrapped in _yaml_scalar"
+            f"it was probably wrapped in yaml_scalar"
         )
         assert f'service=""{name}""' not in written
 

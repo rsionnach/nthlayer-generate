@@ -14,6 +14,7 @@ import pytest
 import yaml
 from service_name_cases import SERVICE_NAME_CASES
 
+from nthlayer_generate.cli._yaml import is_valid_team, quoted_yaml_scalar, yaml_scalar
 from nthlayer_generate.cli.init import (
     SERVICE_TYPES,
     _build_resources_yaml,
@@ -22,9 +23,6 @@ from nthlayer_generate.cli.init import (
     _generate_service_yaml,
     _generate_service_yaml_v2,
     _is_valid_service_name,
-    _is_valid_team,
-    _quoted_yaml_scalar,
-    _yaml_scalar,
     init_command,
 )
 from nthlayer_generate.specs.names import is_valid_service_name
@@ -798,7 +796,7 @@ class TestTeamIsNotImplicitlyRetyped:
         """Provenance guard: each fixture must be a value the loader retypes.
 
         Traces the table to the authority (what pyyaml actually does) rather
-        than to `_emits_as_same_string`, which is the code under test.
+        than to `emits_as_same_string`, which is the code under test.
         """
         for value in self.HOSTILE:
             loaded = yaml.safe_load(value)
@@ -845,7 +843,7 @@ class TestTeamIsNotImplicitlyRetyped:
 class TestTeamGuardScope:
     """opensrm-t4rd clarity pass: the guard rejected more than it claimed.
 
-    `_is_valid_team` was `bool(team.strip()) and not any(...)`, but its summary
+    `is_valid_team` was `bool(team.strip()) and not any(...)`, but its summary
     said only "free of control characters" and the CLI told the user "must not
     contain line breaks, tabs or control characters". A whitespace-only --team
     therefore got a message that was false for it.
@@ -863,9 +861,9 @@ class TestTeamGuardScope:
 
     def test_the_guard_no_longer_judges_blankness(self):
         """It answers only the control-character question now."""
-        assert _is_valid_team("   ") is True
-        assert _is_valid_team("") is True
-        assert _is_valid_team("\t") is False  # a tab IS a control character
+        assert is_valid_team("   ") is True
+        assert is_valid_team("") is True
+        assert is_valid_team("\t") is False  # a tab IS a control character
 
     @pytest.mark.parametrize("team", ["\n", "\r", "\t", "\x00", "ops\nx"])
     def test_the_guard_rejects_the_four(self, team):
@@ -874,12 +872,12 @@ class TestTeamGuardScope:
         That exactness is the *other* half -- see
         `test_the_guard_passes_what_quoting_handles`.
         """
-        assert _is_valid_team(team) is False
+        assert is_valid_team(team) is False
 
     @pytest.mark.parametrize("team", ["\x1b", "\x07", "\x0b", "caf\u00e9", "a b"])
     def test_the_guard_passes_what_quoting_handles(self, team):
-        """The rest are odd, not dangerous -- `_yaml_scalar` quotes them."""
-        assert _is_valid_team(team) is True
+        """The rest are odd, not dangerous -- `yaml_scalar` quotes them."""
+        assert is_valid_team(team) is True
 
     @pytest.mark.parametrize("team", ["", "   ", "\t", "o\tps", "ops\nname: x"])
     def test_every_rejected_team_still_exits_1_and_writes_nothing(
@@ -928,9 +926,9 @@ QUOTING_STRUCTURAL = [
     "ops...",  # a document-end-marker lookalike that is ordinary text
     # Long enough to cross pyyaml's 80-column default wrap. Without these
     # nothing in the corpus reached the threshold, so deleting
-    # `width=_NO_WRAP` left every test here green (opensrm-t4rd edge cases).
+    # `width=NO_WRAP` left every test here green (opensrm-t4rd edge cases).
     # It is the SPACES that make this wrap -- pyyaml breaks at a space -- so
-    # this is the value that pins `width=_NO_WRAP`. `"x" * 10_000` below is
+    # this is the value that pins `width=NO_WRAP`. `"x" * 10_000` below is
     # emitted unwrapped and pins length handling only.
     "platform team " * 20,
     "x" * 10_000,
@@ -974,7 +972,7 @@ class TestQuotingMechanismRoundTrips:
         """Provenance guard: every HAZARDS entry must be demonstrably hostile.
 
         Derived from what `json` and `yaml` actually do, never from
-        `_quoted_yaml_scalar`, which is the code under test. Using pyyaml as the
+        `quoted_yaml_scalar`, which is the code under test. Using pyyaml as the
         authority for what YAML means is not circular: pyyaml is the reader this
         ecosystem actually uses, so "pyyaml retypes this" IS the hazard.
 
@@ -1028,13 +1026,13 @@ class TestQuotingMechanismRoundTrips:
         Quoting everything would be safe and would break the docs-vs-reality
         guard from opensrm-noc6, so "always quote" is a real regression risk.
         """
-        assert _yaml_scalar(team) == team
-        assert not _yaml_scalar(team).startswith('"')
+        assert yaml_scalar(team) == team
+        assert not yaml_scalar(team).startswith('"')
 
     @pytest.mark.parametrize("team", CORPUS)
     def test_team_round_trips_through_a_real_document(self, team):
         """The emitted scalar must read back as the exact string given."""
-        doc = f"service:\n  name: svc\n  team: {_yaml_scalar(team)}\n"
+        doc = f"service:\n  name: svc\n  team: {yaml_scalar(team)}\n"
         loaded = yaml.safe_load(doc)
         assert loaded["service"]["team"] == team
         assert loaded["service"]["name"] == "svc", "team must not reach name"
@@ -1048,7 +1046,7 @@ class TestQuotingMechanismRoundTrips:
         passed regardless of what init actually wrote, and it was the test that
         should have caught the default-encoding crash the edge-case pass found.
         """
-        doc = f"service:\n  team: {_yaml_scalar(team)}\n"
+        doc = f"service:\n  team: {yaml_scalar(team)}\n"
         written = tmp_path / "svc.yaml"
         written.write_text(doc, encoding="utf-8")
         assert yaml.safe_load(written.read_text(encoding="utf-8"))["service"]["team"] == team
@@ -1056,16 +1054,16 @@ class TestQuotingMechanismRoundTrips:
     @pytest.mark.parametrize("team", CORPUS)
     def test_emitted_scalar_never_spans_lines(self, team):
         """The document is built by interpolation, so a newline would corrupt it."""
-        assert "\n" not in _yaml_scalar(team)
+        assert "\n" not in yaml_scalar(team)
 
     @pytest.mark.parametrize("team", CORPUS)
     def test_quoted_form_carries_no_document_end_marker(self, team):
-        """Why `_quoted_yaml_scalar` strips only the trailing newline.
+        """Why `quoted_yaml_scalar` strips only the trailing newline.
 
         Asserted on the quoted branch specifically: an unquoted plain scalar may
         legitimately end in `...` (see `ops...` in STRUCTURAL).
         """
-        emitted = _quoted_yaml_scalar(team)
+        emitted = quoted_yaml_scalar(team)
         assert emitted.startswith('"') and emitted.endswith('"')
         assert "\n" not in emitted
 
@@ -1078,8 +1076,8 @@ class TestQuotingMechanismRoundTrips:
         could be dropped silently, turning every accented team name in a
         generated manifest into an escape sequence.
         """
-        assert _quoted_yaml_scalar("caf\u00e9") == '"caf\u00e9"'
-        assert "\\x" not in _quoted_yaml_scalar("caf\u00e9")
+        assert quoted_yaml_scalar("caf\u00e9") == '"caf\u00e9"'
+        assert "\\x" not in quoted_yaml_scalar("caf\u00e9")
 
     def test_init_does_not_crash_on_a_value_pyyaml_cannot_parse(self, tmp_path, monkeypatch):
         """`--team 0b_` raised an uncaught ValueError and wrote nothing.
@@ -1168,7 +1166,7 @@ class TestNoFieldBypassesTheQuotingHelper:
 
     Correctness found the same defect three times in three fields -- `team`,
     then `name`, then `template` -- because nothing FORCED a new interpolated
-    field through `_yaml_scalar`. Each round closed an instance. This closes
+    field through `yaml_scalar`. Each round closed an instance. This closes
     the class.
 
     Functions are DISCOVERED BY SHAPE, not listed by name. The first version of
@@ -1191,7 +1189,7 @@ class TestNoFieldBypassesTheQuotingHelper:
     """
 
     MODULE = "nthlayer_generate.cli.init"
-    WRAPPERS = ("_yaml_scalar",)
+    WRAPPERS = ("yaml_scalar",)
 
     # Expression -> why it needs no wrapper. Anything else, in any
     # YAML-shaped f-string in the module, fails. Keep every reason checkable.
@@ -1285,8 +1283,8 @@ class TestNoFieldBypassesTheQuotingHelper:
         for fn_name, nodes in sorted(self._covered().items()):
             for node in nodes:
                 expr = ast.unparse(node)
-                # An AST shape check, not a prefix match: `_yaml_scalar(x) + raw`
-                # and `_yaml_scalar(x)[1:-1]` both START with the wrapper name
+                # An AST shape check, not a prefix match: `yaml_scalar(x) + raw`
+                # and `yaml_scalar(x)[1:-1]` both START with the wrapper name
                 # while defeating it.
                 wrapped = (
                     isinstance(node, ast.Call)
@@ -1295,7 +1293,7 @@ class TestNoFieldBypassesTheQuotingHelper:
                 )
                 assert wrapped or expr in self.EXEMPT, (
                     f"{fn_name} interpolates {expr!r} raw into generated YAML. "
-                    f"Wrap it: {{_yaml_scalar({expr})}}. If it genuinely cannot "
+                    f"Wrap it: {{yaml_scalar({expr})}}. If it genuinely cannot "
                     f"carry a hostile value, add it to "
                     f"TestNoFieldBypassesTheQuotingHelper.EXEMPT with the reason "
                     f"(opensrm-t4rd: three CRITICALs were exactly this)."
@@ -1348,11 +1346,11 @@ class TestNoFieldBypassesTheQuotingHelper:
         """Asserts the positive directly, not just the absence of a negative."""
         live = {ast.unparse(n) for ns in self._covered().values() for n in ns}
         for expr in (
-            "_yaml_scalar(service_name)",
-            "_yaml_scalar(team)",
-            "_yaml_scalar(template.name)",
-            "_yaml_scalar(resource.kind)",
-            "_yaml_scalar(resource.name)",
+            "yaml_scalar(service_name)",
+            "yaml_scalar(team)",
+            "yaml_scalar(template.name)",
+            "yaml_scalar(resource.kind)",
+            "yaml_scalar(resource.name)",
         ):
             assert expr in live, f"{expr} is no longer wrapped anywhere"
 
@@ -1364,7 +1362,7 @@ class TestTemplateNameIsQuoted:
     the same shape. A template declaring `name: on` used to load with a bool
     for a name, because the loader took `data["name"]` as YAML gave it. The
     loader now rejects such a file (opensrm-dpf8), so no bool reaches the
-    manifest writer from a template. `_yaml_scalar` still quotes a non-str
+    manifest writer from a template. `yaml_scalar` still quotes a non-str
     rather than raising, as defence in depth; the second test pins that.
     """
 
@@ -1385,7 +1383,7 @@ class TestTemplateNameIsQuoted:
     @pytest.mark.parametrize("value", [True, False, None, 123, 1.5])
     def test_a_non_string_is_quoted_not_raised(self, value):
         """`re.fullmatch` raises TypeError on a non-str, so the branch is needed."""
-        emitted = _yaml_scalar(value)
+        emitted = yaml_scalar(value)
         assert emitted.startswith('"') and emitted.endswith('"')
         assert yaml.safe_load(f"t: {emitted}\n")["t"] == str(value)
 
@@ -1791,7 +1789,7 @@ class TestInitIsNotSilentlyIdempotent:
 class TestTemplateResourceContainers:
     """`resource.kind`/`resource.name` arrive from a template file unvalidated.
 
-    `_yaml_scalar` renders a non-str via `str(value)`, so a list or dict yields
+    `yaml_scalar` renders a non-str via `str(value)`, so a list or dict yields
     an ugly but harmless quoted scalar. What matters is that it stays ONE
     comment line and cannot reach the document body.
     """

@@ -190,7 +190,7 @@ class TestMigratedTargetsHaveNoFloatNoise:
         return yaml.safe_load(src.read_text())["spec"]["slos"], yaml.safe_load(out.read_text())["spec"]
 
     @staticmethod
-    def _decimal(value) -> float:
+    def _nearest_float(value) -> float:
         """The float nearest the exact decimal *value*: what the manifest should hold."""
         return float(value)
 
@@ -202,7 +202,7 @@ class TestMigratedTargetsHaveNoFloatNoise:
         written = {s["metadata"]["name"]: s["spec"]["objectives"][0]["target"] for s in spec["slo"]}
         assert written, f"{filename}: no classical SLO written"
         for name, target in written.items():
-            expected = self._decimal(Decimal(str(slos[name]["target"])) / 100)
+            expected = self._nearest_float(Decimal(str(slos[name]["target"])) / 100)
             assert target == expected, f"{filename} {name}: {target!r} != {expected!r}"
 
     def test_reversal_rate_ceiling_is_one_minus_the_percentage(self, tmp_path):
@@ -211,7 +211,7 @@ class TestMigratedTargetsHaveNoFloatNoise:
         slos, spec = self._migrate(tmp_path, "fraud-detect.yaml")
         (item,) = [j for j in spec["judgment_slo"] if j["judgment_type"] == "reversal_rate"]
         ceiling = item["target"]["maximum_reversal_rate"]
-        expected = self._decimal(1 - Decimal(str(slos["reversal_rate"]["target"])) / 100)
+        expected = self._nearest_float(1 - Decimal(str(slos["reversal_rate"]["target"])) / 100)
         assert ceiling == expected, f"{ceiling!r} != {expected!r}"
 
     @pytest.mark.parametrize("percent", ["99.999", "99.9995", "99.9999"])
@@ -231,7 +231,7 @@ class TestMigratedTargetsHaveNoFloatNoise:
         spec = yaml.safe_load(out.read_text())["spec"]
         (item,) = [j for j in spec["judgment_slo"] if j["judgment_type"] == "reversal_rate"]
         ceiling = item["target"]["maximum_reversal_rate"]
-        expected = self._decimal(1 - Decimal(percent) / 100)
+        expected = self._nearest_float(1 - Decimal(percent) / 100)
         assert ceiling == expected, f"{ceiling!r} != {expected!r}"
         # Non-vacuous: the plain binary complement is noisy for this input.
         assert 1 - float(percent) / 100.0 != expected

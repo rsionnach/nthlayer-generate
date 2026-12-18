@@ -234,11 +234,12 @@ ceiling 1.0000000000065512e-05); 12 places remove it and keep any ratio a
 manifest plausibly declares. A float copied through from the input is
 already the shortest text of its value, and keeps every digit unless it has
 more than 12 decimal places: below 5e-13 it becomes 0.0, and a percentage
-with 12 or more nines (99.99999999996) becomes a target of 1.0."""
+with 12 or more nines (99.99999999996) becomes a target of 1.0. That edge is
+accepted without a warning: no manifest declares such a value."""
 
 
 def _tidy_floats(value: Any) -> Any:
-    """Return *value* with every float written as the decimal it names (opensrm-18uw).
+    """Return *value* with every float rounded to ``_TIDY_PLACES`` decimal places (opensrm-18uw).
 
     The v1 converters divide percentages by 100, which leaves binary noise
     (99.9 becomes 0.9990000000000001) in a file people read and commit.

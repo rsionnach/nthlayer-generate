@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.0.7](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.6...v5.0.7) (2026-12-18)
+
+
+### Bug Fixes
+
+* log skipped error budgets at info (opensrm-5ojq) ([0869cbd](https://github.com/rsionnach/nthlayer-generate/commit/0869cbd14d89001c1892690f5dda7b78f4aa68d2))
+* scans report files they cannot classify (opensrm-3435) ([5968759](https://github.com/rsionnach/nthlayer-generate/commit/596875940bd33f4e4ecc5078abf8a18306fcf401))
+
+
+### Code Refactoring
+
+* drop load-boundary AttributeError catches (opensrm-wo62.4.29) ([908195c](https://github.com/rsionnach/nthlayer-generate/commit/908195c176e5ae3cb70a62bd7e694a4a79c390fb))
+
+
+### Documentation
+
+* fold in advisory notes (opensrm-90xp.3) ([158a4dd](https://github.com/rsionnach/nthlayer-generate/commit/158a4dddc4c7cb86ef4a4eeefda5371f605ba280))
+
 ## [5.0.6](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.5...v5.0.6) (2026-12-18)
 
 

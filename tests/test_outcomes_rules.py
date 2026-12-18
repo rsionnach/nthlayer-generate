@@ -20,7 +20,9 @@ optional on a listed item and requires to be the manifest's own; it declares no 
 nthlayer-common's v2 parser gives it its 30d default. ``OWN_QUERY_V1`` is the
 front door's ``demo/specs/r5-gate.yaml`` outcomes SLO, its identity and SLO
 copied verbatim (the shape that declares its own indicator query; srm/v1 is
-the only format whose judgment SLOs carry one). The input series are §4.5's
+the only format whose judgment SLOs carry one); without its query it is the
+v1 case of the target label. ``FRAUD_DETECT`` is this repo's
+``tests/fixtures/demo_specs/fraud-detect.yaml``. The input series are §4.5's
 ``nthlayer_outcomes_total`` with N3's ``service`` (the manifest's
 metadata.name) and §4.3's ``outcome_value`` values ``correct``,
 ``incorrect`` and ``indeterminate``, the label the front door's collector
@@ -94,6 +96,10 @@ spec:
             / clamp_min(sum(nthlayer_decisions_total{service="r5-gate",decision_type="gate",decision_value="pass"}), 1)
           )
 """
+
+# This repo's srm/v1 fixture of a reversal_rate SLO with its own indicator
+# query (the demo's fraud-detect), loaded unmodified.
+FRAUD_DETECT = Path(__file__).resolve().parent / "fixtures" / "demo_specs" / "fraud-detect.yaml"
 
 SERVICE = "refund-approver"
 WINDOW = "30d"
@@ -173,6 +179,34 @@ def test_an_slo_with_its_own_query_gets_no_contract_rules(tmp_path):
     records = set(_rules(manifest))
     assert not {RATIO, INCORRECT, RESOLVED} & records
     assert not [name for name, _ in slo_value_series(manifest) if name == "outcomes"]
+
+
+def test_another_judgment_type_with_its_own_query_keeps_its_contract_rules():
+    # The skip is for outcomes only (Rob, 2026-12-18): reversal_rate is
+    # recorded and watched whatever its indicator query.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        manifest = load_manifest(FRAUD_DETECT, suppress_deprecation_warning=True)
+    (slo,) = [s for s in manifest.get_judgment_slos() if s.judgment_type == "reversal_rate"]
+    assert slo.indicator_query
+    assert "ai_gate:reversal_rate:ratio" in _rules(manifest)
+    assert (slo.name, 'ai_gate:reversal_rate:ratio{service="fraud-detect"}') in slo_value_series(
+        manifest
+    )
+
+
+def test_srm_v1_writes_its_target_as_declared(tmp_path):
+    # v1 is deprecated (Rob, 2026-12-15): its label is not normalised. The
+    # r5-gate shape without its indicator query.
+    doc = yaml.safe_load(OWN_QUERY_V1)
+    del doc["spec"]["slos"]["outcomes"]["indicator"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        manifest = load_manifest(
+            _write(tmp_path, yaml.safe_dump(doc)), suppress_deprecation_warning=True
+        )
+    assert manifest.source_format == SourceFormat.SRM_V1
+    assert _rules(manifest)[RATIO].labels["target"] == "95.0"
 
 
 def test_a_window_the_contract_refuses_gets_no_rules(tmp_path):

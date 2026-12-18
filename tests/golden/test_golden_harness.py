@@ -29,6 +29,7 @@ from ._corpus import (
     manifest_id,
 )
 from ._golden import (
+    CELL_MASK,
     DATA,
     MASK,
     MASKED,
@@ -134,6 +135,35 @@ def _has_masked_key(node: object, key: str) -> bool:
 def test_every_mask_key_masks_something() -> None:
     goldens = [json.loads(p.read_text(encoding="utf-8")) for p in stored_files()]
     assert [k for k in sorted(MASK) if not any(_has_masked_key(g, k) for g in goldens)] == []
+
+
+def test_every_cell_mask_key_masks_something_in_each_of_its_cells() -> None:
+    by_cell: dict[str, list[object]] = {}
+    for p in stored_files():
+        by_cell.setdefault(p.parent.name, []).append(json.loads(p.read_text(encoding="utf-8")))
+    unused = [
+        (cell, key)
+        for cell, keys in sorted(CELL_MASK.items())
+        for key in sorted(keys)
+        if not any(_has_masked_key(g, key) for g in by_cell.get(cell, []))
+    ]
+    assert unused == []
+
+
+def test_a_cell_mask_key_stays_pinned_in_every_other_cell() -> None:
+    # opensrm-ewd0: "timestamp" and "duration_seconds" used to be masked in
+    # every cell, so a timestamp appearing anywhere else was silently hidden.
+    value = {"timestamp": "t", "duration_seconds": 1.5}
+    assert json.loads(normalise(value, cell="cli_legacy_plan")) == {
+        "timestamp": MASKED,
+        "duration_seconds": 1.5,
+    }
+    assert json.loads(normalise(value, cell="cli_legacy_apply")) == {
+        "timestamp": "t",
+        "duration_seconds": MASKED,
+    }
+    assert json.loads(normalise(value, cell="cli_docs")) == value
+    assert json.loads(normalise(value)) == value
 
 
 def test_no_orphaned_goldens() -> None:

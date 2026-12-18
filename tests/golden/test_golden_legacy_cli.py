@@ -390,13 +390,20 @@ def validate_slo(path: Path, env: Env, environment: str | None) -> Any:
     except ValueError:
         # Parse errors and "no SLOs" print a message, not JSON.
         return {"exit": code, "json": None, "text": _lines(out)}
-    # extract_metric_names returns a set (cli/validate_slo.py:162), so the
-    # metric lists follow PYTHONHASHSEED; pin them as sets.
+    return {"exit": code, "json": _sorted_metric_lists(doc)}
+
+
+def _sorted_metric_lists(doc: Any) -> Any:
+    """Pin validate-slo's metric lists sorted, in place.
+
+    ``extract_metric_names`` returns a set, so the lists follow
+    PYTHONHASHSEED; sorting pins them as sets.
+    """
     for result in doc.get("results", []):
         for key in ("metrics", "found_metrics", "missing_metrics"):
             if isinstance(result.get(key), list):
                 result[key] = sorted(result[key])
-    return {"exit": code, "json": doc}
+    return doc
 
 
 def _lines(out: str) -> list[str]:
@@ -575,11 +582,7 @@ def _validate_slo_json(env: Env, **kwargs: Any) -> Any:
     env.discard_output()
     code = validate_slo_command(output_format="json", **kwargs)
     doc = json.loads(env.capsys.readouterr().out)
-    for result in doc.get("results", []):
-        for key in ("metrics", "found_metrics", "missing_metrics"):
-            if isinstance(result.get(key), list):
-                result[key] = sorted(result[key])
-    return {"exit": code, "json": doc}
+    return {"exit": code, "json": _sorted_metric_lists(doc)}
 
 
 def validate_slo_demo(env: Env) -> Any:

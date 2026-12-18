@@ -195,6 +195,19 @@ def test_alerts_evaluate_skips_a_directory_named_like_yaml(registry_dir: Path, c
     assert capsys.readouterr().err == ""
 
 
+def test_alerts_evaluate_skips_yaml_that_is_not_a_manifest(registry_dir: Path, capsys) -> None:
+    # Another tool's YAML, broken or not, is neither evaluated nor reported.
+    _consumer(registry_dir)
+    (registry_dir / "chart-values.yaml").write_text(BROKEN_YAML, encoding="utf-8")
+    (registry_dir / "values.yaml").write_text("replicas: 3\n", encoding="utf-8")
+    alerts_evaluate_command(
+        "", dry_run=True, no_notify=True, output_format="json", path=str(registry_dir)
+    )
+    out, err = capsys.readouterr()
+    assert [r["service"] for r in json.loads(out)] == ["payment-api"]
+    assert err == ""
+
+
 def test_alerts_evaluate_says_nothing_when_every_file_is_classified(
     registry_dir: Path, capsys
 ) -> None:

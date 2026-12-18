@@ -1319,7 +1319,7 @@ class TestUnknownTierIsLoud:
 class TestWizardFileIoIsHardened:
     """opensrm-h9fq edge-case pass: t4rd's defects, verbatim, one file over.
 
-    This bead imported `yaml_scalar` and `is_valid_team` from cli/init.py and
+    This bead imported `_yaml_scalar` and `_is_valid_team` from cli/init.py and
     left the file IO beside them unhardened, so every defect opensrm-t4rd fixed
     in init's write was still live in setup's. Measured before the fix:
 

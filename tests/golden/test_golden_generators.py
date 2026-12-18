@@ -71,6 +71,8 @@ CASES: tuple[tuple[str, Path], ...] = tuple(
     (manifest_id(p), p) for p in SRM_V1 + LEGACY + V2 if _loads(p)
 )
 IDS = [i for i, _ in CASES]
+# Collection-time guards: an empty list would collect no case and stay green.
+assert CASES
 
 
 def _read_yaml(path: Path | None) -> Any:

@@ -217,9 +217,13 @@ CELLS: dict[str, Callable[[Path, Env], Any]] = {
     "cli_policy_handler": policy_handler,
 }
 GOLDEN_CELLS = {cell: tuple(IDS) for cell in CELLS}
+# Collection-time guards: an empty list would collect no case and stay green.
+CELL_NAMES = sorted(CELLS)
+assert CELL_NAMES
+assert CASES
 
 
-@pytest.mark.parametrize("cell", sorted(CELLS))
+@pytest.mark.parametrize("cell", CELL_NAMES)
 @pytest.mark.parametrize(("mid", "path"), CASES, ids=IDS)
 def test_cli(
     cell: str,

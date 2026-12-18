@@ -952,6 +952,14 @@ GOLDEN_CELLS = {
     **{cell: tuple(ids) for cell, ids in SINGLETONS.items()},
 }
 SINGLETON_CASES = [(cell, sid) for cell, ids in sorted(SINGLETONS.items()) for sid in sorted(ids)]
+# Collection-time guards: an empty list would collect no case and stay green.
+CELL_NAMES = sorted(CELLS)
+ENV_CELL_NAMES = sorted(ENV_CELLS)
+assert CELL_NAMES
+assert ENV_CELL_NAMES
+assert CASES
+assert ENV_CASES
+assert SINGLETON_CASES
 
 
 def _check(cell: str, mid: str, run: Callable[[], Any], tmp: Path) -> None:
@@ -962,7 +970,7 @@ def _check(cell: str, mid: str, run: Callable[[], Any], tmp: Path) -> None:
     check(cell, mid, value, tmp=tmp)
 
 
-@pytest.mark.parametrize("cell", sorted(CELLS))
+@pytest.mark.parametrize("cell", CELL_NAMES)
 @pytest.mark.parametrize(("mid", "path"), CASES, ids=IDS)
 def test_legacy_cli(
     cell: str,
@@ -977,7 +985,7 @@ def test_legacy_cli(
     _check(cell, mid, lambda: CELLS[cell](path, env, None), tmp_path)
 
 
-@pytest.mark.parametrize("cell", sorted(ENV_CELLS))
+@pytest.mark.parametrize("cell", ENV_CELL_NAMES)
 @pytest.mark.parametrize("case", ENV_CASES, ids=ENV_IDS)
 def test_legacy_cli_env(
     cell: str,

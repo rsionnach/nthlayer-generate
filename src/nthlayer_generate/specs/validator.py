@@ -246,10 +246,6 @@ def validate_service_file(
         # OSError: a missing or unreadable file, or an env overlay that is a
         # directory or unreadable.
         return ValidationResult(valid=False, errors=[str(e)])
-    except (AttributeError, TypeError) as e:
-        # common's legacy loader on a non-mapping resource spec
-        # (opensrm-wo62.4.10).
-        return ValidationResult(valid=False, errors=[f"Unexpected error parsing file: {e}"])
 
     service_context = _MockContext(manifest)
     resources: list[dict[str, Any]] = []
@@ -268,6 +264,8 @@ def validate_service_file(
         try:
             warnings.extend(manifest.validate_contracts())
             if contract_registry is not None:
+                # Files that did not load, and the one "could not tell" line
+                # for files the scan could not classify (opensrm-3435).
                 warnings.extend(unloaded_registry_file_warnings(contract_registry))
                 warnings.extend(validate_dependency_expectations(manifest, contract_registry))
                 warnings.extend(validate_transitive_feasibility(manifest, contract_registry))

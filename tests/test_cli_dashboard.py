@@ -360,9 +360,10 @@ service:
         assert output_file.exists()
 
 
-# Malformed legacy resource specs: common's loader raises a bare AttributeError
-# on each (opensrm-wo62.4.10), which must not escape as a traceback. What the
-# legacy path did at 88057bb, probed:
+# Malformed legacy resource specs: common's loader raised a bare AttributeError
+# on each until 5.12.1 (opensrm-wo62.4.10) and now raises a ManifestLoadError
+# naming the resource, which the command reports. The AttributeError catch was
+# removed in opensrm-wo62.4.29. What the legacy path did at 88057bb, probed:
 # - dependencies-spec-str: ignored the spec and exited 0. Exit 1 is now
 #   stricter, from common's loader, not from any rule of the legacy format.
 # - databases-not-a-list, database-entry-str: rejected, exit 1.
@@ -377,9 +378,11 @@ _MALFORMED = {
     ),
     "slo-spec-int": "  - kind: SLO\n    name: availability\n    spec: 5\n",
 }
+MALFORMED = [pytest.param(resources, id=name) for name, resources in _MALFORMED.items()]
+assert MALFORMED
 
 
-@pytest.mark.parametrize("resources", _MALFORMED.values(), ids=_MALFORMED.keys())
+@pytest.mark.parametrize("resources", MALFORMED)
 def test_malformed_legacy_spec_exits_1(resources, tmp_path):
     path = tmp_path / "bad-service.yaml"
     path.write_text(

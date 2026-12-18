@@ -1249,7 +1249,10 @@ def _error_budget_rules(
     """
     reason = budget_skip_reason(slo)
     if reason is not None:
-        logger.debug(
+        # info, not debug: the CLI shows info with -v, so an operator can find
+        # out why an SLO has no budget (opensrm-5ojq). Not warning: a skip is
+        # by design, and would print on every run.
+        logger.info(
             "error budget skipped",
             component="recording_rules",
             service=service,

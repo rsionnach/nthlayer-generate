@@ -14,17 +14,16 @@ from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest, loa
 
 from nthlayer_generate.cli.ux import console, error, header, success, warning
 
-# What loading a manifest raises: common's ManifestLoadError, the model's
-# ValueError, and AttributeError/TypeError from common's legacy loader on a
-# malformed resource spec (opensrm-wo62.4.10).
+# What loading a manifest raises: common's ManifestLoadError (a malformed
+# resource in every format since 5.12.2, opensrm-wo62.4.28), the model's
+# ValueError, and OSError. AttributeError and TypeError are no longer caught:
+# from the loader they are a defect, not a bad manifest (opensrm-wo62.4.29).
 _LOAD_ERRORS = (
     OSError,
     ManifestLoadError,
     yaml.YAMLError,
     KeyError,
     ValueError,
-    TypeError,
-    AttributeError,
 )
 
 

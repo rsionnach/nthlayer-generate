@@ -263,7 +263,7 @@ Registry file services/postgresql.yaml did not load, so its contracts were not c
 
 Its contracts are not in the registry, so no check is made against them: until the file is fixed, a dependency on that service is treated as a dependency on a service with no contract. Use `--strict` to make this (and every other warning) fail the command.
 
-YAML files that are not manifests are ignored. One case to know: a file whose name does not end in `.reliability.yaml` (and is not `service.yaml`) is recognised as a manifest by its content, so if its YAML does not parse it is ignored like any other non-manifest, with no warning. Naming registry files `<service>.reliability.yaml` avoids that: a file so named is always loaded, and always reported when it fails.
+YAML files that are not manifests are ignored. A file whose name does not end in `.reliability.yaml` (and is not `service.yaml`) is recognised as a manifest by its content. When that cannot be told (the file cannot be read, or it is not valid UTF-8 YAML but names an OpenSRM format such as `opensrm.nthlayer.io/v2`), validate warns once for all such files, with `could not tell: N files` and their paths; under `--strict` that fails the command. Broken YAML that names no OpenSRM format is taken to belong to another tool and is ignored. A file named `<service>.reliability.yaml` is always loaded, and its own load error reported.
 
 ### ContractRegistry
 

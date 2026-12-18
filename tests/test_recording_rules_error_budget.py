@@ -24,6 +24,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import structlog
 from nthlayer_common.manifest import ERROR_BUDGET_REMAINING, ReliabilityManifest, load_manifest
 
 from nthlayer_generate.recording_rules import build_recording_rules_from_manifest
@@ -535,3 +536,46 @@ def test_a_trailing_comment_in_an_author_query_cannot_swallow_the_wrapper(tmp_pa
     for line in good.expr.splitlines():
         if "#" in line:
             assert line.rstrip().endswith("# 5xx only"), line
+
+
+@pytest.mark.parametrize(
+    ("snippet", "slo", "reason"),
+    [
+        (_v2_availability(0.499), "checkout-availability", "objective_not_a_success_percentage"),
+        (_V2_CANNED_LATENCY, "checkout-latency-p99", "latency_bound_not_declared"),
+    ],
+    ids=["objective", "latency-bound"],
+)
+def test_a_skipped_budget_is_logged_at_info(tmp_path: Path, snippet: str, slo: str, reason: str):
+    """The CLI shows info with -v, never debug, so an operator can find out
+    why an SLO has no budget (opensrm-5ojq)."""
+    manifest = _v2(tmp_path, snippet)
+    with structlog.testing.capture_logs() as logs:
+        assert slo not in _budgets(manifest)
+    skips = [e for e in logs if e["event"] == "error budget skipped" and e["slo"] == slo]
+    assert skips, logs
+    assert {(e["log_level"], e["reason"]) for e in skips} == {("info", reason)}
+
+
+@pytest.mark.parametrize(("argv_tail", "level"), [(["-v"], "INFO"), ([], "WARNING")])
+def test_generate_recording_rules_takes_verbose(argv_tail: list[str], level: str):
+    """-v is how an operator sees a skipped budget on the command that writes
+    the budgets (opensrm-5ojq); without it the CLI logs warnings only."""
+    import logging
+    from unittest.mock import patch
+
+    from nthlayer_generate.demo import main
+
+    example = SERVICES / "payment-api.yaml"
+    with (
+        patch("nthlayer_generate.demo.structlog.is_configured", return_value=False),
+        patch("nthlayer_generate.demo.configure_logging") as configure,
+        patch(
+            "nthlayer_generate.cli.recording_rules.generate_recording_rules_command",
+            return_value=0,
+        ),
+        pytest.raises(SystemExit) as exited,
+    ):
+        main(["generate-recording-rules", str(example), "--dry-run", *argv_tail])
+    assert exited.value.code == 0
+    configure.assert_called_once_with(getattr(logging, level))

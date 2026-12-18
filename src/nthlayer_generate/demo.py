@@ -732,6 +732,12 @@ def build_parser() -> argparse.ArgumentParser:
     recording_parser.add_argument(
         "--dry-run", action="store_true", help="Print YAML without writing file"
     )
+    recording_parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Log info events, such as an SLO whose error budget is skipped",
+    )
 
     # Configuration commands
     config_parser = subparsers.add_parser("config", help="Configuration management")

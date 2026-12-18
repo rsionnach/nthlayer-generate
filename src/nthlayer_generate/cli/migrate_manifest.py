@@ -148,6 +148,9 @@ def migrate_manifest_command(
         error(f"Cannot convert {manifest_path}: apiVersion {api_version!r} is not srm/v1 or opensrm/v1")
         return 1
 
+    # Before the round trip, so the parse below checks the values written.
+    v2_data = _tidy_floats(v2_data)
+
     out_path = Path(output_path) if output_path else in_path.with_suffix(".v2.yaml")
     try:
         placed = _place_refs(v2_data, in_path, out_path)
@@ -223,6 +226,35 @@ def migrate_manifest_command(
     return 0
 
 
+_TIDY_PLACES = 12
+"""Decimal places a migrated float keeps. The converters write ratios in
+[0, 1] (``pct / 100``, or ``1 - pct / 100`` for a ceiling), whose binary
+noise is near 1e-16 absolute (99.9 gives 0.9990000000000001, a 99.999
+ceiling 1.0000000000065512e-05); 12 places remove it and keep any ratio a
+manifest plausibly declares. A float copied through from the input is
+already the shortest text of its value, and keeps every digit unless it has
+more than 12 decimal places: below 5e-13 it becomes 0.0, and a percentage
+with 12 or more nines (99.99999999996) becomes a target of 1.0. That edge is
+accepted without a warning: no manifest declares such a value."""
+
+
+def _tidy_floats(value: Any) -> Any:
+    """Return *value* with every float rounded to ``_TIDY_PLACES`` decimal places (opensrm-18uw).
+
+    The v1 converters divide percentages by 100, which leaves binary noise
+    (99.9 becomes 0.9990000000000001) in a file people read and commit.
+    Each float is rounded to ``_TIDY_PLACES`` decimal places; ints, bools,
+    strings and None are kept, and *value* is not changed.
+    """
+    if isinstance(value, float):
+        return round(value, _TIDY_PLACES)
+    if isinstance(value, dict):
+        return {key: _tidy_floats(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_tidy_floats(item) for item in value]
+    return value
+
+
 def _openslo_ref_items(v2_data: dict[str, Any]) -> list[dict[str, Any]]:
     slos = (v2_data.get("spec") or {}).get("slo")
     return [
@@ -232,7 +264,7 @@ def _openslo_ref_items(v2_data: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-class RefPlacement(NamedTuple):
+class _RefPlacement(NamedTuple):
     """Where _place_refs put each openslo $ref."""
 
     written: dict[str, Any]
@@ -249,7 +281,7 @@ class RefPlacement(NamedTuple):
     (which a default load refuses), with its original when rewritten."""
 
 
-def _place_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) -> RefPlacement:
+def _place_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) -> _RefPlacement:
     """Make every openslo $ref one the v2 rule accepts (opensrm-vwwd).
 
     A v2 $ref is a relative path (opensrm-a742); opensrm/v1's
@@ -271,19 +303,21 @@ def _place_refs(v2_data: dict[str, Any], in_path: Path, out_path: Path) -> RefPl
     targets: list[str] = []
     kept: list[str] = []
     climbing: list[tuple[str, str | None]] = []
-    for item, checked_item in zip(_openslo_ref_items(written), _openslo_ref_items(checked), strict=True):
-        ref = item["$ref"]
+    for written_item, checked_item in zip(
+        _openslo_ref_items(written), _openslo_ref_items(checked), strict=True
+    ):
+        ref = written_item["$ref"]
         target = (in_dir / ref).resolve()
         targets.append(str(target))
         if Path(ref).is_absolute():
             checked_item["$ref"] = Path(os.path.relpath(target, in_dir)).as_posix()
-            item["$ref"] = Path(os.path.relpath(target, out_dir)).as_posix()
+            written_item["$ref"] = Path(os.path.relpath(target, out_dir)).as_posix()
         else:
             kept.append(ref)
-        if not (out_dir / item["$ref"]).resolve().is_relative_to(out_dir):
-            climbing.append((item["$ref"], ref if item["$ref"] != ref else None))
+        if not (out_dir / written_item["$ref"]).resolve().is_relative_to(out_dir):
+            climbing.append((written_item["$ref"], ref if written_item["$ref"] != ref else None))
     root = Path(os.path.commonpath([str(in_dir), *targets]))
-    return RefPlacement(written, checked, root, kept, climbing)
+    return _RefPlacement(written, checked, root, kept, climbing)
 
 
 def _warn_relative_refs(refs: list[str], in_path: Path, out_path: Path) -> None:

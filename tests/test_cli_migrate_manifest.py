@@ -169,6 +169,128 @@ class TestDemoSpecsViaCLI:
         assert v2_data["metadata"]["name"] == src.stem
 
 
+class TestMigratedTargetsHaveNoFloatNoise:
+    """A converted percentage is written as the decimal it names (opensrm-18uw).
+
+    srm/v1 targets are 0-100 percentages; v2 writes ratios. 99.9 / 100 is
+    0.9990000000000001 in binary floating point, and 1 - 98.5 / 100 (a
+    reversal-rate ceiling) is 0.015000000000000013. The expected values here
+    are computed in decimal from each demo spec's own percentages, never by
+    the converter: classical targets are ``pct / 100``, the reversal-rate
+    ceiling is ``1 - pct / 100`` (OpenSRM v2 judgment ``maximum_*`` fields).
+    """
+
+    @staticmethod
+    def _migrate(tmp_path, filename: str) -> tuple[dict, dict]:
+        from nthlayer_generate.cli.migrate_manifest import migrate_manifest_command
+
+        src = DEMO_SPECS / filename
+        out = tmp_path / f"{src.stem}.v2.yaml"
+        assert migrate_manifest_command(str(src), output_path=str(out)) == 0
+        return yaml.safe_load(src.read_text())["spec"]["slos"], yaml.safe_load(out.read_text())["spec"]
+
+    @staticmethod
+    def _nearest_float(value) -> float:
+        """The float nearest the exact decimal *value*: what the manifest should hold."""
+        return float(value)
+
+    @pytest.mark.parametrize("filename", ["payment-api.yaml", "fraud-detect.yaml"])
+    def test_classical_target_is_the_percentage_over_100(self, tmp_path, filename: str):
+        from decimal import Decimal
+
+        slos, spec = self._migrate(tmp_path, filename)
+        written = {s["metadata"]["name"]: s["spec"]["objectives"][0]["target"] for s in spec["slo"]}
+        assert written, f"{filename}: no classical SLO written"
+        for name, target in written.items():
+            expected = self._nearest_float(Decimal(str(slos[name]["target"])) / 100)
+            assert target == expected, f"{filename} {name}: {target!r} != {expected!r}"
+
+    def test_reversal_rate_ceiling_is_one_minus_the_percentage(self, tmp_path):
+        from decimal import Decimal
+
+        slos, spec = self._migrate(tmp_path, "fraud-detect.yaml")
+        (item,) = [j for j in spec["judgment_slo"] if j["judgment_type"] == "reversal_rate"]
+        ceiling = item["target"]["maximum_reversal_rate"]
+        expected = self._nearest_float(1 - Decimal(str(slos["reversal_rate"]["target"])) / 100)
+        assert ceiling == expected, f"{ceiling!r} != {expected!r}"
+
+    @pytest.mark.parametrize("percent", ["99.999", "99.9995", "99.9999"])
+    def test_small_ceiling_has_no_noise(self, tmp_path, percent: str):
+        """1 - pct / 100 carries ~1e-16 absolute error, which for a ceiling near
+        zero is large relative error: five or more nines must still come out clean."""
+        from decimal import Decimal
+
+        from nthlayer_generate.cli.migrate_manifest import migrate_manifest_command
+
+        doc = yaml.safe_load((DEMO_SPECS / "fraud-detect.yaml").read_text())
+        doc["spec"]["slos"]["reversal_rate"]["target"] = float(percent)
+        src = tmp_path / "fraud-detect.yaml"
+        src.write_text(yaml.safe_dump(doc))
+        out = tmp_path / "fraud-detect.v2.yaml"
+        assert migrate_manifest_command(str(src), output_path=str(out)) == 0
+        spec = yaml.safe_load(out.read_text())["spec"]
+        (item,) = [j for j in spec["judgment_slo"] if j["judgment_type"] == "reversal_rate"]
+        ceiling = item["target"]["maximum_reversal_rate"]
+        expected = self._nearest_float(1 - Decimal(percent) / 100)
+        assert ceiling == expected, f"{ceiling!r} != {expected!r}"
+        # Non-vacuous: the plain binary complement is noisy for this input.
+        assert 1 - float(percent) / 100.0 != expected
+
+    def test_noisy_demo_values_are_present(self):
+        """Non-vacuous: the fixtures hold percentages whose binary ratio is noisy."""
+        fraud = yaml.safe_load((DEMO_SPECS / "fraud-detect.yaml").read_text())["spec"]["slos"]
+        payment = yaml.safe_load((DEMO_SPECS / "payment-api.yaml").read_text())["spec"]["slos"]
+        assert repr(fraud["availability"]["target"] / 100.0) != "0.999"
+        assert repr(1 - fraud["reversal_rate"]["target"] / 100.0) != "0.015"
+        assert repr(payment["availability"]["target"] / 100.0) != "0.9999"
+
+
+class TestTidyFloats:
+    """Unit behaviour of the float tidy (opensrm-18uw)."""
+
+    def test_nested_floats_are_tidied_and_other_values_kept(self):
+        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+
+        doc = {
+            "a": [0.9990000000000001, {"b": 0.015000000000000013}],
+            "n": 3,
+            "flag": True,
+            "s": "0.9990000000000001",
+            "none": None,
+        }
+        assert _tidy_floats(doc) == {
+            "a": [0.999, {"b": 0.015}],
+            "n": 3,
+            "flag": True,
+            "s": "0.9990000000000001",
+            "none": None,
+        }
+        assert type(_tidy_floats(doc)["n"]) is int
+        assert _tidy_floats(doc)["flag"] is True
+
+    def test_declared_precision_is_kept(self):
+        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+
+        # Values a manifest plausibly declares survive unchanged.
+        for value in (0.999, 0.99999, 0.0005, 1e-06, 0.123456789012, 250.0, 0.0):
+            assert _tidy_floats(value) == value
+
+    def test_large_floats_keep_every_digit(self):
+        """Only decimal places are cut: a float copied through from the input
+        keeps its significant digits, however many it has."""
+        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+
+        for value in (12345.678901234567, 1234567890123.5, 250.123456789012):
+            assert _tidy_floats(value) == value
+
+    def test_input_is_not_changed(self):
+        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+
+        doc = {"a": [0.9990000000000001]}
+        _tidy_floats(doc)
+        assert doc == {"a": [0.9990000000000001]}
+
+
 AI_GATE_EXAMPLE = (
     Path(__file__).resolve().parents[1] / "examples" / "opensrm" / "ai-gate.reliability.yaml"
 )

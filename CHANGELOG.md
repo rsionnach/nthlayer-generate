@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.0.6](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.5...v5.0.6) (2026-12-18)
+
+
+### Bug Fixes
+
+* config saves report failure and never truncate (opensrm-qc4c) ([284328e](https://github.com/rsionnach/nthlayer-generate/commit/284328e468e4b504afb7c338055bc7208a108a21))
+* init reports a symlink it cannot follow (opensrm-wqzn) ([8f0a720](https://github.com/rsionnach/nthlayer-generate/commit/8f0a72069cb134e361402548287176ef01fcf3cc))
+* setup says a secret is stored when only 0600 fails (opensrm-820z) ([bd3e5e8](https://github.com/rsionnach/nthlayer-generate/commit/bd3e5e8ac2915b6fbe6817f0370b432beadce7be))
+
 ## [5.0.5](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.4...v5.0.5) (2026-12-18)
 
 

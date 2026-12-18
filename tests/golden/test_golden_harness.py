@@ -7,6 +7,7 @@ the golden suite to stay green while testing less than it claims.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import subprocess
@@ -15,6 +16,9 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+from rich.color import ColorSystem
+
+from nthlayer_generate.cli import ux
 
 from ._corpus import (
     ALL,
@@ -27,6 +31,7 @@ from ._corpus import (
     SRM_V1,
     V2,
     manifest_id,
+    plain_console,
 )
 from ._golden import (
     CELL_MASK,
@@ -164,6 +169,32 @@ def test_a_cell_mask_key_stays_pinned_in_every_other_cell() -> None:
     }
     assert json.loads(normalise(value, cell="cli_docs")) == value
     assert json.loads(normalise(value)) == value
+
+
+@dataclasses.dataclass(frozen=True)
+class _Stamped:
+    timestamp: str
+
+
+def test_a_cell_mask_reaches_keys_nested_in_lists_and_sets() -> None:
+    # A list holds dicts directly; a set reaches a dict only through a
+    # hashable dataclass, which _plain turns into one.
+    value = {"rows": [{"timestamp": "t"}], "members": {_Stamped("t")}}
+    assert json.loads(normalise(value, cell="cli_legacy_plan")) == {
+        "rows": [{"timestamp": MASKED}],
+        "members": [{"timestamp": MASKED}],
+    }
+
+
+def test_plain_console_turns_off_colour_and_the_terminal_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # What FORCE_COLOR=1 sets when ux is imported (opensrm-a1mp).
+    monkeypatch.setattr(ux.console, "_force_terminal", True)
+    monkeypatch.setattr(ux.console, "_color_system", ColorSystem.TRUECOLOR)
+    plain_console(monkeypatch)
+    assert ux.console.is_terminal is False
+    assert ux.console.color_system is None
 
 
 def test_no_orphaned_goldens() -> None:

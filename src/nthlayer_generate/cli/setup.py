@@ -47,7 +47,7 @@ from nthlayer_generate.config.loader import (
     load_config,
     save_config,
 )
-from nthlayer_generate.config.secrets import SecretResolver, get_secret_resolver
+from nthlayer_generate.config.secrets import SecretModeError, SecretResolver, get_secret_resolver
 from nthlayer_generate.specs.names import is_valid_service_name
 
 
@@ -258,6 +258,12 @@ def _store_secret(resolver: SecretResolver, name: str, value: str) -> bool:
     """
     try:
         resolver.set_secret(name, value)
+    except SecretModeError as e:
+        # Stored; only the 0600 mode failed (opensrm-820z).
+        warning(
+            f"Stored the secret {name} in {e.filename}, but could not set its mode "
+            f"to 0600 ({e.strerror}). Restrict it yourself: chmod 600 {e.filename}"
+        )
     except OSError as e:
         error(f"Could not store the secret {name}: {e}")
         console.print(

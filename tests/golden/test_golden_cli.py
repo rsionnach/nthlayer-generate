@@ -44,7 +44,7 @@ from nthlayer_generate.orchestration.registry import OrchestratorContext
 from nthlayer_generate.policies.engine import PolicyEngine
 from nthlayer_generate.policies.models import PolicyReport
 
-from ._corpus import EX, _error, _graph_from_declared_dependencies, _load, plain_console
+from ._corpus import EX, _graph_from_declared_dependencies, _load, plain_console
 from ._golden import check
 from .test_golden_generators import CASES, IDS
 
@@ -238,8 +238,6 @@ def test_cli(
         monkeypatch.delenv(var, raising=False)
     plain_console(monkeypatch)
     env = Env(tmp_path, capsys, monkeypatch)
-    try:
-        value = CELLS[cell](path, env)
-    except Exception as e:  # noqa: BLE001 — today's failure is the golden
-        value = _error(e)
-    check(cell, mid, value, tmp=tmp_path)
+    # No cell raises today, so none is caught: a new exception fails with its
+    # traceback rather than being pinned (opensrm-w68l).
+    check(cell, mid, CELLS[cell](path, env), tmp=tmp_path)

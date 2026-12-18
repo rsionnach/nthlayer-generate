@@ -81,7 +81,6 @@ from ._corpus import (
     STAGING,
     V2,
     EnvCase,
-    _error,
     no_user_templates,
     plain_console,
     rules_as_sets,
@@ -963,11 +962,9 @@ assert SINGLETON_CASES
 
 
 def _check(cell: str, mid: str, run: Callable[[], Any], tmp: Path) -> None:
-    try:
-        value = run()
-    except Exception as e:  # noqa: BLE001 — today's failure is the golden
-        value = _error(e)
-    check(cell, mid, value, tmp=tmp)
+    # No cell raises today, so none is caught: a new exception fails with its
+    # traceback rather than being pinned (opensrm-w68l).
+    check(cell, mid, run(), tmp=tmp)
 
 
 @pytest.mark.parametrize("cell", CELL_NAMES)

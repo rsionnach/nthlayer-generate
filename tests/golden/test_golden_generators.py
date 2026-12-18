@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 import yaml
+from nthlayer_common.manifest import ManifestLoadError
 
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
 from nthlayer_generate.generators.alerts import generate_alerts_from_manifest
@@ -62,7 +63,7 @@ from ._golden import check
 def _loads(path: Path) -> bool:
     try:
         _load(path)
-    except Exception:  # noqa: BLE001 — the load cell pins why it failed
+    except ManifestLoadError:  # the load cell pins why it failed
         return False
     return True
 
@@ -203,7 +204,10 @@ GOLDEN_CELLS = {cell: tuple(IDS) for cell in CELLS}
 def _run(cell: str, mid: str, path: Path, tmp: Path) -> None:
     try:
         value = CELLS[cell](path, tmp)
-    except Exception as e:  # noqa: BLE001 — today's failure is the golden
+    except ValueError as e:
+        # Today's failure is the golden. ValueError is the only type any
+        # golden pins (simulate's refusals); another type fails with its
+        # traceback rather than being pinned (opensrm-w68l).
         value = _error(e)
     check(cell, mid, value, tmp=tmp)
 

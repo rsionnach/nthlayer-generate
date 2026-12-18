@@ -76,6 +76,7 @@ nav:
     - nthlayer apply: commands/apply.md
     - nthlayer init: commands/init.md
     - nthlayer migrate: commands/migrate.md
+    - nthlayer migrate-manifest: commands/migrate-manifest.md
     - SLO Generation: commands/generate-slo.md
     - Alert Generation: commands/generate-alerts.md
     - Dashboard Generation: commands/generate-dashboard.md

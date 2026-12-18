@@ -170,39 +170,62 @@ The simulator reads from standard OpenSRM manifest fields:
 
 | Field | Source | Fallback |
 |-------|--------|----------|
-| Availability target | `spec.slos.availability.target` | **Required** |
-| Dependency graph | `spec.dependencies` | Standalone service |
-| Criticality | `spec.dependencies[].critical` | Default: `true` |
-| Expected dependency availability | `spec.dependencies[].slo.availability` | Dependency's own SLO target |
+| Availability target | `spec.slo[].spec.objectives[].target` of the availability SLO | **Required** |
+| Dependency graph | `spec.dependencies[].service` | Standalone service |
+| Criticality | `spec.dependencies[].criticality` (`critical` or `high` makes a dependency critical) | Not critical |
+| Dependency availability | the dependency's own manifest, found in `--manifests-dir` | The dependency is not modelled |
 
 The availability target is the target of the service's availability SLO, found by its kind, not its name: a v2 SLO named `reconciliation-success-rate` of kind availability is used. With several availability SLOs, the one named `availability` is used; with several and none so named, `simulate` refuses and names them, rather than pick one. Judgment SLOs (`judgment_slo`, such as a reversal rate) are never used: their target bounds a judgment rate, not the service's uptime. A target of 100% or more is refused, since it leaves no failures to simulate.
 
 ### Example Manifest
 
 ```yaml
-apiVersion: opensrm/v1
-kind: ServiceReliabilityManifest
+apiVersion: opensrm.nthlayer.io/v2
+kind: ServiceManifest
 metadata:
-  name: checkout-service
-  team: commerce
-  tier: critical
+  name: checkout-api
+  labels:
+    tier: critical
 spec:
-  type: api
-  slos:
-    availability:
-      target: 0.999
-      window: 30d
+  owner:
+    group: "group:default/commerce"
+  service:
+    name: checkout-api
+    type: api
+  slo:
+    - apiVersion: openslo/v1
+      kind: SLO
+      metadata:
+        name: availability
+      spec:
+        service: checkout-api
+        indicator:
+          metadata:
+            name: checkout-success-ratio
+          spec:
+            ratioMetric:
+              good:
+                metricSource:
+                  type: prometheus
+                  spec:
+                    query: sum(rate(http_requests_total{service="checkout-api",status!~"5.."}[5m]))
+              total:
+                metricSource:
+                  type: prometheus
+                  spec:
+                    query: sum(rate(http_requests_total{service="checkout-api"}[5m]))
+        timeWindow:
+          - duration: 30d
+            isRolling: true
+        budgetingMethod: Occurrences
+        objectives:
+          - displayName: "99.9% of requests succeed"
+            target: 0.999
   dependencies:
-    - name: payment-api
-      type: api
-      critical: true
-      slo:
-        availability: 0.999
-    - name: cache-redis
-      type: cache
-      critical: false
-      slo:
-        availability: 0.999
+    - service: "component:default/payment-api"
+      criticality: critical
+    - service: "resource:default/cache-redis"
+      criticality: low
 ```
 
 ## CI/CD Integration

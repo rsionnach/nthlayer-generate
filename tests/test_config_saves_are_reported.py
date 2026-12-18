@@ -177,6 +177,9 @@ class TestAReplacedFileKeepsWhatItWas:
         assert path.read_text(encoding="utf-8") == A_HAND_WRITTEN_CONFIG
 
 
+assert _KEY_EXAMPLES  # an empty tuple would collect nothing and pass
+
+
 @pytest.mark.parametrize("key", _KEY_EXAMPLES)
 def test_the_key_format_hint_names_settable_keys(key):
     _resolve_set_key(key)  # raises _ConfigSetError for a key that sets nothing

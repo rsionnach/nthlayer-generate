@@ -1082,3 +1082,31 @@ class TestHttpHealthPanelsNeedHttpData:
         titles = _panel_titles(builder.build())
         assert "Service Health" in titles
         assert "Request Rate" in titles
+
+
+def test_ai_gate_with_only_judgment_slos_gets_no_http_panels(tmp_path):
+    """A judgment SLO reads nthlayer_* decision counters, not HTTP (opensrm-svrf).
+
+    The manifest is the spec's own v2 ai-gate example with its classical
+    spec.slo removed and its inline judgment_slo items kept (the $ref items
+    resolve only beside the example, not from tmp_path).
+    """
+    import yaml
+    from golden._corpus import V2_EXAMPLES
+    from nthlayer_common.manifest import load_manifest
+
+    from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
+
+    source = V2_EXAMPLES / "services" / "ai-gate.yaml"
+    doc = yaml.safe_load(source.read_text())
+    assert doc["spec"].pop("slo")  # non-vacuous: the example has classical SLOs to remove
+    doc["spec"]["judgment_slo"] = [j for j in doc["spec"]["judgment_slo"] if "$ref" not in j]
+    assert doc["spec"]["judgment_slo"]
+    path = tmp_path / "ai-gate.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    manifest = load_manifest(str(path), suppress_deprecation_warning=True)
+    assert manifest.slos and all(s.is_judgment_slo() for s in manifest.slos)
+
+    titles = _panel_titles(ManifestDashboardBuilder(manifest).build())
+    assert "Service Health" not in titles
+    assert "Request Rate" not in titles

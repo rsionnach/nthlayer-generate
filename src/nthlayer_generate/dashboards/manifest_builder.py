@@ -128,6 +128,10 @@ class ManifestDashboardBuilder:
             }
             if indicator:
                 spec["indicator"] = indicator
+            if slo.is_judgment_slo():
+                # Read by the health panels: a judgment SLO counts decisions,
+                # not HTTP requests (opensrm-svrf).
+                spec["judgment_type"] = slo.judgment_type
 
             resources.append(
                 Resource(

@@ -350,9 +350,10 @@ class DashboardBuilderSDK:
         batch, ...) has no health template of its own and falls back to the
         HTTP one, whose panels read http_requests_total and
         http_request_duration_seconds. Those series exist only when the
-        manifest says the service handles HTTP: here, when one of its SLOs
-        has no query of its own, so its panel is itself charted over
-        http_requests_total. A service whose SLOs all bring their own
+        manifest says the service handles HTTP: here, when one of its
+        classical SLOs has no query of its own, so its panel is itself
+        charted over http_requests_total (a judgment SLO counts decisions,
+        not requests). A service whose SLOs all bring their own
         queries (the demo's r5-gate, nthlayer_* counters only) gets no HTTP
         panels, rather than panels that stay empty.
         """
@@ -361,7 +362,7 @@ class DashboardBuilderSDK:
             # No type (the HTTP default, as before), an HTTP type, or a type
             # with panels of its own (stream, worker).
             return True
-        return any(not _slo_own_query(r) for r in self.slo_resources)
+        return any(_charted_over_http(r) for r in self.slo_resources)
 
     def _get_health_intent_template(self, service_type: str):
         """Get intent-based health template for service type.
@@ -718,6 +719,16 @@ class DashboardBuilderSDK:
         # to allow offline dashboard generation. The validator checks intents
         # against Prometheus metrics, but this requires connectivity.
         return panels
+
+
+def _charted_over_http(slo_resource: Resource) -> bool:
+    """Whether the SLO says the service serves HTTP: a classical SLO with no
+    query of its own, charted over http_requests_total. A judgment SLO counts
+    decisions (nthlayer_* counters), whatever its panel shows."""
+    spec = slo_resource.spec
+    if isinstance(spec, dict) and spec.get("judgment_type"):
+        return False
+    return not _slo_own_query(slo_resource)
 
 
 def _slo_own_query(slo_resource: Resource) -> str:

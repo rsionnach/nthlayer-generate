@@ -147,6 +147,14 @@ percent, the complement of what the manifest declares:
 ceiling, in the same unit as the ratio the record holds: `target="0.05"`
 (opensrm-s7y3).
 
+`ai_gate:outcomes:ratio` (new, opensrm-90xp) holds the INCORRECT outcome rate:
+incorrect over correct-or-incorrect `nthlayer_outcomes_total`, so pending and
+`indeterminate` outcomes are in neither count. Its `target` is likewise the
+ceiling on that rate, one minus the declared floor:
+`desired_outcome_rate: 0.9` gives `target="0.1"`. An outcomes SLO that declares
+its own indicator query (srm/v1) is measured by that query and gets no
+`ai_gate:outcomes:ratio`.
+
 **A query or alert that selects on the old value no longer matches**: change
 `target="95.0"` to `target="0.05"`, or stop selecting on `target`. Nothing in
 NthLayer reads this label. srm/v1 manifests are unchanged: their label is still

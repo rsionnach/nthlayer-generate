@@ -6,9 +6,11 @@ the corpus (the same call the ``load`` cell pins), not hard-coded, so a manifest
 starts or stops loading moves in or out of these cells — and the ``load``
 golden for it changes in the same diff.
 
-A generator that raises (``{"error": [type, message]}``) or reports failure
-in its result (``{"error": message}``) has that failure pinned: today's failure is part of today's behaviour,
-and a manifest that starts or stops failing a generator is a golden diff.
+A generator that raises ValueError (``{"error": [type, message]}``, simulate's
+refusals) or reports failure in its result (``{"error": message}``) has that
+failure pinned: today's failure is part of today's behaviour, and a manifest
+that starts or stops failing a generator is a golden diff. Any other exception
+type fails the test with its traceback.
 
 Inputs are the shipped manifests themselves, ``examples/policies.yaml`` and
 ``examples/opensrm/`` (the contract registry) — never anything derived from

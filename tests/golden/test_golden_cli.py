@@ -8,8 +8,8 @@ messages are never asserted on.
 
 The manifests are the same loadable set as ``test_golden_generators``
 (``CASES``), so a manifest that starts or stops loading moves in or out of
-these cells in step. A command that raises has that pinned as
-``{"error": [type, message]}``, as in the generator cells.
+these cells in step. No command raises today, so none is caught: a new
+exception fails the test with its traceback rather than being pinned.
 
 ``topology`` has no provider in a test (it needs a Prometheus URL), so it
 exits 2 after the manifest load step; what is pinned is that exit code, and

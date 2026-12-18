@@ -85,7 +85,8 @@ _PLAN_TIMESTAMP = frozenset(
 )
 _APPLY_DURATION = frozenset(
     {
-        # ApplyResult.duration_seconds, wall-clock time (``ServiceOrchestrator.apply`` via ``ResultCollector.finalize``).
+        # ApplyResult.duration_seconds, wall-clock time
+        # (``ServiceOrchestrator.apply`` via ``ResultCollector.finalize``).
         "duration_seconds",
     }
 )

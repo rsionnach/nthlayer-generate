@@ -241,6 +241,9 @@ def _isolate(env: Env) -> None:
     for var in SCRUBBED_ENV:
         mp.delenv(var, raising=False)
     mp.setattr(ux, "has_gum", lambda: False)
+    # Width is pinned here only: legacy text cells collapse console padding,
+    # test_golden_cli asserts no console text. Private for the reason in
+    # plain_console's docstring.
     mp.setattr(ux.console, "_width", CONSOLE_WIDTH)
     plain_console(mp)
     mp.setattr(
@@ -961,12 +964,6 @@ assert ENV_CASES
 assert SINGLETON_CASES
 
 
-def _check(cell: str, mid: str, run: Callable[[], Any], tmp: Path) -> None:
-    # No cell raises today, so none is caught: a new exception fails with its
-    # traceback rather than being pinned (opensrm-w68l).
-    check(cell, mid, run(), tmp=tmp)
-
-
 @pytest.mark.parametrize("cell", CELL_NAMES)
 @pytest.mark.parametrize(("mid", "path"), CASES, ids=IDS)
 def test_legacy_cli(
@@ -979,7 +976,9 @@ def test_legacy_cli(
 ) -> None:
     env = Env(tmp_path, capsys, monkeypatch)
     _isolate(env)
-    _check(cell, mid, lambda: CELLS[cell](path, env, None), tmp_path)
+    # No cell raises today, so none is caught: a new exception fails with its
+    # traceback rather than being pinned (opensrm-w68l).
+    check(cell, mid, CELLS[cell](path, env, None), tmp=tmp_path)
 
 
 @pytest.mark.parametrize("cell", ENV_CELL_NAMES)
@@ -994,7 +993,7 @@ def test_legacy_cli_env(
     env = Env(tmp_path, capsys, monkeypatch)
     _isolate(env)
     path = case.target(tmp_path)
-    _check(cell, case.id, lambda: ENV_CELLS[cell](path, env, case.environment), tmp_path)
+    check(cell, case.id, ENV_CELLS[cell](path, env, case.environment), tmp=tmp_path)
 
 
 @pytest.mark.parametrize(("cell", "sid"), SINGLETON_CASES)
@@ -1007,7 +1006,7 @@ def test_legacy_cli_singleton(
 ) -> None:
     env = Env(tmp_path, capsys, monkeypatch)
     _isolate(env)
-    _check(cell, sid, lambda: SINGLETONS[cell][sid](env), tmp_path)
+    check(cell, sid, SINGLETONS[cell][sid](env), tmp=tmp_path)
 
 
 def test_isolate_hides_user_templates_above_the_cwd_and_the_manifest(

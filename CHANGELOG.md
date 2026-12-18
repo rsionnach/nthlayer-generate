@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.0.5](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.4...v5.0.5) (2026-12-18)
+
+
+### Bug Fixes
+
+* migrate-manifest writes targets without float noise (opensrm-18uw) ([4752db9](https://github.com/rsionnach/nthlayer-generate/commit/4752db9a5df561eb4a45be56160bf7301349a911))
+* no HTTP overview panels without HTTP data (opensrm-svrf) ([c8799ae](https://github.com/rsionnach/nthlayer-generate/commit/c8799aea4cef1d9867634c1ee594c127a97dc50a))
+* no threshold latency rules beside own queries (opensrm-lkfh) ([d6ec53d](https://github.com/rsionnach/nthlayer-generate/commit/d6ec53d3241e8aa303ce4b2951035e8e28fa956b))
+
+
+### Code Refactoring
+
+* name migrate-manifest ref placement internals (opensrm-48vm) ([f9b0234](https://github.com/rsionnach/nthlayer-generate/commit/f9b0234f29b476f20bb1b2e79b54b7253809cce3))
+
 ## [5.0.4](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.3...v5.0.4) (2026-12-17)
 
 

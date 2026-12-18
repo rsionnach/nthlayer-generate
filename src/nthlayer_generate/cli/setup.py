@@ -17,11 +17,8 @@ import argparse
 import os
 from pathlib import Path
 
-# Reused from init rather than copied, which is this bead's whole point
-# (opensrm-h9fq). It is the only private cross-module import in src/, and
-# relocating these helpers to a shared home is tracked in opensrm-d5ce --
-# deferred because opensrm-t4rd's AST guards match them by name in cli/init.py
-# and that move needs its own verification.
+# Shared with init, not copied (opensrm-h9fq); they live in cli/_yaml.py so
+# neither command imports the other's privates (opensrm-d5ce).
 from nthlayer_generate.cli._yaml import is_valid_team, yaml_scalar
 from nthlayer_generate.cli.ux import (
     confirm,

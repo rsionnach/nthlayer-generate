@@ -1045,7 +1045,7 @@ class TestWizardQuotesUserSuppliedValues:
     the document and a newline injected a sibling field that then validated
     clean. Same defect opensrm-t4rd closed for init, one command over.
 
-    HOSTILE is traced to YAML behaviour, not to `_yaml_scalar`: each value is
+    HOSTILE is traced to YAML behaviour, not to `yaml_scalar`: each value is
     one pyyaml retypes, reshapes or chokes on. See
     tests/test_init.py::TestQuotingMechanismRoundTrips for the full corpus and
     its provenance guard.
@@ -1125,7 +1125,7 @@ class TestTheNameRuleHasExactlyOneHome:
 class TestTeamIsGatedAtTheWizardBoundary:
     """opensrm-h9fq: `team` reached the template with no validation at all.
 
-    `_yaml_scalar` already makes the document safe, so this gate is not what
+    `yaml_scalar` already makes the document safe, so this gate is not what
     prevents injection. It is what turns a newline in a typed team name into a
     clear error rather than a silently escaped `\n` sitting in the manifest,
     which is the same reasoning opensrm-t4rd recorded for init.
@@ -1269,7 +1269,7 @@ class TestWizardNameIsNotImplicitlyRetyped:
 
     @pytest.mark.parametrize("name", RESOLVABLE + ["payment-api"])
     def test_the_promql_queries_are_not_double_quoted(self, name):
-        """The PromQL sites must NOT be routed through `_yaml_scalar`.
+        """The PromQL sites must NOT be routed through `yaml_scalar`.
 
         They sit inside a double-quoted PromQL matcher inside a YAML block
         scalar, so wrapping them yields `service=""no""` and corrupts the
@@ -1280,7 +1280,7 @@ class TestWizardNameIsNotImplicitlyRetyped:
 
         assert f'service="{name}"' in written, (
             f"the PromQL matcher for {name!r} is not a plain quoted string; "
-            f"it was probably wrapped in _yaml_scalar"
+            f"it was probably wrapped in yaml_scalar"
         )
         assert f'service=""{name}""' not in written
 
@@ -1312,7 +1312,7 @@ class TestUnknownTierIsLoud:
 class TestWizardFileIoIsHardened:
     """opensrm-h9fq edge-case pass: t4rd's defects, verbatim, one file over.
 
-    This bead imported `_yaml_scalar` and `_is_valid_team` from cli/init.py and
+    This bead imported `yaml_scalar` and `is_valid_team` from cli/init.py and
     left the file IO beside them unhardened, so every defect opensrm-t4rd fixed
     in init's write was still live in setup's. Measured before the fix:
 

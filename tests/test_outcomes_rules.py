@@ -24,7 +24,7 @@ the only format whose judgment SLOs carry one). The input series are §4.5's
 ``nthlayer_outcomes_total`` with N3's ``service`` (the manifest's
 metadata.name) and §4.3's ``outcome_value`` values ``correct``,
 ``incorrect`` and ``indeterminate``, the label the front door's collector
-config writes.
+config writes, which writes ``unknown`` when an event has no value.
 """
 
 from __future__ import annotations
@@ -220,3 +220,16 @@ def test_only_correct_outcomes_is_a_zero_rate(tmp_path):
 def test_no_resolved_outcome_leaves_the_ratio_absent(tmp_path):
     # Only indeterminate outcomes: nothing to divide by, so no sample, not 0.
     _evaluate(_v2(tmp_path), [_outcomes("indeterminate", 10)], [])
+
+
+def test_only_incorrect_outcomes_is_a_rate_of_one(tmp_path):
+    _evaluate(_v2(tmp_path), [_outcomes("incorrect", 4)], [{"labels": "{}", "value": 1}])
+
+
+def test_an_outcome_value_outside_the_addendum_is_in_neither_count(tmp_path):
+    # The collector writes `unknown` for an event without nthlayer.outcome.value.
+    _evaluate(
+        _v2(tmp_path),
+        [_outcomes("correct", 9), _outcomes("incorrect", 1), _outcomes("unknown", 40)],
+        [{"labels": "{}", "value": 0.1}],
+    )

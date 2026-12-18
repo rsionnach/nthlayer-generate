@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.8](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.7...v5.0.8) (2026-12-18)
+
+
+### Bug Fixes
+
+* simulate finds the availability SLO by kind (opensrm-wdhy) ([3be5564](https://github.com/rsionnach/nthlayer-generate/commit/3be5564a070226263533a9ef3758abb594fcee87))
+
+
+### Documentation
+
+* simulate refuses a target of 100% or more (opensrm-wdhy) ([ca2492e](https://github.com/rsionnach/nthlayer-generate/commit/ca2492e10044f1fb1e2cd707467d4e03e1e80713))
+
 ## [5.0.7](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.6...v5.0.7) (2026-12-18)
 
 

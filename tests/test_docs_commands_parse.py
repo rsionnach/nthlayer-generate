@@ -78,6 +78,7 @@ PAGES_WITH_INVOCATIONS = (
     "docs-site/commands/identity.md",
     "docs-site/commands/index.md",
     "docs-site/commands/init.md",
+    "docs-site/commands/migrate-manifest.md",
     "docs-site/commands/migrate.md",
     "docs-site/commands/ownership.md",
     "docs-site/commands/recommend-metrics.md",

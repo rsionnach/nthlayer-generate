@@ -7,12 +7,18 @@ the golden suite to stay green while testing less than it claims.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
+import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 
 import pytest
+from rich.color import ColorSystem
+
+from nthlayer_generate.cli import ux
 
 from ._corpus import (
     ALL,
@@ -25,8 +31,10 @@ from ._corpus import (
     SRM_V1,
     V2,
     manifest_id,
+    plain_console,
 )
 from ._golden import (
+    CELL_MASK,
     DATA,
     MASK,
     MASKED,
@@ -134,6 +142,61 @@ def test_every_mask_key_masks_something() -> None:
     assert [k for k in sorted(MASK) if not any(_has_masked_key(g, k) for g in goldens)] == []
 
 
+def test_every_cell_mask_key_masks_something_in_each_of_its_cells() -> None:
+    by_cell: dict[str, list[object]] = {}
+    for p in stored_files():
+        by_cell.setdefault(p.parent.name, []).append(json.loads(p.read_text(encoding="utf-8")))
+    unused = [
+        (cell, key)
+        for cell, keys in sorted(CELL_MASK.items())
+        for key in sorted(keys)
+        if not any(_has_masked_key(g, key) for g in by_cell.get(cell, []))
+    ]
+    assert unused == []
+
+
+def test_a_cell_mask_key_stays_pinned_in_every_other_cell() -> None:
+    # opensrm-ewd0: "timestamp" and "duration_seconds" used to be masked in
+    # every cell, so a timestamp appearing anywhere else was silently hidden.
+    value = {"timestamp": "t", "duration_seconds": 1.5}
+    assert json.loads(normalise(value, cell="cli_legacy_plan")) == {
+        "timestamp": MASKED,
+        "duration_seconds": 1.5,
+    }
+    assert json.loads(normalise(value, cell="cli_legacy_apply")) == {
+        "timestamp": "t",
+        "duration_seconds": MASKED,
+    }
+    assert json.loads(normalise(value, cell="cli_docs")) == value
+    assert json.loads(normalise(value)) == value
+
+
+@dataclasses.dataclass(frozen=True)
+class _Stamped:
+    timestamp: str
+
+
+def test_a_cell_mask_reaches_keys_nested_in_lists_and_sets() -> None:
+    # A list holds dicts directly; a set reaches a dict only through a
+    # hashable dataclass, which _plain turns into one.
+    value = {"rows": [{"timestamp": "t"}], "members": {_Stamped("t")}}
+    assert json.loads(normalise(value, cell="cli_legacy_plan")) == {
+        "rows": [{"timestamp": MASKED}],
+        "members": [{"timestamp": MASKED}],
+    }
+
+
+def test_plain_console_turns_off_colour_and_the_terminal_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # What FORCE_COLOR=1 sets when ux is imported (opensrm-a1mp).
+    monkeypatch.setattr(ux.console, "_force_terminal", True)
+    monkeypatch.setattr(ux.console, "_color_system", ColorSystem.TRUECOLOR)
+    plain_console(monkeypatch)
+    assert ux.console.is_terminal is False
+    assert ux.console.color_system is None
+
+
 def test_no_orphaned_goldens() -> None:
     expected = expected_goldens()
     orphans = []
@@ -185,3 +248,31 @@ def test_tmp_paths_are_rewritten(tmp_path: Path) -> None:
         "wrote <tmp>/a.yaml",
         "<tmp>",
     ]
+
+
+# One text cell per harness, each red under FORCE_COLOR=1 without
+# ``plain_console`` (opensrm-a1mp): the console fixes its colour mode at
+# import, so this needs a fresh interpreter with the variable already set.
+FORCE_COLOR_CELLS = [
+    "tests/golden/test_golden_cli.py::test_cli[opensrm__api-basic.reliability-cli_simulate]",
+    "tests/golden/test_golden_legacy_cli.py::"
+    "test_legacy_cli[opensrm__ai-gate.reliability-cli_legacy_generate_alerts]",
+]
+
+
+@pytest.mark.parametrize("node", FORCE_COLOR_CELLS)
+def test_force_color_in_the_shell_changes_no_golden(node: str) -> None:
+    env = {**os.environ, "FORCE_COLOR": "1"}
+    env.pop(UPDATE_ENV, None)
+    # -p no:cacheprovider: the child must not write .pytest_cache into the
+    # checkout. Exit 0 means the cell was collected and passed; a node id
+    # that no longer exists exits 4 or 5, so it cannot pass silently.
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=", node],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]

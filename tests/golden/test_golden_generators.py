@@ -6,9 +6,11 @@ the corpus (the same call the ``load`` cell pins), not hard-coded, so a manifest
 starts or stops loading moves in or out of these cells — and the ``load``
 golden for it changes in the same diff.
 
-A generator that raises (``{"error": [type, message]}``) or reports failure
-in its result (``{"error": message}``) has that failure pinned: today's failure is part of today's behaviour,
-and a manifest that starts or stops failing a generator is a golden diff.
+A generator that raises ValueError (``{"error": [type, message]}``, simulate's
+refusals) or reports failure in its result (``{"error": message}``) has that
+failure pinned: today's failure is part of today's behaviour, and a manifest
+that starts or stops failing a generator is a golden diff. Any other exception
+type fails the test with its traceback.
 
 Inputs are the shipped manifests themselves, ``examples/policies.yaml`` and
 ``examples/opensrm/`` (the contract registry) — never anything derived from
@@ -26,6 +28,7 @@ from typing import Any
 
 import pytest
 import yaml
+from nthlayer_common.manifest import ManifestLoadError
 
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
 from nthlayer_generate.generators.alerts import generate_alerts_from_manifest
@@ -62,7 +65,7 @@ from ._golden import check
 def _loads(path: Path) -> bool:
     try:
         _load(path)
-    except Exception:  # noqa: BLE001 — the load cell pins why it failed
+    except ManifestLoadError:  # the load cell pins why it failed
         return False
     return True
 
@@ -71,6 +74,8 @@ CASES: tuple[tuple[str, Path], ...] = tuple(
     (manifest_id(p), p) for p in SRM_V1 + LEGACY + V2 if _loads(p)
 )
 IDS = [i for i, _ in CASES]
+# Collection-time guards: an empty list would collect no case and stay green.
+assert CASES
 
 
 def _read_yaml(path: Path | None) -> Any:
@@ -109,10 +114,11 @@ def dashboard(path: Path, tmp: Path) -> Any:
 def loki(path: Path, tmp: Path) -> Any:
     _alerts, ruler_file = generate_loki_alerts_from_manifest(_load(path), tmp)
     ruler = _read_yaml(ruler_file)
-    # Rule order follows set iteration over the dependency technologies
-    # (specs/helpers.py:94, ``list(set(technologies))``), so it varies with
-    # PYTHONHASHSEED. Pin the rules as a set: sorted by their full content.
-    # Every rule's content is still pinned; only today's arbitrary order is not.
+    # Rule order followed set iteration over the dependency technologies, so
+    # the rules were pinned as a set: sorted by their full content. Since
+    # opensrm-wo62.4.3 ``extract_dependency_technologies`` keeps declaration
+    # order, so the sort now hides a deterministic order; pinning it means
+    # re-pinning 40 goldens (opensrm-6ts1). Every rule's content is pinned.
     for group in (ruler or {}).get("groups", []):
         group["rules"] = sorted(group["rules"], key=lambda r: json.dumps(r, sort_keys=True))
     return ruler
@@ -149,7 +155,7 @@ def policies(path: Path, tmp: Path) -> Any:
 
 def validate(path: Path, tmp: Path) -> Any:
     # The brief names ``validate_manifest``; no such function exists. The
-    # manifest-path validator is ``validate_service_file`` (specs/validator.py:68).
+    # manifest-path validator is ``validate_service_file`` (specs/validator.py).
     result = validate_service_file(
         path, contract_registry=ContractRegistry.from_directory(EX / "opensrm")
     )
@@ -200,7 +206,10 @@ GOLDEN_CELLS = {cell: tuple(IDS) for cell in CELLS}
 def _run(cell: str, mid: str, path: Path, tmp: Path) -> None:
     try:
         value = CELLS[cell](path, tmp)
-    except Exception as e:  # noqa: BLE001 — today's failure is the golden
+    except ValueError as e:
+        # Today's failure is the golden. ValueError is the only type any
+        # golden pins (simulate's refusals); another type fails with its
+        # traceback rather than being pinned (opensrm-w68l).
         value = _error(e)
     check(cell, mid, value, tmp=tmp)
 

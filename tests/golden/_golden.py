@@ -50,12 +50,13 @@ MASKED = "<masked>"
 # the cell it was found in.
 MASK: frozenset[str] = frozenset(
     {
-        # backstage: entity timestamp, datetime.now (generators/backstage.py:194).
+        # backstage: entity timestamp, datetime.now
+        # (``_build_backstage_entity_from_manifest``).
         "generatedAt",
         # pipeline: AlertEvent.triggered_at, datetime.now.
         "triggered_at",
         # pipeline: AlertEvent.id is f"alert-<service>-<epoch seconds>"
-        # (slos/alerts.py:142,191,258). The key is also the dashboard cell's
+        # (the three ``AlertEvaluator.evaluate_*`` methods). The key is also the dashboard cell's
         # panels[].id, which this masks too: the mask is by key name only,
         # and "id" is the only stable name the alert id has. Every panel id
         # is the integer 0 today, so nothing is lost now; if panel ids ever
@@ -63,22 +64,39 @@ MASK: frozenset[str] = frozenset(
         # targets and order stay pinned.
         "id",
         # pipeline: ErrorBudget.period start/end, now minus/at now
-        # (slos/pipeline.py:212).
+        # (``_calculate_budget``).
         "start",
         "end",
         # pipeline: ErrorBudget.updated_at, datetime.now.
         "updated_at",
         # topology: TopologyGraph.exported_at, datetime.now.
         "exported_at",
-        # Like "id", these mask by key name in EVERY cell, not only the one
-        # named. cli_legacy_plan: the JSON report's timestamp, datetime.now
-        # (cli/formatters/json_fmt.py:55).
+    }
+)
+
+# Keys masked only in the cells named, so the same name anywhere else stays
+# pinned (opensrm-ewd0). Same rules as MASK: found mechanically, and each
+# must occur masked in at least one stored golden of every cell listed.
+_PLAN_TIMESTAMP = frozenset(
+    {
+        # The JSON report's timestamp, datetime.now (``format_json``).
         "timestamp",
-        # cli_legacy_apply: ApplyResult.duration_seconds, wall-clock time
-        # (orchestrator.py:226).
+    }
+)
+_APPLY_DURATION = frozenset(
+    {
+        # ApplyResult.duration_seconds, wall-clock time
+        # (``ServiceOrchestrator.apply`` via ``ResultCollector.finalize``).
         "duration_seconds",
     }
 )
+CELL_MASK: dict[str, frozenset[str]] = {
+    "cli_legacy_plan": _PLAN_TIMESTAMP,
+    "cli_legacy_env_plan": _PLAN_TIMESTAMP,
+    "cli_legacy_apply": _APPLY_DURATION,
+    "cli_legacy_apply_filter": _APPLY_DURATION,
+    "cli_legacy_env_apply": _APPLY_DURATION,
+}
 
 
 class GoldenPathError(ValueError):
@@ -156,7 +174,7 @@ def _key(key: Any) -> str:
     return key if isinstance(key, str) else str(key)
 
 
-def _plain(value: Any, roots: list[Root], tmp: Path | None) -> Any:
+def _plain(value: Any, roots: list[Root], tmp: Path | None, mask: frozenset[str]) -> Any:
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         value = dataclasses.asdict(value)
     if isinstance(value, enum.Enum):
@@ -169,13 +187,13 @@ def _plain(value: Any, roots: list[Root], tmp: Path | None) -> Any:
         return value
     if isinstance(value, dict):
         return {
-            _key(k): (MASKED if _key(k) in MASK else _plain(v, roots, tmp))
+            _key(k): (MASKED if _key(k) in mask else _plain(v, roots, tmp, mask))
             for k, v in value.items()
         }
     if isinstance(value, (list, tuple)):
-        return [_plain(v, roots, tmp) for v in value]
+        return [_plain(v, roots, tmp, mask) for v in value]
     if isinstance(value, (set, frozenset)):
-        return sorted((_plain(v, roots, tmp) for v in value), key=json.dumps)
+        return sorted((_plain(v, roots, tmp, mask) for v in value), key=json.dumps)
     raise TypeError(f"cannot normalise {type(value).__name__} for a golden")
 
 
@@ -195,8 +213,10 @@ def _parse_document(value: str) -> Any:
     return value
 
 
-def normalise(value: object, *, tmp: Path | None = None) -> str:
-    """``value`` as sorted, indented JSON text with paths and MASK applied.
+def normalise(value: object, *, tmp: Path | None = None, cell: str | None = None) -> str:
+    """``value`` as sorted, indented JSON text with paths and masks applied.
+
+    MASK applies everywhere; ``cell``'s CELL_MASK entry only in that cell.
 
     Dataclasses become dicts, enums their values, paths become relative to
     the repo (``<opensrm>/...`` for the spec sibling, ``<tmp>/...`` under
@@ -206,7 +226,7 @@ def normalise(value: object, *, tmp: Path | None = None) -> str:
     """
     if isinstance(value, str):
         value = _parse_document(value)
-    plain = _plain(value, _roots(tmp), tmp)
+    plain = _plain(value, _roots(tmp), tmp, MASK | CELL_MASK.get(cell or "", frozenset()))
     return json.dumps(plain, sort_keys=True, indent=2, ensure_ascii=False)
 
 
@@ -224,7 +244,7 @@ def update_mode() -> bool:
 def check(cell: str, manifest_id: str, value: object, *, tmp: Path | None = None) -> None:
     """Compare ``value`` with its stored golden; in update mode, write it and fail."""
     path = golden_path(cell, manifest_id)
-    actual = normalise(value, tmp=tmp) + "\n"
+    actual = normalise(value, tmp=tmp, cell=cell) + "\n"
     if update_mode():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(actual, encoding="utf-8")

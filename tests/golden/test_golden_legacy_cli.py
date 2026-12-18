@@ -81,8 +81,8 @@ from ._corpus import (
     STAGING,
     V2,
     EnvCase,
-    _error,
     no_user_templates,
+    plain_console,
     rules_as_sets,
 )
 from ._golden import check
@@ -241,11 +241,11 @@ def _isolate(env: Env) -> None:
     for var in SCRUBBED_ENV:
         mp.delenv(var, raising=False)
     mp.setattr(ux, "has_gum", lambda: False)
+    # Width is pinned here only: legacy text cells collapse console padding,
+    # test_golden_cli asserts no console text. Private for the reason in
+    # plain_console's docstring.
     mp.setattr(ux.console, "_width", CONSOLE_WIDTH)
-    mp.setattr(ux.console, "_force_terminal", False)
-    # The console fixes its colour mode at import; FORCE_COLOR in the shell
-    # would otherwise put ANSI codes into every text cell.
-    mp.setattr(ux.console, "_color_system", None)
+    plain_console(mp)
     mp.setattr(
         "nthlayer_generate.orchestration.handlers.PagerDutyResourceManager",
         type("PagerDutyResourceManager", (_NoNetwork,), {}),
@@ -392,13 +392,20 @@ def validate_slo(path: Path, env: Env, environment: str | None) -> Any:
     except ValueError:
         # Parse errors and "no SLOs" print a message, not JSON.
         return {"exit": code, "json": None, "text": _lines(out)}
-    # extract_metric_names returns a set (cli/validate_slo.py:162), so the
-    # metric lists follow PYTHONHASHSEED; pin them as sets.
+    return {"exit": code, "json": _sorted_metric_lists(doc)}
+
+
+def _sorted_metric_lists(doc: Any) -> Any:
+    """Pin validate-slo's metric lists sorted, in place.
+
+    ``extract_metric_names`` returns a set, so the lists follow
+    PYTHONHASHSEED; sorting pins them as sets.
+    """
     for result in doc.get("results", []):
         for key in ("metrics", "found_metrics", "missing_metrics"):
             if isinstance(result.get(key), list):
                 result[key] = sorted(result[key])
-    return {"exit": code, "json": doc}
+    return doc
 
 
 def _lines(out: str) -> list[str]:
@@ -439,7 +446,7 @@ def slo_collect(path: Path, env: Env, environment: str | None) -> Any:
 
 
 def diff_envs(path: Path, env: Env, environment: str | None) -> Any:
-    # _diff_dicts walks ``set(d1) | set(d2)`` (cli/environments.py:441), so
+    # ``_diff_dicts`` walks ``set(d1) | set(d2)`` (cli/environments.py), so
     # the order it prints spec differences in follows PYTHONHASHSEED. Hand
     # the command the same differences sorted by key; every difference is
     # still printed and pinned, only that arbitrary order is fixed.
@@ -577,16 +584,12 @@ def _validate_slo_json(env: Env, **kwargs: Any) -> Any:
     env.discard_output()
     code = validate_slo_command(output_format="json", **kwargs)
     doc = json.loads(env.capsys.readouterr().out)
-    for result in doc.get("results", []):
-        for key in ("metrics", "found_metrics", "missing_metrics"):
-            if isinstance(result.get(key), list):
-                result[key] = sorted(result[key])
-    return {"exit": code, "json": doc}
+    return {"exit": code, "json": _sorted_metric_lists(doc)}
 
 
 def validate_slo_demo(env: Env) -> Any:
     # --demo's canned results include an SLO with a missing metric, so this is
-    # the one offline input that exits 1 (cli/validate_slo.py:417-419). No
+    # the one offline input that exits 1 (``validate_slo_command``). No
     # manifest can: offline every extracted metric counts as found, and no
     # shipped manifest's SLO has the spec.query or
     # spec.objectives[0].indicator.spec.query the command reads, so every
@@ -668,7 +671,7 @@ PD_DEMO_SERVICE = EX / "services" / "payment-api-pagerduty-demo.yaml"
 
 # PagerDuty API failures as apply reports them ("Pagerduty generation failed:
 # <message>"). Without --verbose, print_apply_summary cuts an error longer
-# than 80 characters to 77 plus "..." (cli/apply.py:64-65): the long one is
+# than 80 characters to 77 plus "...": the long one is
 # cut, the short one (75 characters reported) is kept whole; the boundary pair
 # below pins the threshold itself.
 PD_API_FAILURE_LONG = (
@@ -685,7 +688,7 @@ PD_API_FAILURE_OVER_LIMIT = _PD_BOUNDARY_BASE + "x" * (52 - len(_PD_BOUNDARY_BAS
 
 
 def plan_table(env: Env) -> Any:
-    # The default table renderer (cli/plan.py:20-111). payment-api-pagerduty-demo
+    # The default table renderer (``print_plan_summary``). payment-api-pagerduty-demo
     # plans every resource kind, including all four PagerDuty sub-resources.
     env.discard_output()
     code = plan_command(str(PD_DEMO_SERVICE))
@@ -693,7 +696,7 @@ def plan_table(env: Env) -> Any:
 
 
 def plan_markdown(env: Env) -> Any:
-    # plan_to_report through a non-JSON formatter (cli/plan.py:114-210).
+    # ``plan_to_report`` through a non-JSON formatter.
     env.discard_output()
     code = plan_command(str(PD_DEMO_SERVICE), output_format="markdown")
     return {"exit": code, "text": env.text()}
@@ -716,17 +719,17 @@ def _apply_text(path: Path, env: Env, environment: str | None = None, **kwargs: 
 
 
 def apply_text(env: Env) -> Any:
-    # The default text summary (cli/apply.py:14-78).
+    # The default text summary (``print_apply_summary``).
     return _apply_text(APPLY_FILTER_SERVICE, env)
 
 
 def apply_text_verbose(env: Env) -> Any:
-    # --verbose adds the generated-file list with sizes (cli/apply.py:69-76).
+    # --verbose adds the generated-file list with sizes (``print_apply_summary``).
     return _apply_text(APPLY_FILTER_SERVICE, env, verbose=True)
 
 
 def apply_dry_run_env(env: Env) -> Any:
-    # --dry-run is plan's table (cli/apply.py:27-28) and must keep --env:
+    # --dry-run is plan's table (``apply_command``'s dry_run branch) and must keep --env:
     # search-api plans more resources in prod than in dev, so a dropped --env shows.
     case = next(c for c in ENV_CASES if c.id == "staged__search-api__env-prod")
     out = _apply_text(case.target(env.tmp), env, case.environment, dry_run=True)
@@ -742,7 +745,7 @@ def _apply_pd_failure(message: str, verbose: bool = False) -> Callable[[Env], An
     def cell(env: Env) -> Any:
         # With a key, the PagerDuty handler calls the API; make that call fail
         # so the summary's warning marker and error list are reached
-        # (cli/apply.py:39-40, 59-66). No shipped example produces an error.
+        # (``print_apply_summary``). No shipped example produces an error.
         def failing_manager(*args: Any, **kwargs: Any) -> Any:
             raise RuntimeError(message)
 
@@ -868,7 +871,7 @@ def generate_dashboard_full_panels(env: Env) -> Any:
     # --full-panels changes only the "Mode:" log line today:
     # build_dashboard_from_manifest passes it through ManifestDashboardBuilder
     # to DashboardBuilderSDK, which stores self.full_panels and never reads it
-    # (dashboards/builder_sdk.py:57).
+    # (``DashboardBuilderSDK.__init__``).
     env.discard_output()
     out = env.tmp / "out" / "dashboard.json"
     code = generate_dashboard_command(str(APPLY_FILTER_SERVICE), output=str(out), full_panels=True)
@@ -951,17 +954,17 @@ GOLDEN_CELLS = {
     **{cell: tuple(ids) for cell, ids in SINGLETONS.items()},
 }
 SINGLETON_CASES = [(cell, sid) for cell, ids in sorted(SINGLETONS.items()) for sid in sorted(ids)]
+# Collection-time guards: an empty list would collect no case and stay green.
+CELL_NAMES = sorted(CELLS)
+ENV_CELL_NAMES = sorted(ENV_CELLS)
+assert CELL_NAMES
+assert ENV_CELL_NAMES
+assert CASES
+assert ENV_CASES
+assert SINGLETON_CASES
 
 
-def _check(cell: str, mid: str, run: Callable[[], Any], tmp: Path) -> None:
-    try:
-        value = run()
-    except Exception as e:  # noqa: BLE001 — today's failure is the golden
-        value = _error(e)
-    check(cell, mid, value, tmp=tmp)
-
-
-@pytest.mark.parametrize("cell", sorted(CELLS))
+@pytest.mark.parametrize("cell", CELL_NAMES)
 @pytest.mark.parametrize(("mid", "path"), CASES, ids=IDS)
 def test_legacy_cli(
     cell: str,
@@ -973,10 +976,12 @@ def test_legacy_cli(
 ) -> None:
     env = Env(tmp_path, capsys, monkeypatch)
     _isolate(env)
-    _check(cell, mid, lambda: CELLS[cell](path, env, None), tmp_path)
+    # No cell raises today, so none is caught: a new exception fails with its
+    # traceback rather than being pinned (opensrm-w68l).
+    check(cell, mid, CELLS[cell](path, env, None), tmp=tmp_path)
 
 
-@pytest.mark.parametrize("cell", sorted(ENV_CELLS))
+@pytest.mark.parametrize("cell", ENV_CELL_NAMES)
 @pytest.mark.parametrize("case", ENV_CASES, ids=ENV_IDS)
 def test_legacy_cli_env(
     cell: str,
@@ -988,7 +993,7 @@ def test_legacy_cli_env(
     env = Env(tmp_path, capsys, monkeypatch)
     _isolate(env)
     path = case.target(tmp_path)
-    _check(cell, case.id, lambda: ENV_CELLS[cell](path, env, case.environment), tmp_path)
+    check(cell, case.id, ENV_CELLS[cell](path, env, case.environment), tmp=tmp_path)
 
 
 @pytest.mark.parametrize(("cell", "sid"), SINGLETON_CASES)
@@ -1001,7 +1006,7 @@ def test_legacy_cli_singleton(
 ) -> None:
     env = Env(tmp_path, capsys, monkeypatch)
     _isolate(env)
-    _check(cell, sid, lambda: SINGLETONS[cell][sid](env), tmp_path)
+    check(cell, sid, SINGLETONS[cell][sid](env), tmp=tmp_path)
 
 
 def test_isolate_hides_user_templates_above_the_cwd_and_the_manifest(

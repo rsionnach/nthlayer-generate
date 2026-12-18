@@ -8,8 +8,8 @@ messages are never asserted on.
 
 The manifests are the same loadable set as ``test_golden_generators``
 (``CASES``), so a manifest that starts or stops loading moves in or out of
-these cells in step. A command that raises has that pinned as
-``{"error": [type, message]}``, as in the generator cells.
+these cells in step. No command raises today, so none is caught: a new
+exception fails the test with its traceback rather than being pinned.
 
 ``topology`` has no provider in a test (it needs a Prometheus URL), so it
 exits 2 after the manifest load step; what is pinned is that exit code, and
@@ -44,7 +44,7 @@ from nthlayer_generate.orchestration.registry import OrchestratorContext
 from nthlayer_generate.policies.engine import PolicyEngine
 from nthlayer_generate.policies.models import PolicyReport
 
-from ._corpus import EX, _error, _graph_from_declared_dependencies, _load
+from ._corpus import EX, _graph_from_declared_dependencies, _load, plain_console
 from ._golden import check
 from .test_golden_generators import CASES, IDS
 
@@ -110,8 +110,8 @@ def validate(path: Path, env: Env) -> Any:
 
 
 def alerts_evaluate(path: Path, env: Env) -> Any:
-    # no_notify is a no-op today: AlertPipeline hard-codes notify=False
-    # (slos/pipeline.py:94). It is passed anyway so a notifier can never be hit.
+    # no_notify is a no-op today: ``AlertPipeline.__init__`` hard-codes
+    # notify=False. It is passed anyway so a notifier can never be hit.
     table = alerts_evaluate_command(str(path), no_notify=True)
     env.discard_output()  # drop the table so stdout holds only the JSON below
     as_json = alerts_evaluate_command(str(path), no_notify=True, output_format="json")
@@ -173,7 +173,10 @@ def _with_shipped_policies(manifest: Any) -> Any:
     added as the one PolicyRules resource.
     """
     rules = yaml.safe_load(POLICIES.read_text(encoding="utf-8"))["rules"]
-    raw_data = {**manifest.raw_data, "resources": [{"kind": "PolicyRules", "spec": {"rules": rules}}]}
+    raw_data = {
+        **manifest.raw_data,
+        "resources": [{"kind": "PolicyRules", "spec": {"rules": rules}}],
+    }
     return dataclasses.replace(manifest, raw_data=raw_data)
 
 
@@ -214,9 +217,13 @@ CELLS: dict[str, Callable[[Path, Env], Any]] = {
     "cli_policy_handler": policy_handler,
 }
 GOLDEN_CELLS = {cell: tuple(IDS) for cell in CELLS}
+# Collection-time guards: an empty list would collect no case and stay green.
+CELL_NAMES = sorted(CELLS)
+assert CELL_NAMES
+assert CASES
 
 
-@pytest.mark.parametrize("cell", sorted(CELLS))
+@pytest.mark.parametrize("cell", CELL_NAMES)
 @pytest.mark.parametrize(("mid", "path"), CASES, ids=IDS)
 def test_cli(
     cell: str,
@@ -229,9 +236,8 @@ def test_cli(
     # No provider and no live Prometheus: the environment must not change a cell.
     for var in ("NTHLAYER_PROMETHEUS_URL", "NTHLAYER_METRICS_USER", "NTHLAYER_METRICS_PASSWORD"):
         monkeypatch.delenv(var, raising=False)
+    plain_console(monkeypatch)
     env = Env(tmp_path, capsys, monkeypatch)
-    try:
-        value = CELLS[cell](path, env)
-    except Exception as e:  # noqa: BLE001 — today's failure is the golden
-        value = _error(e)
-    check(cell, mid, value, tmp=tmp_path)
+    # No cell raises today, so none is caught: a new exception fails with its
+    # traceback rather than being pinned (opensrm-w68l).
+    check(cell, mid, CELLS[cell](path, env), tmp=tmp_path)

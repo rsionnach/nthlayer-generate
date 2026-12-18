@@ -293,7 +293,10 @@ window:
 | `slo:sli:ratio` | `service`, `slo`, `objective` | `sum_over_time(good[window]) / sum_over_time(total[window])` |
 
 Latency budgets come from `slo:latency:ratio`, and error_rate budgets from
-`1 - slo:error_rate:ratio`.
+`1 - slo:error_rate:ratio`. A latency SLO with its own queries gets neither
+`slo:latency:ratio` nor `slo:latency_requests_fast`/`_total:30d`: its budget
+reads `slo:sli:ratio`, and only the p50/p95/p99 percentile records are kept
+(opensrm-lkfh).
 
 **Budget values change for SLOs with their own queries.** Their budget is now
 computed from `slo:sli:ratio`, not from the canned `http_requests_total`

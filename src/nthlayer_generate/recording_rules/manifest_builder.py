@@ -215,7 +215,7 @@ class ManifestRecordingRuleBuilder:
             if own_queries:
                 rules.extend(_latency_percentile_rules(service, slo_name))
             else:
-                rules.extend(self._build_latency_rules(service, slo_name, slo, with_budget=True))
+                rules.extend(self._build_latency_rules(service, slo_name, slo))
         elif kind == "error_rate":
             rules.extend(
                 self._build_error_rate_rules(service, slo_name, slo, with_budget=canned_budget)
@@ -354,9 +354,10 @@ class ManifestRecordingRuleBuilder:
         return rules
 
     def _build_latency_rules(
-        self, service: str, slo_name: str, slo: SLODefinition, *, with_budget: bool
+        self, service: str, slo_name: str, slo: SLODefinition
     ) -> list[RecordingRule]:
-        """Build recording rules for latency SLO."""
+        """Build the canned latency rules, budget included: the caller takes
+        this path only for an SLO without its own queries (opensrm-lkfh)."""
         objective = slo.target  # Target percentage under threshold
         # The legacy bound is declared apart from the objective (common's
         # threshold_ms, opensrm-wo62.4.7); srm/v1 puts it in target with unit.
@@ -420,14 +421,13 @@ class ManifestRecordingRuleBuilder:
         )
 
         # Good is the fraction of requests under the threshold.
-        if with_budget:
-            rules.extend(
-                _error_budget_rules(
-                    service,
-                    slo,
-                    _slo_selector(CANNED_RATIO_RECORDS["latency"], service, slo_name),
-                )
+        rules.extend(
+            _error_budget_rules(
+                service,
+                slo,
+                _slo_selector(CANNED_RATIO_RECORDS["latency"], service, slo_name),
             )
+        )
 
         rules.extend(_latency_percentile_rules(service, slo_name))
         return rules

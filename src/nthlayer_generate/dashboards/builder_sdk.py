@@ -345,19 +345,11 @@ class DashboardBuilderSDK:
     def _has_http_health_data(self) -> bool:
         """Whether the HTTP health panels have data to show (opensrm-svrf).
 
-        An HTTP service type (api, web, service) serves HTTP by declaration,
-        and a stream or worker gets its own panels. Any other type (ai-gate,
-        batch, ...) has no health template of its own and falls back to the
-        HTTP one, whose panels read http_requests_total and
-        http_request_duration_seconds. Those series exist only when the
-        manifest says the service handles HTTP: here, when one of its
-        classical SLOs has no query of its own, so its panel is itself
-        charted over http_requests_total (a judgment SLO counts decisions,
-        not requests). A service whose SLOs all bring their own
-        queries (the demo's r5-gate, nthlayer_* counters only) gets no HTTP
-        panels, rather than panels that stay empty.
+        True for a type with a health template (api, web, service, stream,
+        worker), or when some SLO is charted over http_requests_total.
+        A type without a template (ai-gate, batch, ...) whose SLOs all read
+        their own metrics would otherwise get HTTP panels that stay empty.
         """
-        # ServiceContext refuses an empty type, so there is always one.
         if get_template_or_none(self.context.type) is not None:
             # An HTTP type, or a type with panels of its own (stream, worker).
             return True
@@ -459,7 +451,8 @@ class DashboardBuilderSDK:
             panels.append(latency_panel)
 
         elif self._has_http_health_data():
-            # Default: HTTP-based services (api, web, service)
+            # Default: HTTP types, or any type whose SLOs are charted over
+            # http_requests_total
             rate_query = self.adapter.create_prometheus_query(
                 expr='sum(rate(http_requests_total{service="$service"}[5m]))',
                 legend_format="requests/sec",
@@ -721,11 +714,11 @@ class DashboardBuilderSDK:
 
 
 def _charted_over_http(slo_resource: Resource) -> bool:
-    """Whether the SLO says the service serves HTTP: a classical SLO with no
-    query of its own, charted over http_requests_total. A judgment SLO counts
-    decisions (nthlayer_* counters), and an SLO with its own ratio queries
-    (``own_queries``, set for bad + total too, which has no indicator query)
-    reads its own metrics, whatever their panels show."""
+    """Whether the SLO is charted over http_requests_total: a classical SLO
+    with no query of its own.
+
+    Judgment SLOs and SLOs flagged ``own_queries`` read their own metrics;
+    the flag covers bad + total, which has no indicator query."""
     spec = slo_resource.spec
     if isinstance(spec, dict) and (spec.get("judgment_type") or spec.get("own_queries")):
         return False

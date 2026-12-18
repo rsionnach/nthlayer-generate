@@ -1,6 +1,6 @@
 {
   "error": [
     "ValueError",
-    "Service 'analytics-pipeline' has no availability SLO — required for simulation"
+    "Service 'analytics-pipeline' has 2 availability SLOs ('success-rate', 'data-quality'); simulation needs exactly one"
   ]
 }

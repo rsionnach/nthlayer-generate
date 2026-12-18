@@ -175,6 +175,8 @@ The simulator reads from standard OpenSRM manifest fields:
 | Criticality | `spec.dependencies[].critical` | Default: `true` |
 | Expected dependency availability | `spec.dependencies[].slo.availability` | Dependency's own SLO target |
 
+The availability target is the target of the service's availability SLO, found by its kind, not its name: a v2 SLO named `reconciliation-success-rate` of kind availability is used. With several availability SLOs, the one named `availability` is used; with several and none so named, `simulate` refuses and names them, rather than pick one. Judgment SLOs (`judgment_slo`, such as a reversal rate) are never used: their target bounds a judgment rate, not the service's uptime. A target of 100% or more is refused, since it leaves no failures to simulate.
+
 ### Example Manifest
 
 ```yaml

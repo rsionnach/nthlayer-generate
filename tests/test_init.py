@@ -1438,73 +1438,10 @@ class TestWritesAreExplicitlyUtf8:
     The diff had WIDENED this: `allow_unicode=True` emits non-ASCII literally,
     where escaping would have kept the output pure ASCII and survived any sink.
 
-    An AST guard rather than a locale test, because pytest cannot portably
-    change the interpreter's filesystem encoding mid-process, and a test that
-    tried would skip on most machines -- the silent-skip failure mode this
-    project has been bitten by twice.
+    The structural guard that every text read and write names its encoding is
+    tests/test_text_io_encoding.py, which covers init.py with the rest of the
+    package; init's own copy of it was removed as a duplicate (opensrm-wqzn).
     """
-
-    def test_no_text_io_in_init_omits_an_explicit_encoding(self):
-        # SOURCE-INSPECTION coverage, not behavioural: on a UTF-8-default host
-        # dropping `encoding="utf-8"` changes nothing observable, so this guard
-        # is the only thing that can catch it. Do not mistake a green run here
-        # for proof that the write was exercised under a hostile locale.
-        #
-        # tests/test_text_io_encoding.py is the authority for the package,
-        # init.py included. This older walker stays as init's own record of
-        # opensrm-t4rd.
-        module = importlib.import_module("nthlayer_generate.cli.init")
-        tree = ast.parse(pathlib.Path(module.__file__).read_text(encoding="utf-8"))
-
-        offenders = []
-        checked = 0
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            # A method call (`path.write_text`, `io.open`) OR the bare `open()`
-            # builtin. The first version read only `.attr`, which is None for a
-            # plain Name call, so a bare `open("x")` without encoding= passed
-            # untouched. The whole package is held to the same rule by
-            # tests/test_text_io_encoding.py (opensrm-may6).
-            if isinstance(node.func, ast.Attribute):
-                name = node.func.attr
-                # `os.open` returns a file DESCRIPTOR and takes no encoding, so
-                # demanding one would be wrong. Every other `.open` does.
-                if name == "open" and getattr(node.func.value, "id", None) == "os":
-                    continue
-            elif isinstance(node.func, ast.Name):
-                name = node.func.id
-            else:
-                continue
-            # `NamedTemporaryFile` and `fdopen` are here because they are the
-            # primitives an atomic create-or-fail write uses (opensrm-may6), so
-            # the guard would otherwise go blind at the moment it matters most.
-            # Both default to the locale's encoding in text mode. Verified
-            # evasions before this list grew.
-            if name not in (
-                "write_text",
-                "read_text",
-                "open",
-                "fdopen",
-                "NamedTemporaryFile",
-                "TemporaryFile",
-                "SpooledTemporaryFile",
-            ):
-                continue
-            checked += 1
-            if not any(kw.arg == "encoding" for kw in node.keywords):
-                offenders.append(f"{name}() at line {node.lineno}")
-
-        assert checked >= 2, (
-            f"found only {checked} text-IO calls in cli/init.py; this guard has "
-            f"stopped matching, so it is inspecting almost nothing"
-        )
-        assert not offenders, (
-            "text IO without an explicit encoding= in cli/init.py: "
-            + ", ".join(offenders)
-            + ". The locale's encoding is not UTF-8 everywhere, and a failed "
-            "encode still leaves the file created but empty (opensrm-t4rd)."
-        )
 
     def test_a_non_ascii_team_is_written_and_reads_back(self, tmp_path, monkeypatch):
         """End to end, through a real file rather than an in-memory encode."""
@@ -1621,7 +1558,7 @@ class TestAFailedWriteLeavesNothingBehind:
 
 # What may already sit at the manifest path. `make` builds the state and
 # returns the files that must be untouched afterwards, as {path: content}.
-def _a_dangling_symlink(root):
+def _a_symlink_into_a_missing_directory(root):
     (root / "svc.yaml").symlink_to(root / "elsewhere" / "target.yaml")
     return {}
 
@@ -1644,14 +1581,14 @@ def _a_symlink_to_itself(root):
 
 SYMLINKS_AT_THE_MANIFEST_PATH = [
     pytest.param(_a_symlink_to_itself, id="a-loop"),
-    pytest.param(_a_dangling_symlink, id="dangling-into-a-missing-directory"),
+    pytest.param(_a_symlink_into_a_missing_directory, id="dangling-into-a-missing-directory"),
     pytest.param(_a_symlink_to_a_missing_file_in_this_directory, id="dangling-into-this-directory"),
     pytest.param(_a_symlink_to_a_file, id="to-an-existing-file"),
 ]
 assert SYMLINKS_AT_THE_MANIFEST_PATH
 
 UNRESOLVABLE_SYMLINKS = [
-    pytest.param(_a_dangling_symlink, id="dangling"),
+    pytest.param(_a_symlink_into_a_missing_directory, id="dangling-into-a-missing-directory"),
     pytest.param(_a_symlink_to_itself, id="a-loop"),
 ]
 assert UNRESOLVABLE_SYMLINKS
@@ -1692,6 +1629,32 @@ class TestManifestCreateIsAtomic:
 
         (message,) = [call.args[0] for call in reported.call_args_list]
         assert message == "svc.yaml already exists (a symbolic link that does not resolve)"
+
+    def test_a_symlink_into_an_unreadable_directory_is_reported_not_raised(
+        self, tmp_path, monkeypatch
+    ):
+        """`exists()` raises PermissionError for a link whose target directory
+        cannot be searched; init reports it and exits 1 (opensrm-wqzn)."""
+        monkeypatch.chdir(tmp_path)
+        locked = tmp_path / "locked"
+        locked.mkdir()
+        (locked / "target.yaml").write_text("mine: true\n", encoding="utf-8")
+        link = tmp_path / "svc.yaml"
+        link.symlink_to(locked / "target.yaml")
+        locked.chmod(0o000)
+        try:
+            # the state must really raise; as root it does not, and this fails
+            with pytest.raises(PermissionError):
+                link.exists()
+
+            with patch("nthlayer_generate.cli.init.error") as reported:
+                assert init_command("svc", "ops", None, interactive=False) == 1
+
+            (message,) = [call.args[0] for call in reported.call_args_list]
+            assert message.startswith("svc.yaml already exists (a symbolic link that cannot be followed")
+        finally:
+            locked.chmod(0o755)
+        assert (locked / "target.yaml").read_text(encoding="utf-8") == "mine: true\n"
 
     def test_a_symlink_to_an_existing_file_gets_the_plain_message(self, tmp_path, monkeypatch):
         """Only a link that does not resolve is described as one."""

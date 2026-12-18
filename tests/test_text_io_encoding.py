@@ -43,6 +43,13 @@ _TEXT_IO_NAMES = {
 _NOT_A_TEXT_OPEN = {("os", "open"), ("webbrowser", "open")}
 
 
+# Where the mode sits among positional arguments when it is not the second
+# (builtin open(path, mode), os.fdopen(fd, mode), SpooledTemporaryFile(max_size,
+# mode)). ".open" is any method named open: Path.open(mode), but also io.open
+# and codecs.open, whose first argument is the path; see the literal check below.
+_MODE_POSITION = {".open": 0, "NamedTemporaryFile": 0, "TemporaryFile": 0}
+
+
 def _mode_of(call: ast.Call) -> str | None:
     """The literal mode string of an ``open``-like call, if it has one."""
     for keyword in call.keywords:
@@ -50,12 +57,8 @@ def _mode_of(call: ast.Call) -> str | None:
             value = keyword.value
             return value.value if isinstance(value, ast.Constant) else None
     name = call.func.attr if isinstance(call.func, ast.Attribute) else call.func.id
-    # The mode is the second argument of builtin open(path, mode),
-    # os.fdopen(fd, mode) and SpooledTemporaryFile(max_size, mode), and the
-    # first of Path.open(mode), NamedTemporaryFile(mode) and TemporaryFile(mode).
-    position = 0 if isinstance(call.func, ast.Attribute) and name == "open" else 1
-    if name in ("NamedTemporaryFile", "TemporaryFile"):
-        position = 0
+    key = ".open" if isinstance(call.func, ast.Attribute) and name == "open" else name
+    position = _MODE_POSITION.get(key, 1)
     if len(call.args) > position:
         value = call.args[position]
         if isinstance(value, ast.Constant) and isinstance(value.value, str):

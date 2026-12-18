@@ -28,6 +28,7 @@ import pytest
 import yaml
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 
+from nthlayer_generate.cli import ux
 from nthlayer_generate.dependencies.models import (
     DependencyGraph,
     DependencyType,
@@ -260,6 +261,21 @@ def rules_as_sets(doc: Any) -> Any:
             group["rules"] = sorted(group["rules"], key=lambda r: json.dumps(r, sort_keys=True))
     doc["groups"] = sorted(doc["groups"], key=lambda g: json.dumps(g, sort_keys=True))
     return doc
+
+
+def plain_console(mp: pytest.MonkeyPatch) -> None:
+    """Make ``ux.console`` write plain text whatever the shell exports.
+
+    The console fixes its colour system and terminal flag when ``ux`` is
+    imported, so ``FORCE_COLOR`` in the shell (or in CI) put ANSI codes into
+    every text cell (opensrm-a1mp). Rich has no public setter for either, and
+    the console cannot be swapped for a fresh one: every CLI module binds it
+    by name at import (``from nthlayer_generate.cli.ux import console``), so a
+    new object on ``ux`` would reach none of them. The private attributes are
+    patched on the one shared object instead, and monkeypatch restores them.
+    """
+    mp.setattr(ux.console, "_force_terminal", False)
+    mp.setattr(ux.console, "_color_system", None)
 
 
 def no_user_templates(mp: pytest.MonkeyPatch) -> None:

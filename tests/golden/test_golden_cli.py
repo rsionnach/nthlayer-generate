@@ -44,7 +44,7 @@ from nthlayer_generate.orchestration.registry import OrchestratorContext
 from nthlayer_generate.policies.engine import PolicyEngine
 from nthlayer_generate.policies.models import PolicyReport
 
-from ._corpus import EX, _error, _graph_from_declared_dependencies, _load
+from ._corpus import EX, _error, _graph_from_declared_dependencies, _load, plain_console
 from ._golden import check
 from .test_golden_generators import CASES, IDS
 
@@ -173,7 +173,10 @@ def _with_shipped_policies(manifest: Any) -> Any:
     added as the one PolicyRules resource.
     """
     rules = yaml.safe_load(POLICIES.read_text(encoding="utf-8"))["rules"]
-    raw_data = {**manifest.raw_data, "resources": [{"kind": "PolicyRules", "spec": {"rules": rules}}]}
+    raw_data = {
+        **manifest.raw_data,
+        "resources": [{"kind": "PolicyRules", "spec": {"rules": rules}}],
+    }
     return dataclasses.replace(manifest, raw_data=raw_data)
 
 
@@ -229,6 +232,7 @@ def test_cli(
     # No provider and no live Prometheus: the environment must not change a cell.
     for var in ("NTHLAYER_PROMETHEUS_URL", "NTHLAYER_METRICS_USER", "NTHLAYER_METRICS_PASSWORD"):
         monkeypatch.delenv(var, raising=False)
+    plain_console(monkeypatch)
     env = Env(tmp_path, capsys, monkeypatch)
     try:
         value = CELLS[cell](path, env)

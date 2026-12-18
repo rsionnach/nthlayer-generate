@@ -83,6 +83,7 @@ from ._corpus import (
     EnvCase,
     _error,
     no_user_templates,
+    plain_console,
     rules_as_sets,
 )
 from ._golden import check
@@ -242,10 +243,7 @@ def _isolate(env: Env) -> None:
         mp.delenv(var, raising=False)
     mp.setattr(ux, "has_gum", lambda: False)
     mp.setattr(ux.console, "_width", CONSOLE_WIDTH)
-    mp.setattr(ux.console, "_force_terminal", False)
-    # The console fixes its colour mode at import; FORCE_COLOR in the shell
-    # would otherwise put ANSI codes into every text cell.
-    mp.setattr(ux.console, "_color_system", None)
+    plain_console(mp)
     mp.setattr(
         "nthlayer_generate.orchestration.handlers.PagerDutyResourceManager",
         type("PagerDutyResourceManager", (_NoNetwork,), {}),

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -185,3 +187,31 @@ def test_tmp_paths_are_rewritten(tmp_path: Path) -> None:
         "wrote <tmp>/a.yaml",
         "<tmp>",
     ]
+
+
+# One text cell per harness, each red under FORCE_COLOR=1 without
+# ``plain_console`` (opensrm-a1mp): the console fixes its colour mode at
+# import, so this needs a fresh interpreter with the variable already set.
+FORCE_COLOR_CELLS = [
+    "tests/golden/test_golden_cli.py::test_cli[opensrm__api-basic.reliability-cli_simulate]",
+    "tests/golden/test_golden_legacy_cli.py::"
+    "test_legacy_cli[opensrm__ai-gate.reliability-cli_legacy_generate_alerts]",
+]
+
+
+@pytest.mark.parametrize("node", FORCE_COLOR_CELLS)
+def test_force_color_in_the_shell_changes_no_golden(node: str) -> None:
+    env = {**os.environ, "FORCE_COLOR": "1"}
+    env.pop(UPDATE_ENV, None)
+    # -p no:cacheprovider: the child must not write .pytest_cache into the
+    # checkout. Exit 0 means the cell was collected and passed; a node id
+    # that no longer exists exits 4 or 5, so it cannot pass silently.
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=", node],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]

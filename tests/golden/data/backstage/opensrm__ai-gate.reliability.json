@@ -67,7 +67,7 @@
       "currentValue": null,
       "description": "Human override rate - indicates trust in AI decisions",
       "name": "reversal_rate",
-      "sloType": "availability",
+      "sloType": "reversal_rate",
       "status": null,
       "target": 0.05,
       "window": "7d"
@@ -76,7 +76,7 @@
       "currentValue": null,
       "description": "Failures where model was highly confident",
       "name": "high_confidence_failure",
-      "sloType": "availability",
+      "sloType": "high_confidence_failure",
       "status": null,
       "target": 0.01,
       "window": "7d"

@@ -45,7 +45,7 @@
             {
               "alert": "AIGateFeedbackLatencyP50Breach",
               "annotations": {
-                "description": "Only {{ $value }} of ground truth arrived within 3600.0s, below 0.5, so the quantile exceeds the declared maximum_p50 (OPENSRM-CORE-v2 §5.5.6 E1).",
+                "description": "Only {{ $value | humanizePercentage }} of ground truth arrived within 3600.0s, below 50%, so the quantile exceeds the declared maximum_p50 (OPENSRM-CORE-v2 §5.5.6 E1).",
                 "summary": "credit-decision-agent: feedback_latency maximum_p50 breached"
               },
               "expr": "ai_gate:feedback_latency:p50_within_bound_30d{service=\"credit-decision-agent\",target=\"3600.0\"} < 0.5",
@@ -81,7 +81,7 @@
             {
               "alert": "AIGateFeedbackLatencyP90Breach",
               "annotations": {
-                "description": "Only {{ $value }} of ground truth arrived within 86400.0s, below 0.9, so the quantile exceeds the declared maximum_p90 (OPENSRM-CORE-v2 §5.5.6 E1).",
+                "description": "Only {{ $value | humanizePercentage }} of ground truth arrived within 86400.0s, below 90%, so the quantile exceeds the declared maximum_p90 (OPENSRM-CORE-v2 §5.5.6 E1).",
                 "summary": "credit-decision-agent: feedback_latency maximum_p90 breached"
               },
               "expr": "ai_gate:feedback_latency:p90_within_bound_30d{service=\"credit-decision-agent\",target=\"86400.0\"} < 0.9",
@@ -132,7 +132,8 @@
     "Service: <opensrm>/spec/v2/examples/judgment-thresholds/all-five-types.yaml",
     "Output: <tmp>/out/alerts.yaml",
     "",
-    "✅ Added 6 judgment-threshold alerts",
+    "✅ Generated 6 total alerts",
+    "  Breakdown: judgment-threshold=6",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

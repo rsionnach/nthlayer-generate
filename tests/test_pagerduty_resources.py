@@ -136,7 +136,6 @@ class TestPagerDutyResourceManagerInit:
         assert mgr.api_key == "test-key"
         assert mgr.default_from == "test@example.com"
         assert mgr.timeout == 60.0
-        assert mgr._client is None
 
     def test_client_lazy_init(self):
         """Client is lazily initialized."""
@@ -160,12 +159,18 @@ class TestPagerDutyResourceManagerInit:
                 default_from="test@example.com",
             )
 
-    def test_close_client(self, manager, mock_client):
-        """Closes client connection."""
-        manager.close()
+    def test_close_client(self):
+        """Closes the client; the next use opens a new one."""
+        with patch("nthlayer_generate.pagerduty.resources.RestApiV2Client") as mock_class:
+            first, second = MagicMock(), MagicMock()
+            mock_class.side_effect = [first, second]
+            manager = PagerDutyResourceManager(api_key="test-key")
+            assert manager.client is first
 
-        mock_client.close.assert_called_once()
-        assert manager._client is None
+            manager.close()
+
+            first.close.assert_called_once()
+            assert manager.client is second
 
     def test_context_manager(self):
         """Works as context manager."""

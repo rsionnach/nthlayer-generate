@@ -85,7 +85,6 @@ class TestEventOrchestrationManager:
         assert manager.api_key == "test-api-key"
         assert manager.default_from == "test@example.com"
         assert manager.timeout == 60.0
-        assert manager._client is None
 
     def test_init_defaults(self):
         """Test manager initialization with defaults."""
@@ -103,7 +102,7 @@ class TestEventOrchestrationManager:
         manager = EventOrchestrationManager(api_key="test-key")
 
         # Client not created yet
-        assert manager._client is None
+        mock_client_class.assert_not_called()
 
         # Access client property
         client = manager.client
@@ -117,17 +116,17 @@ class TestEventOrchestrationManager:
 
     @patch("nthlayer_generate.pagerduty.orchestration.RestApiV2Client")
     def test_close(self, mock_client_class):
-        """Test closing the client."""
-        mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        """Test closing the client; the next use opens a new one."""
+        first, second = MagicMock(), MagicMock()
+        mock_client_class.side_effect = [first, second]
 
         manager = EventOrchestrationManager(api_key="test-key")
-        _ = manager.client  # Initialize client
+        assert manager.client is first
 
         manager.close()
 
-        mock_client.close.assert_called_once()
-        assert manager._client is None
+        first.close.assert_called_once()
+        assert manager.client is second
 
     def test_close_without_client(self):
         """Test close when client not initialized."""

@@ -3,7 +3,10 @@
 Tests for cloud secret backends (Vault, AWS, Azure, GCP, Doppler).
 """
 
+import importlib
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from nthlayer_generate.config.secrets.backends import (
     AWSSecretBackend,
@@ -39,11 +42,13 @@ class TestVaultSecretBackend:
     """Tests for VaultSecretBackend."""
 
     def test_init(self):
-        """Initializes with config."""
+        """Initializes with config, without importing its SDK (the client is lazy)."""
         config = MagicMock()
-        backend = VaultSecretBackend(config)
+        with patch.dict("sys.modules", {"hvac": None}):
+            with pytest.raises(ImportError):
+                importlib.import_module("hvac")
+            backend = VaultSecretBackend(config)
         assert backend.config == config
-        assert backend._client is None
 
     def test_get_client_with_token_auth(self, monkeypatch):
         """Gets client with token authentication."""
@@ -248,11 +253,13 @@ class TestAWSSecretBackend:
     """Tests for AWSSecretBackend."""
 
     def test_init(self):
-        """Initializes with config."""
+        """Initializes with config, without importing its SDK (the client is lazy)."""
         config = MagicMock()
-        backend = AWSSecretBackend(config)
+        with patch.dict("sys.modules", {"boto3": None}):
+            with pytest.raises(ImportError):
+                importlib.import_module("boto3")
+            backend = AWSSecretBackend(config)
         assert backend.config == config
-        assert backend._client is None
 
     def test_get_client(self):
         """Gets boto3 client."""
@@ -425,11 +432,13 @@ class TestAzureSecretBackend:
     """Tests for AzureSecretBackend."""
 
     def test_init(self):
-        """Initializes with config."""
+        """Initializes with config, without importing its SDK (the client is lazy)."""
         config = MagicMock()
-        backend = AzureSecretBackend(config)
+        with patch.dict("sys.modules", {"azure.keyvault.secrets": None}):
+            with pytest.raises(ImportError):
+                importlib.import_module("azure.keyvault.secrets")
+            backend = AzureSecretBackend(config)
         assert backend.config == config
-        assert backend._client is None
 
     def test_path_to_secret_name(self):
         """Converts path to Azure secret name."""
@@ -544,11 +553,13 @@ class TestGCPSecretBackend:
     """Tests for GCPSecretBackend."""
 
     def test_init(self):
-        """Initializes with config."""
+        """Initializes with config, without importing its SDK (the client is lazy)."""
         config = MagicMock()
-        backend = GCPSecretBackend(config)
+        with patch.dict("sys.modules", {"google.cloud.secretmanager": None}):
+            with pytest.raises(ImportError):
+                importlib.import_module("google.cloud.secretmanager")
+            backend = GCPSecretBackend(config)
         assert backend.config == config
-        assert backend._client is None
 
     def test_path_to_secret_name(self):
         """Converts path to GCP secret name."""
@@ -693,12 +704,14 @@ class TestGCPSecretBackend:
 class TestDopplerSecretBackend:
     """Tests for DopplerSecretBackend."""
 
-    def test_init(self):
-        """Initializes with config."""
+    def test_init(self, monkeypatch):
+        """Initializes with config and fetches nothing until a secret is asked for."""
+        monkeypatch.setenv("DOPPLER_TOKEN", "dp.st.test-token")
         config = MagicMock()
-        backend = DopplerSecretBackend(config)
+        with patch("httpx.get") as get:
+            backend = DopplerSecretBackend(config)
         assert backend.config == config
-        assert backend._secrets_cache is None
+        get.assert_not_called()
 
     def test_get_token_from_env(self, monkeypatch):
         """Gets token from environment."""

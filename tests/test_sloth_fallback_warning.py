@@ -25,7 +25,7 @@ import structlog
 from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 
-from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+from nthlayer_generate.generators.sloth import _extract_error_query, generate_sloth_from_manifest
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 SEARCH_API = EXAMPLES / "services" / "search-api.yaml"
@@ -118,6 +118,32 @@ def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None
             ),
         }
     ]
+
+
+@pytest.mark.parametrize(
+    ("query", "error_query"),
+    [
+        # `code!~` only in the total: the numerator rewrite changes nothing.
+        (
+            'sum(rate(http_requests_total{code=~"2.."}[5m]))'
+            ' / sum(rate(http_requests_total{code!~"4.."}[5m]))',
+            'sum(rate(http_requests_total{code=~"2.."}[5m]))',
+        ),
+        # In the numerator's comment or label value it is rewritten anyway:
+        # the warning flags these, and the output stays as it was (the
+        # batch's byte-identical rule, opensrm-hqks).
+        (f"{GOOD}  # was code!~\n/ {TOTAL}", f"{GOOD}  # was code=~"),
+        (
+            f'sum(rate(http_requests_total{{note="code!~"}}[5m])) / {TOTAL}',
+            'sum(rate(http_requests_total{note="code=~"}[5m]))',
+        ),
+    ],
+    ids=["in-total", "in-numerator-comment", "in-numerator-label-value"],
+)
+def test_a_code_exclusion_outside_the_numerators_code_keeps_its_error_query(
+    query: str, error_query: str
+) -> None:
+    assert _extract_error_query(query) == error_query
 
 
 def test_a_good_over_total_split_is_not_warned(tmp_path: Path) -> None:

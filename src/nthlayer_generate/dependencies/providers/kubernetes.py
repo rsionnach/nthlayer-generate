@@ -18,6 +18,7 @@ from functools import partial
 from typing import Any
 
 import structlog
+import yaml
 
 from nthlayer_generate.core.errors import ProviderError
 from nthlayer_generate.dependencies.models import DependencyType, DiscoveredDependency
@@ -102,7 +103,10 @@ class KubernetesDepProvider(BaseDepProvider):
                     config_file=self.kubeconfig,
                     context=self.context,
                 )
-            except config.ConfigException as e:
+            # A kubeconfig that is not YAML raises yaml.YAMLError, and one that
+            # cannot be read (a directory, no permission) OSError; neither is
+            # wrapped in ConfigException by the client (opensrm-7tnc).
+            except (config.ConfigException, yaml.YAMLError, OSError) as e:
                 raise KubernetesDepProviderError(f"Failed to load Kubernetes config: {e}") from e
 
         self._api_client = client.ApiClient()

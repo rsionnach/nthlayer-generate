@@ -8,7 +8,9 @@ Each fixture is an error the installed dependency raises at that call:
   ``Response.json`` raise ``json.JSONDecodeError``, and ``status: error`` is
   ``PrometheusDepProviderError`` (``prometheus.py``, ``_query``).
 - Kubernetes: a kubeconfig that does not exist makes the real
-  ``_ensure_initialized`` raise ``KubernetesDepProviderError``; an unreachable
+  ``_ensure_initialized`` raise ``KubernetesDepProviderError``, as does one that
+  is not YAML (``yaml.parser.ParserError``) or is a directory
+  (``IsADirectoryError``), which the client does not wrap; an unreachable
   API server is urllib3's ``MaxRetryError`` (wrapping ``NewConnectionError``),
   which is what the client's ``urllib3.PoolManager.request`` raises.
 
@@ -117,6 +119,22 @@ async def test_a_programming_error_in_a_prometheus_read_propagates() -> None:
 @pytest.mark.asyncio
 async def test_a_kubernetes_client_that_cannot_load_its_config_is_logged() -> None:
     provider = KubernetesDepProvider(kubeconfig="/nonexistent/kubeconfig")
+    with capture_logs() as logs:
+        assert await provider.get_service_attributes("payment-api") == {}
+    assert _attribute_warnings(logs) == [("kubernetes_service_attributes_failed", "payment-api")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["not-yaml", "a-directory"])
+async def test_a_kubeconfig_that_cannot_be_loaded_is_logged(tmp_path, kind: str) -> None:
+    # Not YAML: load_kube_config raises yaml.parser.ParserError. A directory:
+    # it raises IsADirectoryError. The client wraps neither in ConfigException.
+    if kind == "not-yaml":
+        kubeconfig = tmp_path / "kubeconfig"
+        kubeconfig.write_text("clusters: [ - bad: {", encoding="utf-8")
+    else:
+        kubeconfig = tmp_path
+    provider = KubernetesDepProvider(kubeconfig=str(kubeconfig))
     with capture_logs() as logs:
         assert await provider.get_service_attributes("payment-api") == {}
     assert _attribute_warnings(logs) == [("kubernetes_service_attributes_failed", "payment-api")]

@@ -148,6 +148,15 @@ async def test_a_kubernetes_client_that_cannot_load_its_config_is_logged() -> No
         "just a string",  # TypeError: 'str' object does not support item assignment
         "- a\n- list\n",  # TypeError: list indices must be integers or slices
         "clusters: 5\n",  # TypeError: 'int' object is not iterable
+        # AttributeError: 'int' object has no attribute 'safe_get'
+        "apiVersion: v1\ncontexts: [{name: k, context: 5}]\ncurrent-context: k\n",
+        # binascii.Error (a ValueError): Invalid base64-encoded string
+        "apiVersion: v1\n"
+        "clusters: [{name: c, cluster: {server: 'https://k8s.example',"
+        " certificate-authority-data: '!!!notbase64'}}]\n"
+        "contexts: [{name: k, context: {cluster: c, user: u}}]\n"
+        "current-context: k\n"
+        "users: [{name: u, user: {}}]\n",
         None,  # the path is a directory: IsADirectoryError
     ],
 )

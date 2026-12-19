@@ -15,6 +15,7 @@ from pathlib import Path
 
 import structlog
 from nthlayer_common.manifest import ReliabilityManifest, ThresholdMeasurement, load_manifest
+from nthlayer_common.manifest.thresholds import DURATION, THRESHOLD_BOUNDS
 
 from nthlayer_generate.generators.judgment_threshold_alerts import alert_names
 from nthlayer_generate.recording_rules.manifest_builder import THRESHOLD_BOUND_RECORDS
@@ -643,6 +644,7 @@ def _judgment_thresholds_section(manifest: ReliabilityManifest) -> list[str]:
         "| Type | Bound | Value | Evaluated by | Measurement |",
         "|---|---|---|---|---|",
     ]
+    compares_seconds = False
     for threshold in thresholds:
         records = THRESHOLD_BOUND_RECORDS.get(threshold.type, {})
         measurement = _measurement_summary(threshold.measurement)
@@ -653,8 +655,12 @@ def _judgment_thresholds_section(manifest: ReliabilityManifest) -> list[str]:
             else:
                 breach, not_evaluable = alert_names(threshold.type, bound)
                 evaluated_by = f"Prometheus: `{record}`; alerts `{breach}`, `{not_evaluable}`"
+                compares_seconds |= THRESHOLD_BOUNDS[threshold.type][bound] == DURATION
             cells = (threshold.type, bound, str(value), evaluated_by, measurement)
             lines.append("| " + " | ".join(_table_cell(c) for c in cells) + " |")
+    if not compares_seconds:
+        return lines
+    # Only a rule's target can differ from the Value column, and only for a Duration.
     note = (
         "Value is the bound as declared. A rule's `target` label holds the value"
         " it compares: a Duration in seconds (a declared `1h` is `3600.0`)."

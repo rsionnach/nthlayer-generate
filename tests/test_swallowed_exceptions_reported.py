@@ -167,3 +167,16 @@ def test_an_unreadable_spec_in_a_directory_is_warned_about(tmp_path, monkeypatch
         f"Skipping {tmp_path / 'broken.yaml'}",
         "No service spec files found",
     ]
+
+
+def test_a_failure_that_is_not_a_read_error_still_propagates(tmp_path, monkeypatch) -> None:
+    # Only read failures are skipped; anything else is a bug and must surface.
+    # RuntimeError stands for any such failure: read_text has no real one to raise.
+    (tmp_path / "service.yaml").write_text("service:\nresources: []\n", encoding="utf-8")
+
+    def broken(self, *args, **kwargs):
+        raise RuntimeError("not a read error")
+
+    monkeypatch.setattr(validate_spec.Path, "read_text", broken)
+    with pytest.raises(RuntimeError, match="not a read error"):
+        validate_spec.validate_spec_command(str(tmp_path))

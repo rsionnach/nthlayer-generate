@@ -58,8 +58,8 @@ def validate_spec_command(
                 content = f.read_text(encoding="utf-8")
                 if "service:" in content and "resources:" in content:
                     service_files.append(f)
-            except Exception:
-                pass
+            except (OSError, UnicodeDecodeError) as e:
+                warning(f"Skipping {escape(str(f))}: cannot read it ({escape(str(e))})")
         files = service_files
     else:
         files = [path]

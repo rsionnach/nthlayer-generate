@@ -125,7 +125,7 @@ def ownership_command(
             )
         )
     except ImportError:
-        pass  # Kubernetes not available
+        pass  # intentionally ignored: the kubernetes extra is optional; resolve without it
 
     # Add CODEOWNERS provider
     from nthlayer_generate.identity.ownership_providers.codeowners import CODEOWNERSProvider

@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
+import structlog
+
 from nthlayer_generate.core.errors import ProviderError
 from nthlayer_generate.dependencies.models import DependencyType, DiscoveredDependency
 from nthlayer_generate.dependencies.providers.base import (
@@ -27,6 +29,8 @@ from nthlayer_generate.dependencies.providers.base import (
 
 # Lazy import kubernetes to allow optional installation
 _kubernetes_available: bool | None = None
+
+logger = structlog.get_logger()
 
 
 def _check_kubernetes_available() -> bool:
@@ -676,7 +680,8 @@ class KubernetesDepProvider(BaseDepProvider):
 
                 attributes["namespace"] = svc.metadata.namespace
 
-        except Exception:
-            pass
+        except Exception as e:
+            # Attributes are best-effort enrichment: report and return what was found.
+            logger.warning("kubernetes_service_attributes_failed", service=service, error=str(e))
 
         return attributes

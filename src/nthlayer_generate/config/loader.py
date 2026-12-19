@@ -307,7 +307,7 @@ class ConfigLoader:
             try:
                 fallback.append(SecretBackend(fb))
             except ValueError:
-                pass
+                logger.warning("unknown_secret_fallback_ignored", backend=fb)
 
         # Validate credentials_file path if provided
         credentials_file_str = data.get("credentials_file")

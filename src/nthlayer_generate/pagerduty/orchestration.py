@@ -162,8 +162,10 @@ class EventOrchestrationManager:
             response = self.client.get(f"/event_orchestrations/services/{service_id}")
             if response.status_code == 200:
                 return response.json().get("orchestration_path", {})
-        except (pagerduty.HttpError, pagerduty.ServerHttpError):
-            pass
+        except (pagerduty.HttpError, pagerduty.ServerHttpError) as e:
+            logger.warning(
+                "pagerduty_orchestration_get_failed", service_id=service_id, error=str(e)
+            )
 
         # Create new orchestration
         # Note: Service orchestrations are created automatically when

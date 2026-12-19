@@ -237,7 +237,7 @@ def init_command(
         try:
             service_file.unlink(missing_ok=True)
         except OSError:
-            pass
+            pass  # intentionally ignored: best-effort cleanup; the write error is reported
         return 1
 
     # Create .nthlayer directory

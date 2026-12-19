@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.0.11](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.10...v5.0.11) (2026-12-19)
+
+
+### Bug Fixes
+
+* keep per-dependency alert lines in the summary · opensrm-bof2 ([22719ef](https://github.com/rsionnach/nthlayer-generate/commit/22719ef7b3b6a18f9f3323724c0af0d3312c961e))
+* show judgment_type for judgment SLOs · opensrm-l6tx ([f1a9d0b](https://github.com/rsionnach/nthlayer-generate/commit/f1a9d0bb7ff23f8e951d54c19221f5e51603fe5e))
+* units note only under a Duration bound with a rule · opensrm-bof2 ([cf8e89b](https://github.com/rsionnach/nthlayer-generate/commit/cf8e89b2e06384526bffe403cf4955e59bc20483))
+* wo62.2 excellence follow-ups · opensrm-bof2 ([278693f](https://github.com/rsionnach/nthlayer-generate/commit/278693f06aaa64e998394057048d133a5268a8e5))
+
+
+### Code Refactoring
+
+* advisory clarity notes folded in · opensrm-yy91 ([4d96091](https://github.com/rsionnach/nthlayer-generate/commit/4d96091ecdc3c1cbac6f82b04de8915f8ea16d48))
+
 ## [5.0.10](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.9...v5.0.10) (2026-12-19)
 
 

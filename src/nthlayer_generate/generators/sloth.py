@@ -215,8 +215,11 @@ def _convert_slo_definition_to_sloth(
         sli = convert_indicator_to_sli(indicator)
         # convert_indicator_to_sli takes an availability query apart with
         # _extract_error_query; _error_query_shape is the one reading of the
-        # query both use (opensrm-oybp).
-        if indicator_type == "availability" and _error_query_shape(query) in _NUMERATOR_SHAPES:
+        # query both use (opensrm-oybp). The availability test repeats that
+        # function's routing on purpose: it is public and returns only the
+        # events, and the warning needs the SLO and manifest named here.
+        shape = _error_query_shape(query)
+        if indicator_type == "availability" and shape in _NUMERATOR_SHAPES:
             # The error query is the query's numerator, not its bad events:
             # say so, naming the SLO, rather than ship a spec that burns its
             # budget. Only this path takes a query apart.
@@ -225,10 +228,7 @@ def _convert_slo_definition_to_sloth(
                 slo=slo.name,
                 manifest=manifest.name,
                 query=query,
-                hint=(
-                    "declare good and total queries, or write the indicator"
-                    " as one vector over one vector"
-                ),
+                hint=_NUMERATOR_HINTS[shape],
             )
 
     # Build alerting config
@@ -581,7 +581,8 @@ class _ErrorQueryShape(Enum):
     # errors.
     CODE_EXCLUSION = "code_exclusion"
     # A `code!~` only in the total, a comment or a label value: the same
-    # rewrite runs, but leaves the numerator's good events as they were.
+    # rewrite runs, but it changes no matcher (at most a comment or a label
+    # value's text), so the numerator still selects the good events.
     CODE_EXCLUSION_ELSEWHERE = "code_exclusion_elsewhere"
     # One good vector over one total: total minus good (opensrm-2no9).
     GOOD_OVER_TOTAL = "good_over_total"
@@ -594,6 +595,18 @@ class _ErrorQueryShape(Enum):
 _NUMERATOR_SHAPES = frozenset(
     {_ErrorQueryShape.CODE_EXCLUSION_ELSEWHERE, _ErrorQueryShape.NUMERATOR}
 )
+
+# What the author can change to clear the warning, by shape. A `code!~`
+# outside the numerator is read before the good-over-total split, so even
+# one vector over one vector stays a fallback until the matcher moves.
+_NUMERATOR_HINTS = {
+    _ErrorQueryShape.CODE_EXCLUSION_ELSEWHERE: (
+        "declare good and total queries, or put the code!~ matcher in the numerator"
+    ),
+    _ErrorQueryShape.NUMERATOR: (
+        "declare good and total queries, or write the indicator as one vector over one vector"
+    ),
+}
 
 
 def _error_query_shape(availability_query: str) -> _ErrorQueryShape:

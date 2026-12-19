@@ -33,6 +33,11 @@ ADMIN_DASHBOARD = EXAMPLES / "services" / "admin-dashboard-api.yaml"
 WORKER = V2_EXAMPLES / "services" / "worker.yaml"
 EVENT = "sloth_error_query_is_the_numerator"
 
+ONE_OVER_ONE = (
+    "declare good and total queries, or write the indicator as one vector over one vector"
+)
+MOVE_THE_MATCHER = "declare good and total queries, or put the code!~ matcher in the numerator"
+
 GOOD = 'sum(rate(http_requests_total{service="search-api",status="200"}[5m]))'
 TOTAL = 'sum(rate(http_requests_total{service="search-api"}[5m]))'
 
@@ -104,6 +109,9 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
     ],
 )
 def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None:
+    # A `code!~` outside the numerator's code keeps the fallback even when the
+    # query is one vector over one vector, so the hint says to move it.
+    hint = MOVE_THE_MATCHER if "code!~" in query else ONE_OVER_ONE
     manifest = _with_query(_load(SEARCH_API), "search-availability", query)
     assert _fallback_events(manifest, tmp_path) == [
         {
@@ -112,10 +120,7 @@ def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None
             "slo": "search-availability",
             "manifest": "search-api",
             "query": query,
-            "hint": (
-                "declare good and total queries, or write the indicator"
-                " as one vector over one vector"
-            ),
+            "hint": hint,
         }
     ]
 

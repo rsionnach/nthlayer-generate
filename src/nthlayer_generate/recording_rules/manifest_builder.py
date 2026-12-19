@@ -1290,10 +1290,10 @@ def bound_comparison_value(bounds: dict[str, float | str], name: str) -> float:
 
     Its ``str()`` is the ``target`` label of the bound's recording rule.
     """
-    kinds = [k[name] for k in THRESHOLD_BOUNDS.values() if name in k]
-    if not kinds:
+    kind = next((kinds[name] for kinds in THRESHOLD_BOUNDS.values() if name in kinds), None)
+    if kind is None:
         raise KeyError(f"unknown threshold bound {name!r}")
-    if kinds[0] == DURATION:
+    if kind == DURATION:
         seconds = _bound_seconds(bounds, name)
         if seconds is None:
             raise KeyError(name)

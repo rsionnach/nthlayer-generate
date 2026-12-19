@@ -72,7 +72,8 @@ def generate_alerts_from_manifest(
     alert_routing = routing or manifest.support_model
 
     def customized(alerts: List[AlertRule]) -> List[AlertRule]:
-        # validate_and_fix as every dependency alert gets (opensrm-bof2).
+        # Run validate_and_fix, as every dependency alert does (opensrm-bof2);
+        # unlike the template path, its fix count is not reported.
         return [
             alert.customize_for_service(
                 service_name=manifest.name,
@@ -128,7 +129,8 @@ def generate_alerts_from_manifest(
             "SLO not-evaluable": len(not_evaluable_alerts),
         }
         # A blank line after the per-dependency lines, as the template path prints.
-        print(f"{chr(10) if deps else ''}✅ Generated {len(all_alerts)} total alerts")
+        lead = "\n" if deps else ""
+        print(f"{lead}✅ Generated {len(all_alerts)} total alerts")
         print(f"   Breakdown: {', '.join(f'{k}={v}' for k, v in counts.items() if v)}")
     if output_file:
         write_prometheus_yaml(all_alerts, output_file, manifest.name)

@@ -57,3 +57,31 @@ def test_a_manifest_of_judgment_slos_only_gets_no_budget_and_no_error() -> None:
 
     assert (result.budgets, result.events, result.errors) == ([], [], [])
     assert result.rules_evaluated == 0
+
+
+def test_an_explicit_rule_naming_a_judgment_slo_is_not_evaluated() -> None:
+    """As a rule naming a custom SLO (opensrm-onc6). The rule shape is the
+    shipped legacy ``kind: Alerts`` resource's (examples/uat/payment-api.yaml,
+    ``spec.rules``: budget-warning), with ``slo`` pointed first at a judgment
+    SLO, then at a classical one."""
+    manifest = load_manifest(FULL, suppress_deprecation_warning=True)
+
+    def evaluate(slo: str):
+        rule = {
+            "name": "budget-warning",
+            "type": "budget_threshold",
+            "slo": slo,
+            "threshold": 0.75,
+            "severity": "warning",
+        }
+        with_rule = dataclasses.replace(manifest, alerting={"rules": [rule], "auto_rules": False})
+        return AlertPipeline(dry_run=True).evaluate_service(with_rule, simulate_burn_pct=90.0)
+
+    on_judgment = evaluate("payment-service-reversal_rate")
+    assert not on_judgment.errors
+    assert on_judgment.rules_evaluated == 0
+    assert on_judgment.events == []
+    # The same rule on a classical SLO is counted and fires at 90% burned.
+    on_classical = evaluate("payment-availability")
+    assert on_classical.rules_evaluated == 1
+    assert [e.slo_id for e in on_classical.events] == [f"{manifest.name}-payment-availability"]

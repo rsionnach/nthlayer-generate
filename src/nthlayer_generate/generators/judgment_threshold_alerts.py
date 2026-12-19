@@ -89,8 +89,8 @@ def _bound_alerts(
     else:
         breach_expr = f"{series} < {quantile}"
         breach_description = (
-            f"Only {{{{ $value }}}} of ground truth arrived within {value}s, below "
-            f"{quantile}, so the quantile exceeds the declared {bound} "
+            "Only {{ $value | humanizePercentage }} of ground truth arrived within "
+            f"{value}s, below {quantile:.0%}, so the quantile exceeds the declared {bound} "
             "(OPENSRM-CORE-v2 §5.5.6 E1)."
         )
     labels = {"threshold_type": threshold.type, "bound": bound}

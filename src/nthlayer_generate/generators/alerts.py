@@ -72,6 +72,7 @@ def generate_alerts_from_manifest(
     alert_routing = routing or manifest.support_model
 
     def customized(alerts: List[AlertRule]) -> List[AlertRule]:
+        # validate_and_fix as every dependency alert gets (opensrm-bof2).
         return [
             alert.customize_for_service(
                 service_name=manifest.name,
@@ -81,7 +82,7 @@ def generate_alerts_from_manifest(
                 runbook_url=runbook_url,
                 routing=alert_routing,
                 grafana_url=grafana_url,
-            )
+            ).validate_and_fix()[0]
             for alert in alerts
         ]
 
@@ -107,7 +108,9 @@ def generate_alerts_from_manifest(
             notification_channel=notification_channel,
             routing=alert_routing,
             grafana_url=grafana_url,
-            quiet=quiet,
+            # One combined summary is printed below instead: the template
+            # path's own "No alerts generated" would contradict it (opensrm-bof2).
+            quiet=quiet or bool(threshold_alerts),
             alerting_config=manifest_alerting(manifest),
         )
     if not threshold_alerts:
@@ -118,10 +121,13 @@ def generate_alerts_from_manifest(
     # (wo62.2 design §3 Q2), and NotEvaluable is always on (opensrm-r0bx).
     all_alerts = dependency_alerts + threshold_alerts
     if not quiet:
-        if judgment_alerts:
-            print(f"✅ Added {len(judgment_alerts)} judgment-threshold alerts")
-        if not_evaluable_alerts:
-            print(f"✅ Added {len(not_evaluable_alerts)} SLO not-evaluable alerts")
+        counts = {
+            "dependency": len(dependency_alerts),
+            "judgment-threshold": len(judgment_alerts),
+            "SLO not-evaluable": len(not_evaluable_alerts),
+        }
+        print(f"✅ Generated {len(all_alerts)} total alerts")
+        print(f"   Breakdown: {', '.join(f'{k}={v}' for k, v in counts.items() if v)}")
     if output_file:
         write_prometheus_yaml(all_alerts, output_file, manifest.name)
         if not quiet:

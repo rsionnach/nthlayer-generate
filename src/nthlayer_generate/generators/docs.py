@@ -642,6 +642,10 @@ def _judgment_thresholds_section(manifest: ReliabilityManifest) -> list[str]:
         "| Type | Bound | Value | Evaluated by | Measurement |",
         "|---|---|---|---|---|",
     ]
+    note = (
+        "Value is the bound as declared. A rule's `target` label holds the value"
+        " it compares: a Duration in seconds (a declared `1h` is `3600.0`)."
+    )
     for threshold in thresholds:
         records = THRESHOLD_BOUND_RECORDS.get(threshold.type, {})
         measurement = _measurement_summary(threshold.measurement)
@@ -654,7 +658,7 @@ def _judgment_thresholds_section(manifest: ReliabilityManifest) -> list[str]:
                 evaluated_by = f"Prometheus: `{record}`; alerts `{breach}`, `{not_evaluable}`"
             cells = (threshold.type, bound, str(value), evaluated_by, measurement)
             lines.append("| " + " | ".join(_table_cell(c) for c in cells) + " |")
-    return lines
+    return [*lines, "", note]
 
 
 def _measurement_summary(measurement: ThresholdMeasurement) -> str:
@@ -666,7 +670,8 @@ def _measurement_summary(measurement: ThresholdMeasurement) -> str:
             continue
         if dataclasses.is_dataclass(value):
             inner = dataclasses.asdict(value)  # type: ignore[arg-type]
-            value = ", ".join(f"{k}={v}" for k, v in inner.items() if v is not None)
+            # ProbeConfig and OutcomeSignal have no optional field.
+            value = ", ".join(f"{k}={v}" for k, v in inner.items())
         elif isinstance(value, list):
             value = ", ".join(str(v) for v in value)
         parts.append(f"{f.name}: {value}")

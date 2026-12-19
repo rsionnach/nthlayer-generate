@@ -64,7 +64,10 @@
 - `alerts/` — Alert rule generation from dependencies and SLOs
 - `validation/` — Metadata and resource validation
 - `generators/` — Resource generation from manifests
-  - `alerts.py` — Alert rule generation from service dependencies (awesome-prometheus-alerts)
+  - `alerts.py` — Alert rules for a manifest: dependency templates (awesome-prometheus-alerts),
+    plus the manifest's own judgment-threshold and SLO not-evaluable alerts
+  - `judgment_threshold_alerts.py` — Breach and NotEvaluable alerts per declared
+    judgment-threshold bound that has a recording rule (opensrm-wo62.2)
   - `sloth.py` — Sloth SLO specification YAML generation
   - `docs.py` — Service README, ADR scaffold, and API documentation generation
   - `backstage.py` — Backstage entity JSON generation for service catalog

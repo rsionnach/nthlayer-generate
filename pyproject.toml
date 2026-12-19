@@ -106,7 +106,7 @@ dependencies = [
     # 5.24.0 (opensrm-90xp): the outcomes judgment ratio (incorrect over
     # correct-or-incorrect nthlayer_outcomes_total) is in the judgment ratio
     # contract, which the outcomes recording rules record.
-    "nthlayer-common>=5.24.0,<6.0.0",
+    "nthlayer-common>=5.25.0,<6.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",
     "pydantic-settings>=2.2.1,<3.0.0",

@@ -208,7 +208,8 @@ def _build_backstage_entity_from_manifest(
             "name": slo.name,
             "target": slo.target,
             "window": slo.window,
-            "sloType": slo.slo_type,
+            # A judgment SLO's slo_type is its indicator's shape (opensrm-l6tx).
+            "sloType": slo.judgment_type or slo.slo_type,
             "description": slo.description,
             "currentValue": None,  # Static generation - no live data
             "status": None,

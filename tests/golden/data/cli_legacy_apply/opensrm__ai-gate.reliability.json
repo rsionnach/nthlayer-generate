@@ -45,7 +45,7 @@
             {
               "alert": "AIGateFeedbackLatencyP50Breach",
               "annotations": {
-                "description": "Only {{ $value }} of ground truth arrived within 3600.0s, below 0.5, so the quantile exceeds the declared maximum_p50 (OPENSRM-CORE-v2 §5.5.6 E1).",
+                "description": "Only {{ $value | humanizePercentage }} of ground truth arrived within 3600.0s, below 50%, so the quantile exceeds the declared maximum_p50 (OPENSRM-CORE-v2 §5.5.6 E1).",
                 "summary": "fraud-detector: feedback_latency maximum_p50 breached"
               },
               "expr": "ai_gate:feedback_latency:p50_within_bound_30d{service=\"fraud-detector\",target=\"3600.0\"} < 0.5",
@@ -224,7 +224,7 @@
           "currentValue": null,
           "description": "Human override rate - indicates trust in AI decisions",
           "name": "reversal_rate",
-          "sloType": "availability",
+          "sloType": "reversal_rate",
           "status": null,
           "target": 0.05,
           "window": "7d"
@@ -233,7 +233,7 @@
           "currentValue": null,
           "description": "Failures where model was highly confident",
           "name": "high_confidence_failure",
-          "sloType": "availability",
+          "sloType": "high_confidence_failure",
           "status": null,
           "target": 0.01,
           "window": "7d"

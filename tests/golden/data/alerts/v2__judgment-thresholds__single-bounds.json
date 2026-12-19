@@ -6,7 +6,7 @@
         {
           "alert": "AIGateFeedbackLatencyP90Breach",
           "annotations": {
-            "description": "Only {{ $value }} of ground truth arrived within 86400.0s, below 0.9, so the quantile exceeds the declared maximum_p90 (OPENSRM-CORE-v2 §5.5.6 E1).",
+            "description": "Only {{ $value | humanizePercentage }} of ground truth arrived within 86400.0s, below 90%, so the quantile exceeds the declared maximum_p90 (OPENSRM-CORE-v2 §5.5.6 E1).",
             "summary": "triage-agent: feedback_latency maximum_p90 breached"
           },
           "expr": "ai_gate:feedback_latency:p90_within_bound_30d{service=\"triage-agent\",target=\"86400.0\"} < 0.9",

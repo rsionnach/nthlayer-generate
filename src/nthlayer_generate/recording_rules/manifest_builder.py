@@ -1115,8 +1115,8 @@ def prometheus_le(value: float) -> str:
     shortest = Decimal(repr(float(value)))
     exponent = shortest.adjusted()
     if -4 <= exponent < 6:
-        text = format(shortest, "f")
-        return text if "." in text else f"{text}.0"
+        # repr() of a float in this range always has a ".", so "3600.0" stays.
+        return format(shortest, "f")
     digits = "".join(map(str, shortest.as_tuple().digits)).rstrip("0") or "0"
     mantissa = digits[0] + (f".{digits[1:]}" if len(digits) > 1 else "")
     return f"{mantissa}e{'+' if exponent >= 0 else '-'}{abs(exponent):02d}"
@@ -1290,8 +1290,10 @@ def bound_comparison_value(bounds: dict[str, float | str], name: str) -> float:
 
     Its ``str()`` is the ``target`` label of the bound's recording rule.
     """
-    (threshold_type,) = [t for t, kinds in THRESHOLD_BOUNDS.items() if name in kinds]
-    if THRESHOLD_BOUNDS[threshold_type][name] == DURATION:
+    kind = next((kinds[name] for kinds in THRESHOLD_BOUNDS.values() if name in kinds), None)
+    if kind is None:
+        raise KeyError(f"unknown threshold bound {name!r}")
+    if kind == DURATION:
         seconds = _bound_seconds(bounds, name)
         if seconds is None:
             raise KeyError(name)

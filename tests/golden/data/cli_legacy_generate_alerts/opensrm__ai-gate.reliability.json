@@ -45,7 +45,7 @@
             {
               "alert": "AIGateFeedbackLatencyP50Breach",
               "annotations": {
-                "description": "Only {{ $value }} of ground truth arrived within 3600.0s, below 0.5, so the quantile exceeds the declared maximum_p50 (OPENSRM-CORE-v2 §5.5.6 E1).",
+                "description": "Only {{ $value | humanizePercentage }} of ground truth arrived within 3600.0s, below 50%, so the quantile exceeds the declared maximum_p50 (OPENSRM-CORE-v2 §5.5.6 E1).",
                 "summary": "fraud-detector: feedback_latency maximum_p50 breached"
               },
               "expr": "ai_gate:feedback_latency:p50_within_bound_30d{service=\"fraud-detector\",target=\"3600.0\"} < 0.5",
@@ -169,8 +169,8 @@
     "Service: examples/opensrm/ai-gate.reliability.yaml",
     "Output: <tmp>/out/alerts.yaml",
     "",
-    "✅ Added 4 judgment-threshold alerts",
-    "✅ Added 4 SLO not-evaluable alerts",
+    "✅ Generated 8 total alerts",
+    "  Breakdown: judgment-threshold=4, SLO not-evaluable=4",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

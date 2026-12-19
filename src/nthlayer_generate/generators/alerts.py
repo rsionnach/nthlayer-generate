@@ -72,6 +72,8 @@ def generate_alerts_from_manifest(
     alert_routing = routing or manifest.support_model
 
     def customized(alerts: List[AlertRule]) -> List[AlertRule]:
+        # Run validate_and_fix, as every dependency alert does (opensrm-bof2);
+        # unlike the template path, its fix count is not reported.
         return [
             alert.customize_for_service(
                 service_name=manifest.name,
@@ -81,7 +83,7 @@ def generate_alerts_from_manifest(
                 runbook_url=runbook_url,
                 routing=alert_routing,
                 grafana_url=grafana_url,
-            )
+            ).validate_and_fix()[0]
             for alert in alerts
         ]
 
@@ -108,6 +110,9 @@ def generate_alerts_from_manifest(
             routing=alert_routing,
             grafana_url=grafana_url,
             quiet=quiet,
+            # One combined summary is printed below instead: the template
+            # path's own "No alerts generated" would contradict it (opensrm-bof2).
+            summary=not threshold_alerts,
             alerting_config=manifest_alerting(manifest),
         )
     if not threshold_alerts:
@@ -118,10 +123,15 @@ def generate_alerts_from_manifest(
     # (wo62.2 design §3 Q2), and NotEvaluable is always on (opensrm-r0bx).
     all_alerts = dependency_alerts + threshold_alerts
     if not quiet:
-        if judgment_alerts:
-            print(f"✅ Added {len(judgment_alerts)} judgment-threshold alerts")
-        if not_evaluable_alerts:
-            print(f"✅ Added {len(not_evaluable_alerts)} SLO not-evaluable alerts")
+        counts = {
+            "dependency": len(dependency_alerts),
+            "judgment-threshold": len(judgment_alerts),
+            "SLO not-evaluable": len(not_evaluable_alerts),
+        }
+        # A blank line after the per-dependency lines, as the template path prints.
+        lead = "\n" if deps else ""
+        print(f"{lead}✅ Generated {len(all_alerts)} total alerts")
+        print(f"   Breakdown: {', '.join(f'{k}={v}' for k, v in counts.items() if v)}")
     if output_file:
         write_prometheus_yaml(all_alerts, output_file, manifest.name)
         if not quiet:
@@ -141,6 +151,7 @@ def _load_and_customize_alerts(
     grafana_url: str = "",
     quiet: bool = False,
     alerting_config: AlertingConfig | None = None,
+    summary: bool = True,
 ) -> List[AlertRule]:
     """Core alert generation logic shared by both APIs.
 
@@ -156,6 +167,7 @@ def _load_and_customize_alerts(
         grafana_url: Base URL for Grafana dashboards
         quiet: If True, suppress progress output
         alerting_config: Optional AlertingConfig with for_duration overrides
+        summary: If False, skip the closing total, for a caller that prints its own
 
     Returns:
         List of generated AlertRule objects
@@ -230,11 +242,11 @@ def _load_and_customize_alerts(
             stats[dep] = 0
 
     if not all_alerts:
-        if not quiet:
+        if not quiet and summary:
             print("\n⚠️  No alerts generated")
         return []
 
-    if not quiet:
+    if not quiet and summary:
         print(f"\n✅ Generated {len(all_alerts)} total alerts")
         print(f"   Breakdown: {', '.join(f'{k}={v}' for k, v in stats.items() if v > 0)}")
 

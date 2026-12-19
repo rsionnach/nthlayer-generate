@@ -70,7 +70,7 @@
           "currentValue": null,
           "description": null,
           "name": "payment-service-reversal_rate",
-          "sloType": "availability",
+          "sloType": "reversal_rate",
           "status": null,
           "target": 95.0,
           "window": "7d"
@@ -79,7 +79,7 @@
           "currentValue": null,
           "description": null,
           "name": "payment-service-hcf",
-          "sloType": "availability",
+          "sloType": "high_confidence_failure",
           "status": null,
           "target": 98.0,
           "window": "30d"

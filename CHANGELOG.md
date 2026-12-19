@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.0.12](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.11...v5.0.12) (2026-12-19)
+
+
+### Bug Fixes
+
+* a Prometheus URL httpx cannot parse is logged · opensrm-9yjt ([8b31d9e](https://github.com/rsionnach/nthlayer-generate/commit/8b31d9ee9308ba66b167454134dfa4ae546f77f8))
+* narrow service-attribute excepts to dependency errors · opensrm-9yjt ([7c4dc53](https://github.com/rsionnach/nthlayer-generate/commit/7c4dc539bd182cd505af2b8e016eed0c53a5670e))
+* wrong-shape replies and credential refresh are logged · opensrm-9yjt ([5aec8e2](https://github.com/rsionnach/nthlayer-generate/commit/5aec8e2396830a3f71d7c7ea7fd919ddb0e063f3))
+
+
+### Code Refactoring
+
+* advisory notes folded in · opensrm-7tnc ([020f70a](https://github.com/rsionnach/nthlayer-generate/commit/020f70a85bd77f407e711d835504b3fdf49de524))
+
 ## [5.0.11](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.10...v5.0.11) (2026-12-19)
 
 

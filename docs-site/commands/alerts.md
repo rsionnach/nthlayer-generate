@@ -39,6 +39,11 @@ The `alerts` command family provides an intelligent alerts pipeline that combine
 
 Run the full alert pipeline against a service or directory of manifests.
 
+Only classical SLOs with a rule family (availability, latency, error rate,
+and the other request kinds) get an error budget. Judgment SLOs and custom,
+freshness or lag SLOs get none, and an explicit rule that names one of them
+is not evaluated, so the SLO count can be lower than the manifest's.
+
 **Options:**
 
 | Option | Description |

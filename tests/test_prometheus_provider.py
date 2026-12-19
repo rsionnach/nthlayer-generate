@@ -4,6 +4,7 @@ Tests for querying Prometheus metrics, SLI calculation,
 and error handling.
 """
 
+import base64
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -23,17 +24,6 @@ def prometheus_provider():
     return PrometheusProvider(
         url="http://localhost:9090",
         timeout=10.0,
-    )
-
-
-@pytest.fixture
-def authenticated_provider():
-    """Create a PrometheusProvider with authentication."""
-    return PrometheusProvider(
-        url="http://prometheus.example.com:9090",
-        username="user",
-        password="secret",
-        timeout=30.0,
     )
 
 
@@ -104,41 +94,75 @@ def mock_error_response():
     }
 
 
+_REAL_ASYNC_CLIENT = httpx.AsyncClient
+_UP = {"status": "success", "data": {"resultType": "vector", "result": []}}
+
+
+async def _sent_request(**provider_kwargs) -> httpx.Request:
+    """The request a provider built with these arguments sends for query("up").
+
+    The provider makes its httpx.AsyncClient in __init__, so the client is
+    given a MockTransport there; what reaches the transport is what would
+    reach Prometheus (opensrm-arzu: no private-attribute reads).
+    """
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=_UP)
+
+    def client(**kwargs):
+        return _REAL_ASYNC_CLIENT(transport=httpx.MockTransport(answer), **kwargs)
+
+    with patch("nthlayer_common.providers.prometheus.httpx.AsyncClient", client):
+        provider = PrometheusProvider(**provider_kwargs)
+    await provider.query("up")
+    await provider.aclose()
+    (request,) = sent
+    return request
+
+
 class TestPrometheusProviderInit:
-    """Tests for PrometheusProvider initialization."""
+    """What the constructor's arguments do to the requests the provider sends."""
 
-    def test_basic_init(self):
-        """Test basic initialization."""
-        provider = PrometheusProvider(url="http://localhost:9090")
+    @pytest.mark.asyncio
+    async def test_basic_init(self):
+        request = await _sent_request(url="http://localhost:9090")
 
-        assert provider._base_url == "http://localhost:9090"
-        assert provider._auth is None
-        assert provider._user_agent == DEFAULT_USER_AGENT
+        assert str(request.url).startswith("http://localhost:9090/api/v1/query?")
+        assert "Authorization" not in request.headers
+        assert request.headers["User-Agent"] == DEFAULT_USER_AGENT
 
-    def test_init_strips_trailing_slash(self):
-        """Test that trailing slash is stripped from URL."""
-        provider = PrometheusProvider(url="http://localhost:9090/")
+    @pytest.mark.asyncio
+    async def test_init_strips_trailing_slash(self):
+        request = await _sent_request(url="http://localhost:9090/")
 
-        assert provider._base_url == "http://localhost:9090"
+        assert request.url.path == "/api/v1/query"
 
-    def test_init_with_auth(self, authenticated_provider):
-        """Test initialization with authentication."""
-        assert authenticated_provider._auth == ("user", "secret")
-
-    def test_init_with_custom_timeout(self):
-        """Test initialization with custom timeout."""
-        provider = PrometheusProvider(url="http://localhost:9090", timeout=60.0)
-
-        assert provider._timeout == 60.0
-
-    def test_init_with_custom_user_agent(self):
-        """Test initialization with custom user agent."""
-        provider = PrometheusProvider(
-            url="http://localhost:9090",
-            user_agent="custom-agent/1.0",
+    @pytest.mark.asyncio
+    async def test_init_with_auth(self):
+        request = await _sent_request(
+            url="http://prometheus.example.com:9090", username="user", password="secret"
         )
 
-        assert provider._user_agent == "custom-agent/1.0"
+        # RFC 7617: "Basic " + base64("user:secret").
+        assert (
+            request.headers["Authorization"] == "Basic " + base64.b64encode(b"user:secret").decode()
+        )
+
+    @pytest.mark.asyncio
+    async def test_init_with_custom_timeout(self):
+        request = await _sent_request(url="http://localhost:9090", timeout=60.0)
+
+        assert request.extensions["timeout"] == dict.fromkeys(
+            ("connect", "read", "write", "pool"), 60.0
+        )
+
+    @pytest.mark.asyncio
+    async def test_init_with_custom_user_agent(self):
+        request = await _sent_request(url="http://localhost:9090", user_agent="custom-agent/1.0")
+
+        assert request.headers["User-Agent"] == "custom-agent/1.0"
 
 
 class TestQuery:

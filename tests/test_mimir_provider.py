@@ -1,8 +1,10 @@
 """Tests for Mimir Ruler API provider (BaseHTTPClient-based)."""
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 from nthlayer_common.clients.base import BaseHTTPClient, PermanentHTTPError, RetryableHTTPError
 
@@ -12,26 +14,53 @@ from nthlayer_generate.providers.mimir import (
     RulerPushResult,
 )
 
+_REAL_ASYNC_CLIENT = httpx.AsyncClient
+
+
+async def _sent_request(**provider_kwargs: Any) -> httpx.Request:
+    """The request a provider built with these arguments sends for list_rules().
+
+    BaseHTTPClient opens an httpx.AsyncClient per request; it is given a
+    MockTransport, so what reaches the transport is what would reach Mimir
+    (opensrm-arzu: no private-attribute reads).
+    """
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json={})
+
+    def client(**kwargs: Any) -> httpx.AsyncClient:
+        return _REAL_ASYNC_CLIENT(transport=httpx.MockTransport(answer), **kwargs)
+
+    with patch("nthlayer_common.clients.base.httpx.AsyncClient", client):
+        await MimirRulerProvider(**provider_kwargs).list_rules()
+    (request,) = sent
+    return request
+
 
 class TestMimirRulerProvider:
-    def test_init_basic(self) -> None:
-        provider = MimirRulerProvider(ruler_url="https://mimir:8080")
-        assert provider._base_url == "https://mimir:8080"
-        assert provider._tenant_id is None
-        assert provider._api_key is None
+    @pytest.mark.asyncio
+    async def test_init_basic(self) -> None:
+        request = await _sent_request(ruler_url="https://mimir:8080")
+        assert str(request.url) == "https://mimir:8080/api/v1/rules"
+        assert "X-Scope-OrgID" not in request.headers
+        assert "Authorization" not in request.headers
 
-    def test_init_with_tenant(self) -> None:
-        provider = MimirRulerProvider(
+    @pytest.mark.asyncio
+    async def test_init_with_tenant(self) -> None:
+        request = await _sent_request(
             ruler_url="https://mimir:8080",
             tenant_id="my-tenant",
             api_key="secret-key",
         )
-        assert provider._tenant_id == "my-tenant"
-        assert provider._api_key == "secret-key"
+        assert request.headers["X-Scope-OrgID"] == "my-tenant"
+        assert request.headers["Authorization"] == "Bearer secret-key"
 
-    def test_init_strips_trailing_slash(self) -> None:
-        provider = MimirRulerProvider(ruler_url="https://mimir:8080/")
-        assert provider._base_url == "https://mimir:8080"
+    @pytest.mark.asyncio
+    async def test_init_strips_trailing_slash(self) -> None:
+        request = await _sent_request(ruler_url="https://mimir:8080/")
+        assert str(request.url) == "https://mimir:8080/api/v1/rules"
 
     def test_is_base_http_client(self) -> None:
         provider = MimirRulerProvider(ruler_url="https://mimir:8080")

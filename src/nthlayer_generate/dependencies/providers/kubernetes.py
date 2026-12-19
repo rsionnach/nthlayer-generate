@@ -675,6 +675,7 @@ class KubernetesDepProvider(BaseDepProvider):
             return attributes
 
         from kubernetes.client.exceptions import ApiException
+        from kubernetes.config import ConfigException
         from urllib3.exceptions import HTTPError
 
         try:
@@ -708,10 +709,12 @@ class KubernetesDepProvider(BaseDepProvider):
 
                 attributes["namespace"] = svc.metadata.namespace
 
-        except (ApiException, HTTPError) as e:
+        except (ApiException, HTTPError, ConfigException, OSError) as e:
             # ApiException: an error status from the API server (a 403 RBAC
             # refusal). HTTPError: urllib3 could not reach it (MaxRetryError,
-            # ProtocolError, timeouts).
+            # ProtocolError, timeouts). ConfigException, OSError: the client
+            # refreshes credentials per request, and an exec-plugin refresh or
+            # an in-cluster token file (empty, missing) fails with these.
             logger.warning("kubernetes_service_attributes_failed", service=service, error=str(e))
 
         return attributes

@@ -158,6 +158,10 @@ class PrometheusDepProvider(BaseDepProvider):
             response.raise_for_status()
             result = response.json()
 
+        # A proxy or a wrong endpoint can answer 200 with JSON of another shape
+        # ([] or null, or a non-object data): report it as a failed query.
+        if not isinstance(result, dict) or not isinstance(result.get("data", {}), dict):
+            raise PrometheusDepProviderError("Prometheus query failed: not an API response")
         if result.get("status") != "success":
             raise PrometheusDepProviderError(
                 f"Prometheus query failed: {result.get('error', 'Unknown')}"

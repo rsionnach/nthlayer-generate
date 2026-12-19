@@ -27,6 +27,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 import urllib3.exceptions
+from kubernetes.config import ConfigException
 from structlog.testing import capture_logs
 
 from nthlayer_generate.dependencies.providers import prometheus as prometheus_module
@@ -50,6 +51,11 @@ def _refused(request: httpx.Request) -> httpx.Response:
 
 
 PROMETHEUS_FAILURES = {
+    "json-list": lambda request: httpx.Response(200, json=[]),
+    "json-null": lambda request: httpx.Response(200, content=b"null"),
+    "data-not-an-object": lambda request: httpx.Response(
+        200, json={"status": "success", "data": []}
+    ),
     "server-error": lambda request: httpx.Response(503, text="unavailable"),
     "connection-refused": _refused,
     "not-json": lambda request: httpx.Response(200, text="<html>proxy login</html>"),
@@ -57,7 +63,7 @@ PROMETHEUS_FAILURES = {
         200, json={"status": "error", "errorType": "bad_data", "error": "parse error"}
     ),
 }
-assert len(PROMETHEUS_FAILURES) == 4
+assert len(PROMETHEUS_FAILURES) == 7
 
 
 def _attribute_warnings(logs: list[dict]) -> list[tuple[str, str]]:
@@ -169,6 +175,29 @@ async def test_an_unreachable_kubernetes_api_server_is_logged() -> None:
     with (
         patch.object(provider, "_get_core_api", return_value=MagicMock()),
         patch.object(provider, "_run_sync", new_callable=AsyncMock, side_effect=unreachable),
+        capture_logs() as logs,
+    ):
+        assert await provider.get_service_attributes("payment-api") == {}
+    assert _attribute_warnings(logs) == [("kubernetes_service_attributes_failed", "payment-api")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        # kube_config.py: an exec-plugin credential refresh that fails.
+        ConfigException("exec: process returned 1"),
+        # incluster_config.py _read_token_file: the token file is gone.
+        FileNotFoundError(2, "No such file or directory"),
+    ],
+)
+async def test_a_failed_kubernetes_credential_refresh_is_logged(error: Exception) -> None:
+    # The client refreshes credentials inside the API call, after
+    # _get_core_api has already succeeded.
+    provider = KubernetesDepProvider()
+    with (
+        patch.object(provider, "_get_core_api", return_value=MagicMock()),
+        patch.object(provider, "_run_sync", new_callable=AsyncMock, side_effect=error),
         capture_logs() as logs,
     ):
         assert await provider.get_service_attributes("payment-api") == {}

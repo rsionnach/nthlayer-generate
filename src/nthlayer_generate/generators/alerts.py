@@ -108,9 +108,10 @@ def generate_alerts_from_manifest(
             notification_channel=notification_channel,
             routing=alert_routing,
             grafana_url=grafana_url,
+            quiet=quiet,
             # One combined summary is printed below instead: the template
             # path's own "No alerts generated" would contradict it (opensrm-bof2).
-            quiet=quiet or bool(threshold_alerts),
+            summary=not threshold_alerts,
             alerting_config=manifest_alerting(manifest),
         )
     if not threshold_alerts:
@@ -126,7 +127,8 @@ def generate_alerts_from_manifest(
             "judgment-threshold": len(judgment_alerts),
             "SLO not-evaluable": len(not_evaluable_alerts),
         }
-        print(f"✅ Generated {len(all_alerts)} total alerts")
+        # A blank line after the per-dependency lines, as the template path prints.
+        print(f"{chr(10) if deps else ''}✅ Generated {len(all_alerts)} total alerts")
         print(f"   Breakdown: {', '.join(f'{k}={v}' for k, v in counts.items() if v)}")
     if output_file:
         write_prometheus_yaml(all_alerts, output_file, manifest.name)
@@ -147,6 +149,7 @@ def _load_and_customize_alerts(
     grafana_url: str = "",
     quiet: bool = False,
     alerting_config: AlertingConfig | None = None,
+    summary: bool = True,
 ) -> List[AlertRule]:
     """Core alert generation logic shared by both APIs.
 
@@ -162,6 +165,7 @@ def _load_and_customize_alerts(
         grafana_url: Base URL for Grafana dashboards
         quiet: If True, suppress progress output
         alerting_config: Optional AlertingConfig with for_duration overrides
+        summary: If False, skip the closing total, for a caller that prints its own
 
     Returns:
         List of generated AlertRule objects
@@ -236,11 +240,11 @@ def _load_and_customize_alerts(
             stats[dep] = 0
 
     if not all_alerts:
-        if not quiet:
+        if not quiet and summary:
             print("\n⚠️  No alerts generated")
         return []
 
-    if not quiet:
+    if not quiet and summary:
         print(f"\n✅ Generated {len(all_alerts)} total alerts")
         print(f"   Breakdown: {', '.join(f'{k}={v}' for k, v in stats.items() if v > 0)}")
 

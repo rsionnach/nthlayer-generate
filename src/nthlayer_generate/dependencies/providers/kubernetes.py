@@ -644,12 +644,25 @@ class KubernetesDepProvider(BaseDepProvider):
             )
 
     async def get_service_attributes(self, service: str) -> dict:
-        """Get service attributes from Kubernetes labels and annotations."""
+        """Get service attributes from Kubernetes labels and annotations.
+
+        Attributes are best-effort enrichment: a failure of the client or the
+        cluster is reported and what was found is returned. Anything else is
+        a bug and propagates (opensrm-9yjt).
+        """
         attributes: dict[str, Any] = {}
 
         try:
             core_api = self._get_core_api()
+        except KubernetesDepProviderError as e:
+            # Not installed, or no usable kubeconfig.
+            logger.warning("kubernetes_service_attributes_failed", service=service, error=str(e))
+            return attributes
 
+        from kubernetes.client.exceptions import ApiException
+        from urllib3.exceptions import HTTPError
+
+        try:
             if self.namespace:
                 svc_list = await self._run_sync(
                     core_api.list_namespaced_service,
@@ -680,8 +693,10 @@ class KubernetesDepProvider(BaseDepProvider):
 
                 attributes["namespace"] = svc.metadata.namespace
 
-        except Exception as e:
-            # Attributes are best-effort enrichment: report and return what was found.
+        except (ApiException, HTTPError) as e:
+            # ApiException: an error status from the API server (a 403 RBAC
+            # refusal). HTTPError: urllib3 could not reach it (MaxRetryError,
+            # ProtocolError, timeouts).
             logger.warning("kubernetes_service_attributes_failed", service=service, error=str(e))
 
         return attributes

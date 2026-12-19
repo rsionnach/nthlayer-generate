@@ -24,7 +24,8 @@ from __future__ import annotations
 
 import dataclasses
 import re
-import threading
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -96,13 +97,23 @@ def test_every_range_duration_becomes_the_window(query: str, expected: str) -> N
 
 @pytest.mark.parametrize("query", ["x[5m", "x[5m)", "x[5m "])
 def test_an_unclosed_bracket_is_left_as_written(query: str) -> None:
-    # No closing bracket: no range. Run apart, so a scan that never ends
-    # fails here instead of hanging the suite.
-    result: list[str] = []
-    worker = threading.Thread(target=lambda: result.append(_window_templated(query)), daemon=True)
-    worker.start()
-    worker.join(timeout=5)
-    assert result == [query]
+    # No closing bracket: no range. Run in a child process, so a scan that
+    # never ends fails here and is killed at the timeout. A thread could not
+    # be stopped: under such a mutant it kept growing its output until the
+    # machine ran out of memory (opensrm-d243).
+    code = (
+        "import sys\n"
+        "from nthlayer_generate.generators.sloth import _window_templated\n"
+        "sys.stdout.write(_window_templated(sys.argv[1]))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, query],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    assert done.stdout == query
 
 
 def _generate(
@@ -122,6 +133,7 @@ def _generate(
 # Every loadable corpus manifest that declares an SLO (generate refuses one
 # with none: "No SLOs found in manifest").
 WITH_SLOS = [(case_id, path) for case_id, path in LOADABLE if _load(path).slos]
+# The zero-collect guard: an empty list would parametrize no test, and pass.
 assert len(WITH_SLOS) > 30
 
 
@@ -158,6 +170,16 @@ resources:
 """
 
 
+def _with_query(manifest: ReliabilityManifest, slo_name: str, query: str) -> ReliabilityManifest:
+    """``manifest`` with one SLO's indicator query rewritten."""
+    slos = [
+        dataclasses.replace(s, indicator_query=query) if s.name == slo_name else s
+        for s in manifest.slos
+    ]
+    assert [s.name for s in slos if s.indicator_query == query] == [slo_name]
+    return dataclasses.replace(manifest, slos=slos)
+
+
 def test_an_slo_with_an_empty_error_query_is_left_out(tmp_path: Path) -> None:
     # A budgeted error_rate SLO with an indicator query reaches the generic
     # branch, which writes an empty error query: no window, so Sloth would
@@ -177,6 +199,7 @@ def test_an_slo_with_an_empty_error_query_is_left_out(tmp_path: Path) -> None:
             "slo": "error-rate",
             "manifest": manifest.name,
             "reason": "no_window_range",
+            "queries": ["error_query"],
         }
     ]
 
@@ -185,28 +208,22 @@ def test_an_slo_whose_total_query_has_no_range_is_left_out(tmp_path: Path) -> No
     # Sloth checks each query on its own (slo.go: error, then total). Good
     # over a recording-rule total: the error query (total minus good) holds
     # the good side's range, the total query holds none.
-    shipped = _load(SEARCH_API)
     query = 'sum(rate(http_requests_total{status="200"}[5m])) / job:http_requests:rate5m'
-    slos_in = [
-        dataclasses.replace(s, indicator_query=query) if s.name == "search-availability" else s
-        for s in shipped.slos
-    ]
-    slos, skips = _generate(dataclasses.replace(shipped, slos=slos_in), tmp_path)
+    manifest = _with_query(_load(SEARCH_API), "search-availability", query)
+    slos, skips = _generate(manifest, tmp_path)
     assert "search-availability" not in slos
-    assert [s["slo"] for s in skips if s["reason"] == "no_window_range"] == ["search-availability"]
+    assert [(s["slo"], s["queries"]) for s in skips if s["reason"] == "no_window_range"] == [
+        ("search-availability", ["total_query"])
+    ]
 
 
 def test_an_slo_whose_query_has_no_range_is_left_out(tmp_path: Path) -> None:
-    shipped = _load(SEARCH_API)
-    slos_in = [
-        dataclasses.replace(s, indicator_query="service:availability:ratio_rate5m")
-        if s.name == "search-availability"
-        else s
-        for s in shipped.slos
-    ]
-    manifest = dataclasses.replace(shipped, slos=slos_in)
+    query = "service:availability:ratio_rate5m"
+    manifest = _with_query(_load(SEARCH_API), "search-availability", query)
     slos, skips = _generate(manifest, tmp_path)
     assert "search-availability" not in slos
-    assert [s["slo"] for s in skips if s["reason"] == "no_window_range"] == ["search-availability"]
+    assert [(s["slo"], s["queries"]) for s in skips if s["reason"] == "no_window_range"] == [
+        ("search-availability", ["error_query", "total_query"])
+    ]
     # The other SLOs keep their templated queries.
     assert slos and all(W in q for events in slos.values() for q in events.values())

@@ -7,6 +7,7 @@ Generates Sloth specification YAML from NthLayer service definitions.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -106,12 +107,18 @@ def generate_sloth_from_manifest(
             events = sloth_slo["sli"]["events"]
             for key in ("error_query", "total_query"):
                 events[key] = _window_templated(events[key])
-            if not all(_WINDOW in events[key] for key in ("error_query", "total_query")):
+            unwindowed = [
+                key for key in ("error_query", "total_query") if _WINDOW not in events[key]
+            ]
+            if unwindowed:
+                # Name the query (or both) with no range, so the author knows
+                # which one to fix.
                 logger.warning(
                     "sloth_slo_skipped",
                     slo=slo.name,
                     manifest=manifest.name,
                     reason="no_window_range",
+                    queries=unwindowed,
                 )
                 continue
             slos.append(sloth_slo)
@@ -156,6 +163,10 @@ def _convert_slo_definition_to_sloth(
     """Convert SLODefinition to Sloth SLO format.
 
     Handles ${service} variable substitution in indicator queries.
+
+    Only for an SLO ``sloth_skip_reason`` passes: an SLO with neither its
+    own queries nor an indicator query gets its kind's canned series
+    (``_canned_events``), which exist only for the kinds that rule keeps.
 
     Args:
         slo: SLO definition from manifest
@@ -202,7 +213,13 @@ def _convert_slo_definition_to_sloth(
         sli = _canned_events(slo, manifest)
     else:
         sli = convert_indicator_to_sli(indicator)
-        if indicator_type == "availability" and _falls_back_to_numerator(query):
+        # convert_indicator_to_sli takes an availability query apart with
+        # _extract_error_query; _error_query_shape is the one reading of the
+        # query both use (opensrm-oybp). The availability test repeats that
+        # function's routing on purpose: it is public and returns only the
+        # events, and the warning needs the SLO and manifest named here.
+        shape = _error_query_shape(query)
+        if indicator_type == "availability" and shape in _NUMERATOR_SHAPES:
             # The error query is the query's numerator, not its bad events:
             # say so, naming the SLO, rather than ship a spec that burns its
             # budget. Only this path takes a query apart.
@@ -211,6 +228,7 @@ def _convert_slo_definition_to_sloth(
                 slo=slo.name,
                 manifest=manifest.name,
                 query=query,
+                hint=_NUMERATOR_HINTS[shape],
             )
 
     # Build alerting config
@@ -362,12 +380,12 @@ _OPERATOR_CHARS = frozenset("+-*%^<>=")
 _OPERATOR_WORDS = frozenset({"and", "or", "unless", "atan2"})
 
 
-def _top_level(query: str, *, brackets: bool = True) -> str:
+def _top_level(query: str, *, skip_bracketed: bool = True) -> str:
     """``query`` outside any parentheses, braces, brackets, quoted string
     or ``#`` comment: the text an operator binding the whole side sits in.
 
-    With ``brackets=False`` only strings and comments are left out: the
-    query's own code, label matchers included."""
+    With ``skip_bracketed=False`` only strings and comments are left out:
+    the query's own code, label matchers included."""
     out: list[str] = []
     depth = 0
     quote = ""
@@ -389,79 +407,12 @@ def _top_level(query: str, *, brackets: bool = True) -> str:
             quote = char
         elif char == "#":
             comment = True
-        elif brackets and char in "([{":
+        elif skip_bracketed and char in "([{":
             depth += 1
-        elif brackets and char in ")]}":
+        elif skip_bracketed and char in ")]}":
             depth -= 1
         elif depth == 0:
             out.append(char)
-    return "".join(out)
-
-
-# Sloth's per-window range variable. Sloth rejects an events query that does
-# not contain it (pkg/common/validation/slo.go, isValidSLIQueryTemplate, matched
-# by `{{ *\.window *}}`), and substitutes each SLI window for it when it builds
-# its multi-window, multi-burn-rate rules.
-_WINDOW = "{{.window}}"
-
-# PromQL duration units (Prometheus "Querying basics", Time durations).
-_DURATION_UNITS = ("ms", "s", "m", "h", "d", "w", "y")
-
-
-def _is_duration(text: str) -> bool:
-    """Whether ``text`` is a PromQL duration: one or more number-unit pairs,
-    largest unit first, such as ``5m``, ``1h30m`` or ``500ms``."""
-    if not text:
-        return False
-    i = 0
-    while i < len(text):
-        start = i
-        while i < len(text) and text[i].isdigit():
-            i += 1
-        if i == start:
-            return False
-        unit = next((u for u in _DURATION_UNITS if text.startswith(u, i)), None)
-        if unit is None:
-            return False
-        i += len(unit)
-    return True
-
-
-def _window_templated(query: str) -> str:
-    """``query`` with every range-vector duration (``[5m]``) as ``[{{.window}}]``.
-
-    Only a bracket outside any quoted string or ``#`` comment is a range;
-    one in a label value (``status=~"[45].."``) is text. A subquery range
-    (``[1h:5m]``) is not a range-vector duration and stays as written.
-    """
-    out: list[str] = []
-    quote = ""
-    comment = False
-    escaped = False
-    i = 0
-    while i < len(query):
-        char = query[i]
-        if comment:
-            comment = char != "\n"
-        elif quote:
-            if escaped:
-                escaped = False
-            elif char == "\\" and quote != "`":
-                escaped = True
-            elif char == quote:
-                quote = ""
-        elif char in "\"'`":
-            quote = char
-        elif char == "#":
-            comment = True
-        elif char == "[":
-            close = query.find("]", i)
-            if close != -1 and _is_duration(query[i + 1 : close].strip()):
-                out.append(f"[{_WINDOW}]")
-                i = close + 1
-                continue
-        out.append(char)
-        i += 1
     return "".join(out)
 
 
@@ -527,6 +478,76 @@ def sloth_skip_reason(slo: SLODefinition) -> str | None:
     return budget_skip_reason(slo)
 
 
+# Sloth's per-window range variable. Sloth rejects an events query that does
+# not contain it (pkg/common/validation/slo.go, isValidSLIQueryTemplate, matched
+# by `{{ *\.window *}}`), and substitutes each SLI window for it when it builds
+# its multi-window, multi-burn-rate rules.
+_WINDOW = "{{.window}}"
+
+# PromQL duration units (Prometheus "Querying basics", Time durations). The
+# order is load-bearing: _is_duration takes the first unit that matches, so
+# "ms" must come before "m" (or 500ms reads as 500m and a stray "s").
+_DURATION_UNITS = ("ms", "s", "m", "h", "d", "w", "y")
+
+
+def _is_duration(text: str) -> bool:
+    """Whether ``text`` is a PromQL duration: one or more number-unit pairs,
+    such as ``5m``, ``1h30m`` or ``500ms``. The order of the units is not
+    checked."""
+    if not text:
+        return False
+    i = 0
+    while i < len(text):
+        start = i
+        while i < len(text) and text[i].isdigit():
+            i += 1
+        if i == start:
+            return False
+        unit = next((u for u in _DURATION_UNITS if text.startswith(u, i)), None)
+        if unit is None:
+            return False
+        i += len(unit)
+    return True
+
+
+def _window_templated(query: str) -> str:
+    """``query`` with every range-vector duration (``[5m]``) as ``[{{.window}}]``.
+
+    Only a bracket outside any quoted string or ``#`` comment is a range;
+    one in a label value (``status=~"[45].."``) is text. A subquery range
+    (``[1h:5m]``) is not a range-vector duration and stays as written.
+    """
+    out: list[str] = []
+    quote = ""
+    comment = False
+    escaped = False
+    i = 0
+    while i < len(query):
+        char = query[i]
+        if comment:
+            comment = char != "\n"
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\" and quote != "`":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in "\"'`":
+            quote = char
+        elif char == "#":
+            comment = True
+        elif char == "[":
+            close = query.find("]", i)
+            if close != -1 and _is_duration(query[i + 1 : close].strip()):
+                out.append(f"[{_WINDOW}]")
+                i = close + 1
+                continue
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
 def _canned_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[str, Any]:
     """Sloth events from the series the recording rules read for this kind.
 
@@ -548,6 +569,63 @@ def _canned_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[st
     return {"events": {"error_query": f"({errors} or (0 * {total}))", "total_query": total}}
 
 
+class _ErrorQueryShape(Enum):
+    """How ``_extract_error_query`` reads an availability query.
+
+    The one classifier the extraction and the fallback warning share
+    (opensrm-oybp), so the two cannot disagree on a query.
+    """
+
+    EMPTY = "empty"
+    # A `code!~` matcher in the numerator's code: rewritten to `code=~`, the
+    # errors.
+    CODE_EXCLUSION = "code_exclusion"
+    # A `code!~` only in the total, a comment or a label value: the same
+    # rewrite runs, but it changes no matcher (at most a comment or a label
+    # value's text), so the numerator still selects the good events.
+    CODE_EXCLUSION_ELSEWHERE = "code_exclusion_elsewhere"
+    # One good vector over one total: total minus good (opensrm-2no9).
+    GOOD_OVER_TOTAL = "good_over_total"
+    # Anything else: the numerator.
+    NUMERATOR = "numerator"
+
+
+# The shapes whose error query is the numerator: for a good-over-total query
+# that is the good events, so Sloth would burn the whole budget.
+_NUMERATOR_SHAPES = frozenset(
+    {_ErrorQueryShape.CODE_EXCLUSION_ELSEWHERE, _ErrorQueryShape.NUMERATOR}
+)
+
+# What the author can change to clear the warning, by shape. A `code!~`
+# outside the numerator is read before the good-over-total split, so even
+# one vector over one vector stays a fallback until the matcher moves.
+_NUMERATOR_HINTS = {
+    _ErrorQueryShape.CODE_EXCLUSION_ELSEWHERE: (
+        "declare good and total queries, or put the code!~ matcher in the numerator"
+    ),
+    _ErrorQueryShape.NUMERATOR: (
+        "declare good and total queries, or write the indicator as one vector over one vector"
+    ),
+}
+
+
+def _error_query_shape(availability_query: str) -> _ErrorQueryShape:
+    """Which branch ``_extract_error_query`` takes for this query."""
+    if not availability_query:
+        return _ErrorQueryShape.EMPTY
+    parts = availability_query.split("/")
+    if "code!~" in availability_query:
+        # The rewrite reaches only the numerator, and only a matcher in its
+        # code is one (Prometheus "Querying basics", Comments, String
+        # literals).
+        if "code!~" in _top_level(parts[0], skip_bracketed=False):
+            return _ErrorQueryShape.CODE_EXCLUSION
+        return _ErrorQueryShape.CODE_EXCLUSION_ELSEWHERE
+    if _is_good_over_total(parts):
+        return _ErrorQueryShape.GOOD_OVER_TOTAL
+    return _ErrorQueryShape.NUMERATOR
+
+
 def _extract_error_query(availability_query: str) -> str:
     """
     Extract error query from availability query.
@@ -555,27 +633,28 @@ def _extract_error_query(availability_query: str) -> str:
     Input: sum(rate(http[code!~"5.."]])) / sum(rate(http))
     Output: sum(rate(http[code=~"5.."]))
 
-    A two-part good-over-total query whose sides are single vector
-    operands (no scalar, no operator outside parentheses): total minus
-    good. Anything else: the numerator, unchanged.
+    By ``_error_query_shape``: a query with ``code!~`` anywhere, its
+    numerator with each ``code!~`` turned to ``code=~``; a two-part
+    good-over-total query whose sides are single vector operands (no
+    scalar, no operator outside parentheses), total minus good; anything
+    else, the numerator as written.
     """
-    if not availability_query:
+    shape = _error_query_shape(availability_query)
+    if shape is _ErrorQueryShape.EMPTY:
         return ""
 
-    # For availability query, error is the complement
-    # This is a simplification - may need enhancement
     parts = availability_query.split("/")
-    if "code!~" in availability_query:
+    if shape in (_ErrorQueryShape.CODE_EXCLUSION, _ErrorQueryShape.CODE_EXCLUSION_ELSEWHERE):
         # Has error exclusion - convert to inclusion
         return parts[0].strip().replace("code!~", "code=~")
 
-    if _is_good_over_total(parts):
+    if shape is _ErrorQueryShape.GOOD_OVER_TOTAL:
         # Good over total: the bad events are total minus good. Returning the
         # numerator here made the good events Sloth's errors (opensrm-2no9).
         return _bad_events(_comment_safe(parts[0]), _comment_safe(parts[1]))
 
     # Not a two-part ratio of vectors: the numerator, as before opensrm-2no9.
-    # The caller warns about it (_falls_back_to_numerator, opensrm-7wzp).
+    # _convert_slo_definition_to_sloth warns about it (opensrm-7wzp).
     return parts[0].strip()
 
 
@@ -591,23 +670,6 @@ def _is_good_over_total(parts: list[str]) -> bool:
     return len(parts) == 2 and not any(
         _is_scalar(part) or _has_top_level_operator(part) for part in parts
     )
-
-
-def _falls_back_to_numerator(availability_query: str) -> bool:
-    """Whether ``_extract_error_query`` returns the numerator unchanged.
-
-    The numerator of a good-over-total query is the good events, so Sloth
-    would count every success as an error and burn the whole budget.
-    """
-    if not availability_query:
-        return False
-    parts = availability_query.split("/")
-    if "code!~" in availability_query:
-        # The `code!~` branch rewrites only the numerator: a `code!~` in the
-        # total alone leaves the good events as they were. Nor is one in a
-        # comment or a label value a matcher to turn into the errors.
-        return "code!~" not in _top_level(parts[0], brackets=False)
-    return not _is_good_over_total(parts)
 
 
 def _extract_total_query(availability_query: str) -> str:

@@ -25,13 +25,18 @@ import structlog
 from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 
-from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+from nthlayer_generate.generators.sloth import _extract_error_query, generate_sloth_from_manifest
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 SEARCH_API = EXAMPLES / "services" / "search-api.yaml"
 ADMIN_DASHBOARD = EXAMPLES / "services" / "admin-dashboard-api.yaml"
 WORKER = V2_EXAMPLES / "services" / "worker.yaml"
 EVENT = "sloth_error_query_is_the_numerator"
+
+ONE_OVER_ONE = (
+    "declare good and total queries, or write the indicator as one vector over one vector"
+)
+MOVE_THE_MATCHER = "declare good and total queries, or put the code!~ matcher in the numerator"
 
 GOOD = 'sum(rate(http_requests_total{service="search-api",status="200"}[5m]))'
 TOTAL = 'sum(rate(http_requests_total{service="search-api"}[5m]))'
@@ -104,6 +109,9 @@ def _fallback_events(manifest: ReliabilityManifest, out: Path) -> list[dict[str,
     ],
 )
 def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None:
+    # A `code!~` outside the numerator's code keeps the fallback even when the
+    # query is one vector over one vector, so the hint says to move it.
+    hint = MOVE_THE_MATCHER if "code!~" in query else ONE_OVER_ONE
     manifest = _with_query(_load(SEARCH_API), "search-availability", query)
     assert _fallback_events(manifest, tmp_path) == [
         {
@@ -112,8 +120,35 @@ def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None
             "slo": "search-availability",
             "manifest": "search-api",
             "query": query,
+            "hint": hint,
         }
     ]
+
+
+@pytest.mark.parametrize(
+    ("query", "error_query"),
+    [
+        # `code!~` only in the total: the numerator rewrite changes nothing.
+        (
+            'sum(rate(http_requests_total{code=~"2.."}[5m]))'
+            ' / sum(rate(http_requests_total{code!~"4.."}[5m]))',
+            'sum(rate(http_requests_total{code=~"2.."}[5m]))',
+        ),
+        # In the numerator's comment or label value it is rewritten anyway:
+        # the warning flags these, and the output stays as it was (the
+        # batch's byte-identical rule, opensrm-hqks).
+        (f"{GOOD}  # was code!~\n/ {TOTAL}", f"{GOOD}  # was code=~"),
+        (
+            f'sum(rate(http_requests_total{{note="code!~"}}[5m])) / {TOTAL}',
+            'sum(rate(http_requests_total{note="code=~"}[5m]))',
+        ),
+    ],
+    ids=["in-total", "in-numerator-comment", "in-numerator-label-value"],
+)
+def test_a_code_exclusion_outside_the_numerators_code_keeps_its_error_query(
+    query: str, error_query: str
+) -> None:
+    assert _extract_error_query(query) == error_query
 
 
 def test_a_good_over_total_split_is_not_warned(tmp_path: Path) -> None:

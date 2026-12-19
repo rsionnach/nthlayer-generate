@@ -49,7 +49,7 @@
   - `manifest_builder.py` — `build_recording_rules_from_manifest`: per-kind
     SLO ratios, and `slo:error_budget_remaining:ratio` for every availability,
     latency and error_rate SLO through one writer (`_error_budget_rules`), with
-    `_budget_skip_reason` refusing unusable objectives and guessed latency
+    `budget_skip_reason` refusing unusable objectives and guessed latency
     bounds. An SLO's own good/total queries are recorded as
     `slo:sli_good:rate` / `slo:sli_total:rate` and summed into `slo:sli:ratio`
     (opensrm-zo0o); a latency SLO with its own queries skips the canned
@@ -68,7 +68,12 @@
     plus the manifest's own judgment-threshold and SLO not-evaluable alerts
   - `judgment_threshold_alerts.py` — Breach and NotEvaluable alerts per declared
     judgment-threshold bound that has a recording rule (opensrm-wo62.2)
-  - `sloth.py` — Sloth SLO specification YAML generation
+  - `sloth.py` — Sloth SLO specification YAML generation. `sloth_skip_reason`
+    leaves out every SLO the recording rules give no budget, with a
+    `sloth_slo_skipped` warning; an SLO with neither its own queries nor an
+    indicator query gets its kind's canned series (`_canned_events`); a
+    converted SLO with a query that has no range to template is skipped as
+    `no_window_range`, naming the query
   - `docs.py` — Service README, ADR scaffold, and API documentation generation
   - `backstage.py` — Backstage entity JSON generation for service catalog
 - `domain/` — Core domain models

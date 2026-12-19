@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.10](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.9...v5.0.10) (2026-12-19)
+
+
+### Bug Fixes
+
+* report caught exceptions the code falls through on · opensrm-3eee ([9308319](https://github.com/rsionnach/nthlayer-generate/commit/930831929de37017155d7738576a6da28685accb))
+
 ## [5.0.9](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.8...v5.0.9) (2026-12-18)
 
 

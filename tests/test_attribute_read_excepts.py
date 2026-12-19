@@ -62,7 +62,7 @@ def _attribute_warnings(logs: list[dict]) -> list[tuple[str, str]]:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", sorted(PROMETHEUS_FAILURES))
+@pytest.mark.parametrize("failure", [name for name in PROMETHEUS_FAILURES])
 async def test_a_failed_prometheus_query_is_logged_and_empty(failure: str) -> None:
     provider = PrometheusDepProvider(url="http://prometheus:9090")
     with (

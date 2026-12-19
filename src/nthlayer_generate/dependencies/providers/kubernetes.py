@@ -118,7 +118,10 @@ class KubernetesDepProvider(BaseDepProvider):
                 AttributeError,
                 ValueError,
             ) as e:
-                raise KubernetesDepProviderError(f"Failed to load Kubernetes config: {e}") from e
+                source = self.kubeconfig or "the default kubeconfig"
+                raise KubernetesDepProviderError(
+                    f"Failed to load Kubernetes config from {source}: {type(e).__name__}: {e}"
+                ) from e
 
         self._api_client = client.ApiClient()
         self._initialized = True

@@ -3,17 +3,26 @@
 Each fixture is an error the installed dependency raises at that call:
 
 - Prometheus: the real ``_query`` runs against an ``httpx.MockTransport``.
-  A 5xx makes ``raise_for_status`` raise ``httpx.HTTPStatusError``, a refused
-  connection is ``httpx.ConnectError``, a body that is not JSON makes
-  ``Response.json`` raise ``json.JSONDecodeError``, and ``status: error`` is
-  ``PrometheusDepProviderError`` (``prometheus.py``, ``_query``).
-- Kubernetes: a kubeconfig that does not exist makes the real
-  ``_ensure_initialized`` raise ``KubernetesDepProviderError``, as does one that
-  is not YAML (``yaml.parser.ParserError``), is YAML of the wrong shape
-  (``TypeError``) or is a directory (``IsADirectoryError``), which the client
-  does not wrap; an unreachable
-  API server is urllib3's ``MaxRetryError`` (wrapping ``NewConnectionError``),
-  which is what the client's ``urllib3.PoolManager.request`` raises.
+  A 5xx makes ``raise_for_status`` raise ``httpx.HTTPStatusError``; a refused
+  connection is ``httpx.ConnectError``; a body that is not JSON makes
+  ``Response.json`` raise ``json.JSONDecodeError``; ``status: error``, and a
+  200 whose JSON is not an API object (``[]``, ``null``, a non-object
+  ``data``), are ``PrometheusDepProviderError`` (``prometheus.py``,
+  ``_query``). A URL httpx cannot parse raises ``httpx.InvalidURL``, which is
+  not an ``httpx.HTTPError``.
+- Kubernetes, loading the config: the real ``_ensure_initialized`` raises
+  ``KubernetesDepProviderError`` for a kubeconfig that does not exist, and for
+  each fault the client does not wrap in ``ConfigException``, each produced by
+  a real file: not YAML (``yaml.parser.ParserError``), YAML of the wrong shape
+  (``TypeError``), a ``context`` that is not a mapping (``AttributeError``),
+  certificate data that is not base64 (``binascii.Error``, a ``ValueError``),
+  a directory (``IsADirectoryError``).
+- Kubernetes, the API call: an unreachable API server is urllib3's
+  ``MaxRetryError`` (wrapping ``NewConnectionError``), what the client's
+  ``urllib3.PoolManager.request`` raises; a per-request credential refresh
+  fails with ``ConfigException`` (an exec plugin) or ``FileNotFoundError``
+  (an in-cluster token file that is gone). A 403 ``ApiException`` is pinned in
+  ``test_swallowed_exceptions_reported.py``.
 
 A ``TypeError`` stands for a programming error: it must propagate.
 """
@@ -70,6 +79,8 @@ def _attribute_warnings(logs: list[dict]) -> list[tuple[str, str]]:
     return [(e["event"], e["service"]) for e in logs if e["log_level"] == "warning"]
 
 
+# Iterated through a comprehension, not list(), so the parametrize source is
+# PROMETHEUS_FAILURES itself, the expression the len guard above checks.
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", [name for name in PROMETHEUS_FAILURES])
 async def test_a_failed_prometheus_query_is_logged_and_empty(failure: str) -> None:

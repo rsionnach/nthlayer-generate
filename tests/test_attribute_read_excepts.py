@@ -9,8 +9,9 @@ Each fixture is an error the installed dependency raises at that call:
   ``PrometheusDepProviderError`` (``prometheus.py``, ``_query``).
 - Kubernetes: a kubeconfig that does not exist makes the real
   ``_ensure_initialized`` raise ``KubernetesDepProviderError``, as does one that
-  is not YAML (``yaml.parser.ParserError``) or is a directory
-  (``IsADirectoryError``), which the client does not wrap; an unreachable
+  is not YAML (``yaml.parser.ParserError``), is YAML of the wrong shape
+  (``TypeError``) or is a directory (``IsADirectoryError``), which the client
+  does not wrap; an unreachable
   API server is urllib3's ``MaxRetryError`` (wrapping ``NewConnectionError``),
   which is what the client's ``urllib3.PoolManager.request`` raises.
 
@@ -125,15 +126,23 @@ async def test_a_kubernetes_client_that_cannot_load_its_config_is_logged() -> No
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("kind", ["not-yaml", "a-directory"])
-async def test_a_kubeconfig_that_cannot_be_loaded_is_logged(tmp_path, kind: str) -> None:
-    # Not YAML: load_kube_config raises yaml.parser.ParserError. A directory:
-    # it raises IsADirectoryError. The client wraps neither in ConfigException.
-    if kind == "not-yaml":
+@pytest.mark.parametrize(
+    "body",
+    [
+        "clusters: [ - bad: {",  # not YAML: yaml.parser.ParserError
+        "just a string",  # TypeError: 'str' object does not support item assignment
+        "- a\n- list\n",  # TypeError: list indices must be integers or slices
+        "clusters: 5\n",  # TypeError: 'int' object is not iterable
+        None,  # the path is a directory: IsADirectoryError
+    ],
+)
+async def test_a_kubeconfig_that_cannot_be_loaded_is_logged(tmp_path, body: str | None) -> None:
+    # What load_kube_config raises for each; the client wraps none of them in
+    # ConfigException.
+    kubeconfig = tmp_path
+    if body is not None:
         kubeconfig = tmp_path / "kubeconfig"
-        kubeconfig.write_text("clusters: [ - bad: {", encoding="utf-8")
-    else:
-        kubeconfig = tmp_path
+        kubeconfig.write_text(body, encoding="utf-8")
     provider = KubernetesDepProvider(kubeconfig=str(kubeconfig))
     with capture_logs() as logs:
         assert await provider.get_service_attributes("payment-api") == {}

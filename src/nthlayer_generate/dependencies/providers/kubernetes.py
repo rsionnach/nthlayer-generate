@@ -103,10 +103,21 @@ class KubernetesDepProvider(BaseDepProvider):
                     config_file=self.kubeconfig,
                     context=self.context,
                 )
-            # A kubeconfig that is not YAML raises yaml.YAMLError, and one that
-            # cannot be read (a directory, no permission) OSError; neither is
-            # wrapped in ConfigException by the client (opensrm-7tnc).
-            except (config.ConfigException, yaml.YAMLError, OSError) as e:
+            # The client wraps few kubeconfig faults in ConfigException: one that
+            # is not YAML raises yaml.YAMLError, one that cannot be read (a
+            # directory, no permission) OSError, and YAML of the wrong shape (a
+            # bare string, a list, `clusters: 5`) TypeError, KeyError,
+            # AttributeError or ValueError. This call only reads the operator's
+            # file, so each is a config fault, not a bug here (opensrm-7tnc).
+            except (
+                config.ConfigException,
+                yaml.YAMLError,
+                OSError,
+                TypeError,
+                KeyError,
+                AttributeError,
+                ValueError,
+            ) as e:
                 raise KubernetesDepProviderError(f"Failed to load Kubernetes config: {e}") from e
 
         self._api_client = client.ApiClient()

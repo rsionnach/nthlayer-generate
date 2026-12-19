@@ -14,6 +14,8 @@ declares two classical SLOs (availability, latency) and two judgment SLOs
 
 from __future__ import annotations
 
+import dataclasses
+
 from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import load_manifest
 
@@ -42,3 +44,16 @@ def test_judgment_slos_get_no_budget_and_no_rules() -> None:
     assert budgeted == classical
     assert result.budgets_evaluated == 2
     assert not any(e.slo_id.removeprefix(f"{manifest.name}-") in judgment for e in result.events)
+
+
+def test_a_manifest_of_judgment_slos_only_gets_no_budget_and_no_error() -> None:
+    # As a manifest of custom SLOs only (opensrm-onc6): nothing to budget is
+    # not an error; "No SLOs defined" means the manifest declares none.
+    full = load_manifest(FULL, suppress_deprecation_warning=True)
+    manifest = dataclasses.replace(full, slos=[s for s in full.slos if s.is_judgment_slo()])
+    assert len(manifest.slos) == 2
+
+    result = AlertPipeline(dry_run=True).evaluate_service(manifest, simulate_burn_pct=90)
+
+    assert (result.budgets, result.events, result.errors) == ([], [], [])
+    assert result.rules_evaluated == 0

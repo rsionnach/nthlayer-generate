@@ -253,7 +253,8 @@ def _readme_slos_section(manifest: ReliabilityManifest) -> str:
     lines.append("| Name | Target | Window | Type |")
     lines.append("| ---- | ------ | ------ | ---- |")
     for slo in manifest.slos:
-        slo_type = slo.slo_type or "-"
+        # A judgment SLO's slo_type is its indicator's shape (opensrm-l6tx).
+        slo_type = slo.judgment_type or slo.slo_type or "-"
         lines.append(f"| {slo.name} | {slo.target} | {slo.window} | {slo_type} |")
     return "\n".join(lines)
 

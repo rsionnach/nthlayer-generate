@@ -112,6 +112,10 @@ def test_a_fallback_is_warned_naming_the_slo(query: str, tmp_path: Path) -> None
             "slo": "search-availability",
             "manifest": "search-api",
             "query": query,
+            "hint": (
+                "declare good and total queries, or write the indicator"
+                " as one vector over one vector"
+            ),
         }
     ]
 

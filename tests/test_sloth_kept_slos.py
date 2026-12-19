@@ -109,9 +109,9 @@ def test_slos_without_a_budget_are_left_out_with_a_warning(
     path: Path, kept: set[str], skipped: dict[str, str], tmp_path: Path
 ) -> None:
     manifest = _load(path)
-    names, events = _generate(manifest, tmp_path)
+    names, warnings = _generate(manifest, tmp_path)
     assert names == kept
-    assert events == [
+    assert warnings == [
         {
             "event": EVENT,
             "log_level": "warning",

@@ -120,7 +120,11 @@ class AlertPipeline:
         # An SLO with no rule family (custom, freshness, lag) has no error
         # budget to evaluate rules against, so it gets no default rules and
         # an explicit rule that names it is not evaluated (opensrm-onc6).
-        budgeted = [s for s in manifest.slos if slo_kind(s) is not None]
+        # Nor does a judgment SLO: common types it availability, but its SLI
+        # is a decision rate with a maximum, which the recording rules and
+        # measure leave out of the budget path too (opensrm-krwu, as
+        # opensrm-wdhy did for simulate).
+        budgeted = [s for s in manifest.get_standard_slos() if slo_kind(s) is not None]
         unbudgeted = {s.name for s in manifest.slos} - {s.name for s in budgeted}
         effective_rules = [
             r

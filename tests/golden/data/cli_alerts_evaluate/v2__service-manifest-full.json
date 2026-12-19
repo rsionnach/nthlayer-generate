@@ -48,60 +48,14 @@
           "slo_id": "payment-service-payment-latency-p99",
           "status": "healthy",
           "updated_at": "<masked>"
-        },
-        {
-          "budget": {
-            "burned_minutes": 0.0,
-            "percent_consumed": 0.0,
-            "percent_remaining": 100.0,
-            "remaining_minutes": 504.00000000000045,
-            "total_minutes": 504.00000000000045
-          },
-          "burn_rate": 0.0,
-          "burn_sources": {
-            "deployments": 0.0,
-            "incidents": 0.0,
-            "slo_breaches": 0.0
-          },
-          "period": {
-            "end": "<masked>",
-            "start": "<masked>"
-          },
-          "service": "payment-service",
-          "slo_id": "payment-service-payment-service-reversal_rate",
-          "status": "healthy",
-          "updated_at": "<masked>"
-        },
-        {
-          "budget": {
-            "burned_minutes": 0.0,
-            "percent_consumed": 0.0,
-            "percent_remaining": 100.0,
-            "remaining_minutes": 864.0000000000008,
-            "total_minutes": 864.0000000000008
-          },
-          "burn_rate": 0.0,
-          "burn_sources": {
-            "deployments": 0.0,
-            "incidents": 0.0,
-            "slo_breaches": 0.0
-          },
-          "period": {
-            "end": "<masked>",
-            "start": "<masked>"
-          },
-          "service": "payment-service",
-          "slo_id": "payment-service-payment-service-hcf",
-          "status": "healthy",
-          "updated_at": "<masked>"
         }
       ],
-      "budgets_evaluated": 4,
+      "budgets_evaluated": 2,
       "errors": [],
       "events": [],
       "explanations": [],
       "notifications_sent": 0,
-      "rules_evaluated": 16,
+      "rules_evaluated": 8,
       "service": "payment-service"
     }
   ],

@@ -1,5 +1,5 @@
 {
-  "alerts_triggered": 4,
+  "alerts_triggered": 2,
   "budgets": [
     {
       "budget": {
@@ -46,55 +46,9 @@
       "slo_id": "payment-service-payment-latency-p99",
       "status": "warning",
       "updated_at": "<masked>"
-    },
-    {
-      "budget": {
-        "burned_minutes": 252.00000000000023,
-        "percent_consumed": 50.0,
-        "percent_remaining": 50.0,
-        "remaining_minutes": 252.00000000000023,
-        "total_minutes": 504.00000000000045
-      },
-      "burn_rate": 1.0,
-      "burn_sources": {
-        "deployments": 0.0,
-        "incidents": 0.0,
-        "slo_breaches": 0.0
-      },
-      "period": {
-        "end": "<masked>",
-        "start": "<masked>"
-      },
-      "service": "payment-service",
-      "slo_id": "payment-service-payment-service-reversal_rate",
-      "status": "warning",
-      "updated_at": "<masked>"
-    },
-    {
-      "budget": {
-        "burned_minutes": 432.0000000000004,
-        "percent_consumed": 50.0,
-        "percent_remaining": 50.0,
-        "remaining_minutes": 432.0000000000004,
-        "total_minutes": 864.0000000000008
-      },
-      "burn_rate": 1.0,
-      "burn_sources": {
-        "deployments": 0.0,
-        "incidents": 0.0,
-        "slo_breaches": 0.0
-      },
-      "period": {
-        "end": "<masked>",
-        "start": "<masked>"
-      },
-      "service": "payment-service",
-      "slo_id": "payment-service-payment-service-hcf",
-      "status": "warning",
-      "updated_at": "<masked>"
     }
   ],
-  "budgets_evaluated": 4,
+  "budgets_evaluated": 2,
   "errors": [],
   "events": [
     {
@@ -130,44 +84,10 @@
       "slo_id": "payment-service-payment-latency-p99",
       "title": "Error Budget Alert: payment-service",
       "triggered_at": "<masked>"
-    },
-    {
-      "details": {
-        "budget_consumed_percent": 50.0,
-        "burned_minutes": 252.00000000000023,
-        "remaining_minutes": 252.00000000000023,
-        "status": "warning",
-        "threshold_percent": 50.0
-      },
-      "id": "<masked>",
-      "message": "⚠️ *Error Budget Alert*\n\n*Service:* `payment-service`\n*SLO:* `payment-service-payment-service-reversal_rate`\n*Consumed:* 50.0% (threshold: 50%)\n*Remaining:* 252.0 minutes\n*Status:* WARNING\n\nℹ️ Budget threshold exceeded. Monitor closely.\n",
-      "rule_id": "payment-service-payment-service-reversal_rate-budget-warning",
-      "service": "payment-service",
-      "severity": "warning",
-      "slo_id": "payment-service-payment-service-reversal_rate",
-      "title": "Error Budget Alert: payment-service",
-      "triggered_at": "<masked>"
-    },
-    {
-      "details": {
-        "budget_consumed_percent": 50.0,
-        "burned_minutes": 432.0000000000004,
-        "remaining_minutes": 432.0000000000004,
-        "status": "warning",
-        "threshold_percent": 50.0
-      },
-      "id": "<masked>",
-      "message": "⚠️ *Error Budget Alert*\n\n*Service:* `payment-service`\n*SLO:* `payment-service-payment-service-hcf`\n*Consumed:* 50.0% (threshold: 50%)\n*Remaining:* 432.0 minutes\n*Status:* WARNING\n\nℹ️ Budget threshold exceeded. Monitor closely.\n",
-      "rule_id": "payment-service-payment-service-hcf-budget-warning",
-      "service": "payment-service",
-      "severity": "warning",
-      "slo_id": "payment-service-payment-service-hcf",
-      "title": "Error Budget Alert: payment-service",
-      "triggered_at": "<masked>"
     }
   ],
   "explanations": [],
   "notifications_sent": 0,
-  "rules_evaluated": 16,
+  "rules_evaluated": 8,
   "service": "payment-service"
 }

@@ -374,10 +374,17 @@ class PrometheusDepProvider(BaseDepProvider):
                     for key, value in metric.items():
                         if key not in ["__name__", "service"] and value:
                             attributes[key] = value
-        except (httpx.HTTPError, json.JSONDecodeError, PrometheusDepProviderError) as e:
+        except (
+            httpx.HTTPError,
+            httpx.InvalidURL,
+            json.JSONDecodeError,
+            PrometheusDepProviderError,
+        ) as e:
             # What _query raises: httpx.HTTPError for a transport failure or an
-            # error status (raise_for_status), JSONDecodeError for a body that
-            # is not JSON, PrometheusDepProviderError for status != success.
+            # error status (raise_for_status), httpx.InvalidURL (not an
+            # HTTPError) for a configured URL httpx cannot parse, JSONDecodeError
+            # for a body that is not JSON, PrometheusDepProviderError for
+            # status != success.
             logger.warning("prometheus_service_attributes_failed", service=service, error=str(e))
 
         return attributes

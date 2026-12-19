@@ -81,6 +81,15 @@ async def test_a_failed_prometheus_query_is_logged_and_empty(failure: str) -> No
 
 
 @pytest.mark.asyncio
+async def test_a_prometheus_url_httpx_cannot_parse_is_logged() -> None:
+    # httpx raises InvalidURL ("Invalid port: ':1'"), which is not an HTTPError.
+    provider = PrometheusDepProvider(url="http://[::1")
+    with capture_logs() as logs:
+        assert await provider.get_service_attributes("payment-api") == {}
+    assert _attribute_warnings(logs) == [("prometheus_service_attributes_failed", "payment-api")]
+
+
+@pytest.mark.asyncio
 async def test_a_successful_prometheus_query_still_reads_the_labels() -> None:
     body = {
         "status": "success",

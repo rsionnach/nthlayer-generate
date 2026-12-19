@@ -18,6 +18,7 @@ from functools import partial
 from typing import Any
 
 import structlog
+import yaml
 
 from nthlayer_generate.core.errors import ProviderError
 from nthlayer_generate.dependencies.models import DependencyType, DiscoveredDependency
@@ -102,8 +103,25 @@ class KubernetesDepProvider(BaseDepProvider):
                     config_file=self.kubeconfig,
                     context=self.context,
                 )
-            except config.ConfigException as e:
-                raise KubernetesDepProviderError(f"Failed to load Kubernetes config: {e}") from e
+            # The client wraps few kubeconfig faults in ConfigException. Each of
+            # these was raised by the installed client for a real kubeconfig:
+            # not YAML, yaml.YAMLError; unreadable (a directory), OSError; a
+            # bare string, a list or `clusters: 5`, TypeError; a `context` that
+            # is not a mapping, AttributeError; certificate-authority-data that
+            # is not base64, binascii.Error (a ValueError). This call only reads
+            # the operator's file, so each is a config fault (opensrm-7tnc).
+            except (
+                config.ConfigException,
+                yaml.YAMLError,
+                OSError,
+                TypeError,
+                AttributeError,
+                ValueError,
+            ) as e:
+                source = self.kubeconfig or "the default kubeconfig"
+                raise KubernetesDepProviderError(
+                    f"Failed to load Kubernetes config from {source}: {type(e).__name__}: {e}"
+                ) from e
 
         self._api_client = client.ApiClient()
         self._initialized = True
@@ -644,12 +662,26 @@ class KubernetesDepProvider(BaseDepProvider):
             )
 
     async def get_service_attributes(self, service: str) -> dict:
-        """Get service attributes from Kubernetes labels and annotations."""
+        """Get service attributes from Kubernetes labels and annotations.
+
+        Attributes are best-effort enrichment: a failure of the client or the
+        cluster is reported and what was found is returned. Anything else is
+        a bug and propagates (opensrm-9yjt).
+        """
         attributes: dict[str, Any] = {}
 
         try:
             core_api = self._get_core_api()
+        except KubernetesDepProviderError as e:
+            # Not installed, or no usable kubeconfig.
+            logger.warning("kubernetes_service_attributes_failed", service=service, error=str(e))
+            return attributes
 
+        from kubernetes.client.exceptions import ApiException
+        from kubernetes.config import ConfigException
+        from urllib3.exceptions import HTTPError
+
+        try:
             if self.namespace:
                 svc_list = await self._run_sync(
                     core_api.list_namespaced_service,
@@ -680,8 +712,12 @@ class KubernetesDepProvider(BaseDepProvider):
 
                 attributes["namespace"] = svc.metadata.namespace
 
-        except Exception as e:
-            # Attributes are best-effort enrichment: report and return what was found.
+        except (ApiException, HTTPError, ConfigException, OSError) as e:
+            # ApiException: an error status from the API server (a 403 RBAC
+            # refusal). HTTPError: urllib3 could not reach it (MaxRetryError,
+            # ProtocolError, timeouts). ConfigException, OSError: the client
+            # refreshes credentials per request, and an exec-plugin refresh or
+            # an in-cluster token file (empty, missing) fails with these.
             logger.warning("kubernetes_service_attributes_failed", service=service, error=str(e))
 
         return attributes

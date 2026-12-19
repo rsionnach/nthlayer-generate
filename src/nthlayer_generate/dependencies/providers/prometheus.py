@@ -10,6 +10,7 @@ Discovers service dependencies from Prometheus metrics including:
 
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -157,6 +158,10 @@ class PrometheusDepProvider(BaseDepProvider):
             response.raise_for_status()
             result = response.json()
 
+        # A proxy or a wrong endpoint can answer 200 with JSON of another shape
+        # ([] or null, or a non-object data): report it as a failed query.
+        if not isinstance(result, dict) or not isinstance(result.get("data", {}), dict):
+            raise PrometheusDepProviderError("Prometheus query failed: not an API response")
         if result.get("status") != "success":
             raise PrometheusDepProviderError(
                 f"Prometheus query failed: {result.get('error', 'Unknown')}"
@@ -354,7 +359,12 @@ class PrometheusDepProvider(BaseDepProvider):
             )
 
     async def get_service_attributes(self, service: str) -> dict:
-        """Get service attributes from Prometheus labels."""
+        """Get service attributes from Prometheus labels.
+
+        Attributes are best-effort enrichment: a failed query is reported and
+        what was found is returned. Anything else is a bug and propagates
+        (opensrm-9yjt).
+        """
         attributes: dict[str, Any] = {}
 
         # Query for service info metrics
@@ -368,8 +378,17 @@ class PrometheusDepProvider(BaseDepProvider):
                     for key, value in metric.items():
                         if key not in ["__name__", "service"] and value:
                             attributes[key] = value
-        except Exception as e:
-            # Attributes are best-effort enrichment: report and return what was found.
+        except (
+            httpx.HTTPError,
+            httpx.InvalidURL,
+            json.JSONDecodeError,
+            PrometheusDepProviderError,
+        ) as e:
+            # What _query raises: httpx.HTTPError for a transport failure or an
+            # error status (raise_for_status), httpx.InvalidURL (not an
+            # HTTPError) for a configured URL httpx cannot parse, JSONDecodeError
+            # for a body that is not JSON, PrometheusDepProviderError for
+            # status != success.
             logger.warning("prometheus_service_attributes_failed", service=service, error=str(e))
 
         return attributes

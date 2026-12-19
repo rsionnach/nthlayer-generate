@@ -403,7 +403,7 @@ class TestAlertRuleStorage:
     def test_init_empty(self):
         """Test storage initializes empty."""
         storage = AlertRuleStorage()
-        assert storage._rules == {}
+        assert storage.get_all_rules() == {}
 
     def test_add_rule(self, threshold_rule):
         """Test adding a rule."""

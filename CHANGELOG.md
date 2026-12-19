@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.0.13](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.12...v5.0.13) (2026-12-19)
+
+
+### Code Refactoring
+
+* advisory notes folded in · opensrm-hqks ([17c7423](https://github.com/rsionnach/nthlayer-generate/commit/17c742373d47dd4c488339d7f0229bfe8800febc))
+* one error-query classifier, sloth tidy-ups · opensrm-hqks ([53a80d3](https://github.com/rsionnach/nthlayer-generate/commit/53a80d3e59fcd0a397c96139529302db42af57c5))
+
 ## [5.0.12](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.11...v5.0.12) (2026-12-19)
 
 

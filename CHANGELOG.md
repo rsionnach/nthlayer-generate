@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.14](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.13...v5.0.14) (2026-12-19)
+
+
+### Bug Fixes
+
+* alert pipeline leaves judgment SLOs out (opensrm-krwu) ([cea5536](https://github.com/rsionnach/nthlayer-generate/commit/cea55362ba91cd6339ec1212a4eae732b200e0a3))
+
+
+### Documentation
+
+* alerts evaluate says which SLOs get a budget (opensrm-krwu) ([50da24d](https://github.com/rsionnach/nthlayer-generate/commit/50da24deb610c541628174e300be783d1e7488a0))
+
 ## [5.0.13](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.12...v5.0.13) (2026-12-19)
 
 

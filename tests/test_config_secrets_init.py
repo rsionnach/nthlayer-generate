@@ -267,11 +267,17 @@ class TestFileSecretBackend:
 class TestSecretResolver:
     """Tests for SecretResolver."""
 
-    def test_init_with_default_config(self):
-        """Initializes with default config."""
+    def test_init_with_default_config(self, tmp_path, monkeypatch):
+        """Initializes with default config: env and file backends both answer."""
+        monkeypatch.setenv("HOME", str(tmp_path))  # default credentials file is under ~
+        (tmp_path / ".nthlayer").mkdir()
+        (tmp_path / ".nthlayer" / "credentials.yaml").write_text(
+            "grafana:\n  api_key: from-file\n", encoding="utf-8"
+        )
+        monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "from-env")
         resolver = SecretResolver()
-        assert SecretBackend.ENV in resolver._backends
-        assert SecretBackend.FILE in resolver._backends
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.ENV) == "from-env"
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.FILE) == "from-file"
 
     def test_init_with_custom_config(self, tmp_path):
         """Initializes with custom config."""
@@ -428,7 +434,7 @@ class TestSecretResolver:
             with pytest.raises(SecretBackendUnavailableError):
                 SecretResolver(config)
 
-    def test_non_strict_mode_falls_back(self):
+    def test_non_strict_mode_falls_back(self, monkeypatch):
         """Falls back silently in non-strict mode."""
         config = SecretConfig(
             backend=SecretBackend.VAULT,
@@ -442,7 +448,8 @@ class TestSecretResolver:
             resolver = SecretResolver(config)
 
         # Should not raise, and should have fallback backends
-        assert SecretBackend.ENV in resolver._backends
+        monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "from-env")
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.ENV) == "from-env"
 
 
 class TestLoadCloudBackend:
@@ -580,12 +587,13 @@ class TestSecretResolverCloudBackends:
         )
 
         mock_backend = MagicMock()
+        mock_backend.get_secret.return_value = "from-vault"
         with patch(
             "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
         ):
             resolver = SecretResolver(config)
 
-        assert SecretBackend.VAULT in resolver._backends
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.VAULT) == "from-vault"
 
     def test_init_with_aws_config(self, monkeypatch):
         """Initializes AWS backend when configured."""
@@ -595,12 +603,13 @@ class TestSecretResolverCloudBackends:
         )
 
         mock_backend = MagicMock()
+        mock_backend.get_secret.return_value = "from-aws"
         with patch(
             "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
         ):
             resolver = SecretResolver(config)
 
-        assert SecretBackend.AWS in resolver._backends
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.AWS) == "from-aws"
 
     def test_init_with_azure_config(self):
         """Initializes Azure backend when configured."""
@@ -609,12 +618,13 @@ class TestSecretResolverCloudBackends:
         )
 
         mock_backend = MagicMock()
+        mock_backend.get_secret.return_value = "from-azure"
         with patch(
             "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
         ):
             resolver = SecretResolver(config)
 
-        assert SecretBackend.AZURE in resolver._backends
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.AZURE) == "from-azure"
 
     def test_init_with_gcp_config(self):
         """Initializes GCP backend when configured."""
@@ -623,12 +633,13 @@ class TestSecretResolverCloudBackends:
         )
 
         mock_backend = MagicMock()
+        mock_backend.get_secret.return_value = "from-gcp"
         with patch(
             "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
         ):
             resolver = SecretResolver(config)
 
-        assert SecretBackend.GCP in resolver._backends
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.GCP) == "from-gcp"
 
     def test_init_with_doppler_token(self, monkeypatch):
         """Initializes Doppler backend when token set."""
@@ -636,12 +647,13 @@ class TestSecretResolverCloudBackends:
         config = SecretConfig()
 
         mock_backend = MagicMock()
+        mock_backend.get_secret.return_value = "from-doppler"
         with patch(
             "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
         ):
             resolver = SecretResolver(config)
 
-        assert SecretBackend.DOPPLER in resolver._backends
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.DOPPLER) == "from-doppler"
 
     def test_init_with_doppler_project(self, monkeypatch):
         """Initializes Doppler backend when project configured."""
@@ -651,12 +663,13 @@ class TestSecretResolverCloudBackends:
         )
 
         mock_backend = MagicMock()
+        mock_backend.get_secret.return_value = "from-doppler"
         with patch(
             "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
         ):
             resolver = SecretResolver(config)
 
-        assert SecretBackend.DOPPLER in resolver._backends
+        assert resolver.resolve("grafana/api_key", backend=SecretBackend.DOPPLER) == "from-doppler"
 
 
 class TestSecretResolverEdgeCases:

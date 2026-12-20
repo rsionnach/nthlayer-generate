@@ -8,31 +8,6 @@
           "name": "checkout-env-vars_slo_metrics",
           "rules": [
             {
-              "expr": "sum(increase(http_requests_total{service=\"checkout-env-vars\"}[30d]))",
-              "labels": {
-                "service": "checkout-env-vars",
-                "slo": "availability-prod"
-              },
-              "record": "slo:requests_total:30d"
-            },
-            {
-              "expr": "(sum(increase(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"checkout-env-vars\"}[30d]))))",
-              "labels": {
-                "service": "checkout-env-vars",
-                "slo": "availability-prod"
-              },
-              "record": "slo:requests_success:30d"
-            },
-            {
-              "expr": "slo:requests_success:30d{service=\"checkout-env-vars\",slo=\"availability-prod\"} / (slo:requests_total:30d{service=\"checkout-env-vars\",slo=\"availability-prod\"} > 0)",
-              "labels": {
-                "objective": "99.99",
-                "service": "checkout-env-vars",
-                "slo": "availability-prod"
-              },
-              "record": "slo:availability:ratio"
-            },
-            {
               "expr": "(sum(sum(rate(http_requests_total{service=\"checkout-env-vars\",status!~\"5..\"}[5m]))\n) or (0 * sum(sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))\n)))",
               "labels": {
                 "service": "checkout-env-vars",
@@ -183,8 +158,8 @@
     "",
     "Building recording rules...",
     "  Groups: 2",
-    "  Rules: 18",
-    "  • checkout-env-vars_slo_metrics: 14 rules (interval: 30s)",
+    "  Rules: 15",
+    "  • checkout-env-vars_slo_metrics: 11 rules (interval: 30s)",
     "  • checkout-env-vars_health_metrics: 4 rules (interval: 30s)",
     "",
     "Writing recording rules to <tmp>/out/recording-rules.yaml...",

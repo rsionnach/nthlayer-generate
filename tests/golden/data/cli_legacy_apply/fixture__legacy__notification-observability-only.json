@@ -223,31 +223,6 @@
           "name": "notification-observability-only_slo_metrics",
           "rules": [
             {
-              "expr": "sum(increase(http_requests_total{service=\"notification-observability-only\"}[30d]))",
-              "labels": {
-                "service": "notification-observability-only",
-                "slo": "delivery-success"
-              },
-              "record": "slo:requests_total:30d"
-            },
-            {
-              "expr": "(sum(increase(http_requests_total{service=\"notification-observability-only\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"notification-observability-only\"}[30d]))))",
-              "labels": {
-                "service": "notification-observability-only",
-                "slo": "delivery-success"
-              },
-              "record": "slo:requests_success:30d"
-            },
-            {
-              "expr": "slo:requests_success:30d{service=\"notification-observability-only\",slo=\"delivery-success\"} / (slo:requests_total:30d{service=\"notification-observability-only\",slo=\"delivery-success\"} > 0)",
-              "labels": {
-                "objective": "99.5",
-                "service": "notification-observability-only",
-                "slo": "delivery-success"
-              },
-              "record": "slo:availability:ratio"
-            },
-            {
               "expr": "(sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[5m]))\n) or (0 * sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[5m]))\n)))",
               "labels": {
                 "service": "notification-observability-only",
@@ -367,12 +342,12 @@
     "resources_created": {
       "backstage": 1,
       "dashboard": 1,
-      "recording-rules": 11,
+      "recording-rules": 8,
       "slos": 1
     },
     "service_name": "notification-observability-only",
     "success": true,
-    "total_resources": 14
+    "total_resources": 11
   },
   "preamble": [],
   "stray": []

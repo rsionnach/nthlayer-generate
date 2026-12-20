@@ -108,9 +108,9 @@ nthlayer generate-recording-rules services/api.yaml --env prod
 | `service:http_request_duration_seconds:p50` | p50 latency | Performance baseline |
 | `service:http_request_duration_seconds:p95` | p95 latency | Performance monitoring |
 | `service:http_request_duration_seconds:p99` | p99 latency | SLO calculation |
-| `slo:availability:ratio` | Good fraction over the SLO window | Availability SLO |
-| `slo:latency:ratio` | Fraction under the latency bound | Latency SLO |
-| `slo:error_rate:ratio` | Failed fraction | Error-rate SLO |
+| `slo:availability:ratio` | Good fraction over the SLO window | Availability SLO without its own queries |
+| `slo:latency:ratio` | Fraction under the latency bound | Latency SLO without its own queries |
+| `slo:error_rate:ratio` | Failed fraction | Error-rate SLO without its own queries |
 | `slo:sli_good:rate`, `slo:sli_total:rate` | The SLO's own good/total queries, as written | SLOs that declare their own queries |
 | `slo:sli:ratio` | Own good/total summed over the SLO window | SLOs that declare their own queries |
 | `slo:error_budget_remaining:ratio` | Budget remaining, labelled `service`, `slo`, `objective` | One per availability, latency and error_rate SLO; see the README's upgrade note for when a budget is skipped |

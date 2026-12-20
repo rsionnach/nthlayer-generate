@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 import yaml
+from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import ReliabilityManifest, duration_seconds, load_manifest
 from nthlayer_common.manifest.parser.v2 import parse_opensrm_v2
 
@@ -27,10 +28,8 @@ from nthlayer_generate.recording_rules.manifest_builder import (
 )
 from nthlayer_generate.recording_rules.models import create_rule_groups
 
-# parents: [0]=tests/ [1]=nthlayer-generate/ [2]=<ecosystem>/
 REPO = Path(__file__).resolve().parents[1]
-OPENSRM = Path(__file__).resolve().parents[2] / "opensrm"
-V2_EXAMPLES = OPENSRM / "spec" / "v2" / "examples"
+# V2_EXAMPLES, in the sibling opensrm checkout, comes from golden._corpus.
 THRESHOLDS = V2_EXAMPLES / "judgment-thresholds"
 
 AI_GATE = REPO / "examples" / "opensrm" / "ai-gate.reliability.yaml"
@@ -191,9 +190,10 @@ def test_judgment_slo_dispatches_on_judgment_type_not_name():
     service = document["spec"]["service"]
     assert name != judgment_type, "fixture no longer exercises a free-form name"
 
-    # The fragment is a JudgmentSLO document; splice it into a minimal v2
-    # envelope, as nthlayer-common's test_judgment_targets_against_spec_examples
-    # does. The envelope is scaffolding; name and type come from the file.
+    # The fragment is a standalone JudgmentSLO document; a minimal v2
+    # envelope lists it by $ref, which keeps its metadata.name (CORE §5.1;
+    # nthlayer-common 6.0.0 refuses it embedded, opensrm-wb6v). The envelope
+    # is scaffolding; name and type come from the file.
     envelope = {
         "apiVersion": "opensrm.nthlayer.io/v2",
         "kind": "ServiceManifest",
@@ -201,10 +201,10 @@ def test_judgment_slo_dispatches_on_judgment_type_not_name():
         "spec": {
             "owner": {"group": "group:default/t"},
             "service": {"name": service, "type": "ai-gate"},
-            "judgment_slo": [{"metadata": document["metadata"], "spec": document["spec"]}],
+            "judgment_slo": [{"$ref": REVERSAL_RATE_SLO.name}],
         },
     }
-    manifest = parse_opensrm_v2(envelope, base_dir=None)
+    manifest = parse_opensrm_v2(envelope, base_dir=REVERSAL_RATE_SLO.parent)
     assert [s.name for s in manifest.slos] == [name]
 
     rules = _by_record(_judgment_rules(manifest))

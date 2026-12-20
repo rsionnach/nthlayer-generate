@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.15](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.14...v5.0.15) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** release with the nthlayer-common 6.0.0 floor · opensrm-wb6v.6 ([bb94e04](https://github.com/rsionnach/nthlayer-generate/commit/bb94e0418f74633c333fa6def7e0d771508bc130))
+
+
+### Documentation
+
+* fold advisory notes into the floor comments · opensrm-wb6v.6 ([87da70b](https://github.com/rsionnach/nthlayer-generate/commit/87da70be714bdd115444a7f66472c9dd1205938b))
+
 ## [5.0.14](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.13...v5.0.14) (2026-12-19)
 
 

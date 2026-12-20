@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.0.16](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.15...v5.0.16) (2026-12-20)
+
+
+### Bug Fixes
+
+* skip canned availability/error_rate rules beside own queries (opensrm-x9cl) ([25127d0](https://github.com/rsionnach/nthlayer-generate/commit/25127d0fc4b362f35d694d318005574a3ee1438d))
+
+
+### Code Refactoring
+
+* fold in advisory notes (opensrm-x9cl) ([a5394b2](https://github.com/rsionnach/nthlayer-generate/commit/a5394b292036c5770e29d3132913ea55cc015aa9))
+
+
+### Documentation
+
+* README notes canned series gone for own-query SLOs (opensrm-x9cl) ([ca73348](https://github.com/rsionnach/nthlayer-generate/commit/ca73348a9c847c5edeed05cec155b4188f957193))
+
 ## [5.0.15](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.14...v5.0.15) (2026-12-20)
 
 

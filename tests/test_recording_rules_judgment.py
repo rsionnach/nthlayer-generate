@@ -28,8 +28,8 @@ from nthlayer_generate.recording_rules.manifest_builder import (
 )
 from nthlayer_generate.recording_rules.models import create_rule_groups
 
-# The sibling opensrm checkout is located once, in golden._corpus.
 REPO = Path(__file__).resolve().parents[1]
+# V2_EXAMPLES, in the sibling opensrm checkout, comes from golden._corpus.
 THRESHOLDS = V2_EXAMPLES / "judgment-thresholds"
 
 AI_GATE = REPO / "examples" / "opensrm" / "ai-gate.reliability.yaml"

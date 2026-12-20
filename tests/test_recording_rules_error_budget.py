@@ -181,20 +181,23 @@ _V2_THROUGHPUT = """\
 """
 
 
-# Every rule a kind's canned path writes for a 30d window (manifest_builder's
-# _build_availability_rules / _build_error_rate_rules), budget aside.
-_CANNED_RECORDS = {
-    "availability": (
-        "slo:requests_total:30d",
-        "slo:requests_success:30d",
-        "slo:availability:ratio",
-    ),
-    "error_rate": (
-        "slo:error_requests_total:30d",
-        "slo:error_requests_failed:30d",
-        "slo:error_rate:ratio",
-    ),
-}
+def _canned_records(kind: str, window: str) -> set[str]:
+    """Every rule a kind's canned path writes (manifest_builder's
+    _build_availability_rules / _build_error_rate_rules), budget aside. The
+    count records carry the SLO's window in their name."""
+    return {
+        "availability": {
+            f"slo:requests_total:{window}",
+            f"slo:requests_success:{window}",
+            "slo:availability:ratio",
+        },
+        "error_rate": {
+            f"slo:error_requests_total:{window}",
+            f"slo:error_requests_failed:{window}",
+            "slo:error_rate:ratio",
+        },
+    }[kind]
+
 
 # _V2_ERROR_RATE's shape for availability: no indicator, the kind by name.
 _V2_CANNED_AVAILABILITY_REF = _V2_ERROR_RATE.replace(
@@ -297,7 +300,8 @@ def test_own_queries_win_over_the_canned_availability_budget():
     manifest = _load(SERVICES / "checkout-service.yaml")
     records = {r.record for r in _rules(manifest) if r.labels.get("slo") == "availability"}
     assert {"slo:sli_good:rate", "slo:sli_total:rate", "slo:sli:ratio"} <= records
-    assert not records & set(_CANNED_RECORDS["availability"]), records
+    (slo,) = (s for s in manifest.slos if s.name == "availability")
+    assert not records & _canned_records("availability", slo.window), records
     (budget,) = _budgets(manifest)["availability"]
     assert "slo:sli:ratio" in budget.expr
     assert "slo:availability:ratio" not in budget.expr
@@ -319,7 +323,8 @@ def test_own_queries_replace_the_canned_error_rate_rules(tmp_path: Path):
     assert slo.slo_type == "error_rate"
     records = {r.record for r in _rules(manifest) if r.labels.get("slo") == "checkout-error-rate"}
     assert {"slo:sli_good:rate", "slo:sli_total:rate", "slo:sli:ratio"} <= records
-    assert not records & set(_CANNED_RECORDS["error_rate"]), records
+    assert slo.window == "28d"
+    assert not records & _canned_records("error_rate", slo.window), records
     (budget,) = _budgets(manifest)["checkout-error-rate"]
     assert budget.expr == _budget_expr(
         _sel("slo:sli:ratio", "checkout-api", "checkout-error-rate"), 99.95
@@ -332,8 +337,10 @@ def test_own_queries_replace_the_canned_error_rate_rules(tmp_path: Path):
 )
 def test_canned_rules_are_kept_without_own_queries(tmp_path: Path, fixture: str, kind: str):
     # The control: the same kinds without own queries still get every canned rule.
-    records = {r.record for r in _rules(_v2(tmp_path, fixture))}
-    assert set(_CANNED_RECORDS[kind]) <= records, records
+    manifest = _v2(tmp_path, fixture)
+    (slo,) = manifest.slos
+    records = {r.record for r in _rules(manifest)}
+    assert _canned_records(kind, slo.window) <= records, records
 
 
 def test_openslo_bad_over_total_records_total_minus_bad(tmp_path: Path):

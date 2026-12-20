@@ -101,9 +101,7 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # calibration and feedback-latency names from THRESHOLD_SERIES.
 # Recording-rule OUTPUT names (``ai_gate:...``, ``service:ai_gate_...``) are
 # unchanged (opensrm-fyxh).
-CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"][
-    "maximum_expected_calibration_error"
-].metric
+CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric
 CALIBRATION_BRIER_SERIES = THRESHOLD_SERIES["calibration"]["maximum_brier_score"].metric
 FEEDBACK_LATENCY_SERIES = THRESHOLD_SERIES["feedback_latency"]["maximum_p50"].metric
 # high_confidence_failure still reads the pre-A1 counter with its
@@ -188,10 +186,12 @@ class ManifestRecordingRuleBuilder:
     def _build_standard_slo_rules(self, slo: SLODefinition) -> list[RecordingRule]:
         """Build recording rules for a standard SLO, dispatched on its kind.
 
-        Availability, latency and error_rate get one error budget: from the
-        SLO's own queries if it has them (ruling Z3), else from the kind's
-        canned good ratio, and then only the canned rules are written.
-        Throughput, freshness, lag and custom get no budget (ruling D5).
+        Availability, latency and error_rate get one error budget. With its
+        own queries, an SLO's budget reads them (ruling Z3) and none of its
+        kind's canned rules are written (opensrm-lkfh, opensrm-x9cl).
+        Without them, the kind's canned rules are written, with a budget over
+        its canned good ratio. Throughput, freshness, lag and custom get no
+        budget (ruling D5).
         """
         rules: list[RecordingRule] = []
         service = self.manifest.name
@@ -213,7 +213,7 @@ class ManifestRecordingRuleBuilder:
         if kind == "throughput":
             # Ruling D5: not a request ratio, so no budget (opensrm-vcxm).
             return self._build_throughput_rules(service, slo_name, slo)
-        if kind not in ("availability", "latency", "error_rate"):
+        if kind not in CANNED_RATIO_RECORDS:
             # freshness, lag, custom: no rules and no budget (D5).
             return rules
 

@@ -200,7 +200,7 @@ def _canned_records(kind: str, window: str) -> set[str]:
 
 
 # _V2_ERROR_RATE's shape for availability: no indicator, the kind by name.
-_V2_CANNED_AVAILABILITY_REF = _V2_ERROR_RATE.replace(
+_V2_AVAILABILITY_BY_NAME = _V2_ERROR_RATE.replace(
     "checkout-error-rate", "checkout-availability"
 ).replace("do not error", "succeed")
 
@@ -333,7 +333,7 @@ def test_own_queries_replace_the_canned_error_rate_rules(tmp_path: Path):
 
 @pytest.mark.parametrize(
     ("fixture", "kind"),
-    [(_V2_CANNED_AVAILABILITY_REF, "availability"), (_V2_ERROR_RATE, "error_rate")],
+    [(_V2_AVAILABILITY_BY_NAME, "availability"), (_V2_ERROR_RATE, "error_rate")],
 )
 def test_canned_rules_are_kept_without_own_queries(tmp_path: Path, fixture: str, kind: str):
     # The control: the same kinds without own queries still get every canned rule.

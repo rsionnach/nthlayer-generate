@@ -101,7 +101,9 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # calibration and feedback-latency names from THRESHOLD_SERIES.
 # Recording-rule OUTPUT names (``ai_gate:...``, ``service:ai_gate_...``) are
 # unchanged (opensrm-fyxh).
-CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric
+CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"][
+    "maximum_expected_calibration_error"
+].metric
 CALIBRATION_BRIER_SERIES = THRESHOLD_SERIES["calibration"]["maximum_brier_score"].metric
 FEEDBACK_LATENCY_SERIES = THRESHOLD_SERIES["feedback_latency"]["maximum_p50"].metric
 # high_confidence_failure still reads the pre-A1 counter with its
@@ -186,10 +188,10 @@ class ManifestRecordingRuleBuilder:
     def _build_standard_slo_rules(self, slo: SLODefinition) -> list[RecordingRule]:
         """Build recording rules for a standard SLO, dispatched on its kind.
 
-        Availability, latency and error_rate get their canned rules and one
-        error budget: from the SLO's own queries if it has them (ruling Z3),
-        else from the kind's canned good ratio. Throughput, freshness, lag
-        and custom get no budget (ruling D5).
+        Availability, latency and error_rate get one error budget: from the
+        SLO's own queries if it has them (ruling Z3), else from the kind's
+        canned good ratio, and then only the canned rules are written.
+        Throughput, freshness, lag and custom get no budget (ruling D5).
         """
         rules: list[RecordingRule] = []
         service = self.manifest.name
@@ -198,38 +200,33 @@ class ManifestRecordingRuleBuilder:
         kind = slo_kind(slo)
 
         # Ruling Z3 (opensrm-zo0o): an SLO with its own good/total queries
-        # gets its budget from them, whatever its request-ratio kind; the
-        # kind's canned rules are still written, for dashboards, but without
-        # a budget, so no SLO has two. Latency is the exception
-        # (opensrm-lkfh, Rob 2026-12-18): its canned ratio counts requests
-        # under a threshold the good query already holds, so only the
-        # percentile records (no bound; workers' correlate reads p99) are
-        # written, and the bound is declared once.
+        # gets its budget from them, whatever its request-ratio kind. Its
+        # kind's canned rules are NOT written (opensrm-lkfh for latency, Rob
+        # 2026-12-18; opensrm-x9cl for availability and error_rate, Rob
+        # 2026-12-20): they count http_requests_total{service}, not the
+        # author's metric, and nothing reads them -- the budget and the
+        # not-evaluable alert read OWN_QUERY_RATIO_RECORD. Latency keeps
+        # only its percentile records (no bound; workers' correlate reads
+        # p99).
         own_queries = has_own_queries(slo)
-        canned_budget = not own_queries
 
-        if kind == "availability":
-            rules.extend(
-                self._build_availability_rules(service, slo_name, slo, with_budget=canned_budget)
-            )
-        elif kind == "latency":
-            if own_queries:
-                rules.extend(_latency_percentile_rules(service, slo_name))
-            else:
-                rules.extend(self._build_latency_rules(service, slo_name, slo))
-        elif kind == "error_rate":
-            rules.extend(
-                self._build_error_rate_rules(service, slo_name, slo, with_budget=canned_budget)
-            )
-        elif kind == "throughput":
+        if kind == "throughput":
             # Ruling D5: not a request ratio, so no budget (opensrm-vcxm).
             return self._build_throughput_rules(service, slo_name, slo)
-        else:
+        if kind not in ("availability", "latency", "error_rate"):
             # freshness, lag, custom: no rules and no budget (D5).
             return rules
 
         if own_queries:
+            if kind == "latency":
+                rules.extend(_latency_percentile_rules(service, slo_name))
             rules.extend(self._build_own_query_rules(service, slo_name, slo))
+        elif kind == "availability":
+            rules.extend(self._build_availability_rules(service, slo_name, slo))
+        elif kind == "latency":
+            rules.extend(self._build_latency_rules(service, slo_name, slo))
+        else:
+            rules.extend(self._build_error_rate_rules(service, slo_name, slo))
 
         return rules
 
@@ -292,7 +289,7 @@ class ManifestRecordingRuleBuilder:
         return f"sum({self._substitute(query or '')}\n)"
 
     def _build_availability_rules(
-        self, service: str, slo_name: str, slo: SLODefinition, *, with_budget: bool
+        self, service: str, slo_name: str, slo: SLODefinition
     ) -> list[RecordingRule]:
         """Build recording rules for availability SLO."""
         objective = slo.target
@@ -343,14 +340,13 @@ class ManifestRecordingRuleBuilder:
             )
         )
 
-        if with_budget:
-            rules.extend(
-                _error_budget_rules(
-                    service,
-                    slo,
-                    _slo_selector(CANNED_RATIO_RECORDS["availability"], service, slo_name),
-                )
+        rules.extend(
+            _error_budget_rules(
+                service,
+                slo,
+                _slo_selector(CANNED_RATIO_RECORDS["availability"], service, slo_name),
             )
+        )
 
         return rules
 
@@ -434,7 +430,7 @@ class ManifestRecordingRuleBuilder:
         return rules
 
     def _build_error_rate_rules(
-        self, service: str, slo_name: str, slo: SLODefinition, *, with_budget: bool
+        self, service: str, slo_name: str, slo: SLODefinition
     ) -> list[RecordingRule]:
         """Build recording rules for error rate SLO."""
         objective = slo.target
@@ -486,14 +482,13 @@ class ManifestRecordingRuleBuilder:
         )
 
         # slo:error_rate:ratio is the BAD fraction; good is its complement.
-        if with_budget:
-            rules.extend(
-                _error_budget_rules(
-                    service,
-                    slo,
-                    f"(1 - {_slo_selector(CANNED_RATIO_RECORDS['error_rate'], service, slo_name)})",
-                )
+        rules.extend(
+            _error_budget_rules(
+                service,
+                slo,
+                f"(1 - {_slo_selector(CANNED_RATIO_RECORDS['error_rate'], service, slo_name)})",
             )
+        )
 
         return rules
 

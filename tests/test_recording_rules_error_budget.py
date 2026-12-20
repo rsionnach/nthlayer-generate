@@ -181,6 +181,27 @@ _V2_THROUGHPUT = """\
 """
 
 
+# Every rule a kind's canned path writes for a 30d window (manifest_builder's
+# _build_availability_rules / _build_error_rate_rules), budget aside.
+_CANNED_RECORDS = {
+    "availability": (
+        "slo:requests_total:30d",
+        "slo:requests_success:30d",
+        "slo:availability:ratio",
+    ),
+    "error_rate": (
+        "slo:error_requests_total:30d",
+        "slo:error_requests_failed:30d",
+        "slo:error_rate:ratio",
+    ),
+}
+
+# _V2_ERROR_RATE's shape for availability: no indicator, the kind by name.
+_V2_CANNED_AVAILABILITY_REF = _V2_ERROR_RATE.replace(
+    "checkout-error-rate", "checkout-availability"
+).replace("do not error", "succeed")
+
+
 def _v2(tmp_path: Path, *slos: str) -> ReliabilityManifest:
     path = tmp_path / "checkout-api.yaml"
     path.write_text(_V2_ENVELOPE.format(slos="".join(slos)))
@@ -269,14 +290,50 @@ def test_legacy_success_ratio_is_recorded_as_is():
 
 
 def test_own_queries_win_over_the_canned_availability_budget():
-    # checkout-service's availability SLO carries a success_ratio; its canned
-    # dashboard rules stay, but the budget reads its own queries.
+    # checkout-service's availability SLO carries a success_ratio, so its
+    # budget reads its own queries. opensrm-x9cl (Rob, 2026-12-20): the canned
+    # availability rules, which count http_requests_total{service} rather
+    # than the author's metric and which nothing reads, are not written.
     manifest = _load(SERVICES / "checkout-service.yaml")
     records = {r.record for r in _rules(manifest) if r.labels.get("slo") == "availability"}
-    assert "slo:availability:ratio" in records
+    assert {"slo:sli_good:rate", "slo:sli_total:rate", "slo:sli:ratio"} <= records
+    assert not records & set(_CANNED_RECORDS["availability"]), records
     (budget,) = _budgets(manifest)["availability"]
     assert "slo:sli:ratio" in budget.expr
     assert "slo:availability:ratio" not in budget.expr
+
+
+# The bad/total availability SLO above as an error_rate SLO: the indicator's
+# name is what the v2 parser reads as the SLO's type. The OpenSLO shape is
+# unchanged (ratio-metric-v1.md: "{bad, total}").
+_V2_BAD_TOTAL_ERROR_RATE = _V2_BAD_TOTAL_AVAILABILITY.replace(
+    "name: checkout-availability", "name: checkout-error-rate"
+).replace("            name: availability\n", "            name: error-rate\n")
+
+
+def test_own_queries_replace_the_canned_error_rate_rules(tmp_path: Path):
+    # opensrm-x9cl: as for availability, an error_rate SLO with its own
+    # queries gets its budget from them and no canned error_rate rules.
+    manifest = _v2(tmp_path, _V2_BAD_TOTAL_ERROR_RATE)
+    (slo,) = manifest.slos
+    assert slo.slo_type == "error_rate"
+    records = {r.record for r in _rules(manifest) if r.labels.get("slo") == "checkout-error-rate"}
+    assert {"slo:sli_good:rate", "slo:sli_total:rate", "slo:sli:ratio"} <= records
+    assert not records & set(_CANNED_RECORDS["error_rate"]), records
+    (budget,) = _budgets(manifest)["checkout-error-rate"]
+    assert budget.expr == _budget_expr(
+        _sel("slo:sli:ratio", "checkout-api", "checkout-error-rate"), 99.95
+    )
+
+
+@pytest.mark.parametrize(
+    ("fixture", "kind"),
+    [(_V2_CANNED_AVAILABILITY_REF, "availability"), (_V2_ERROR_RATE, "error_rate")],
+)
+def test_canned_rules_are_kept_without_own_queries(tmp_path: Path, fixture: str, kind: str):
+    # The control: the same kinds without own queries still get every canned rule.
+    records = {r.record for r in _rules(_v2(tmp_path, fixture))}
+    assert set(_CANNED_RECORDS[kind]) <= records, records
 
 
 def test_openslo_bad_over_total_records_total_minus_bad(tmp_path: Path):

@@ -106,8 +106,9 @@ dependencies = [
     # 5.24.0 (opensrm-90xp): the outcomes judgment ratio (incorrect over
     # correct-or-incorrect nthlayer_outcomes_total) is in the judgment ratio
     # contract, which the outcomes recording rules record.
-    # 6.0.0 (opensrm-wb6v.6): an embedded kind: JudgmentSLO item is refused
-    # (opensrm-wb6v); the installed sibling (rule 10).
+    # 6.0.0 (opensrm-wb6v.6) is the floor as the installed sibling (rule 10)
+    # only; it refuses an embedded kind: JudgmentSLO item (opensrm-wb6v), which
+    # nothing here builds and the migrator never writes.
     "nthlayer-common>=6.0.0,<7.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",

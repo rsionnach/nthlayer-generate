@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 import yaml
+from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import ReliabilityManifest, duration_seconds, load_manifest
 from nthlayer_common.manifest.parser.v2 import parse_opensrm_v2
 
@@ -27,10 +28,8 @@ from nthlayer_generate.recording_rules.manifest_builder import (
 )
 from nthlayer_generate.recording_rules.models import create_rule_groups
 
-# parents: [0]=tests/ [1]=nthlayer-generate/ [2]=<ecosystem>/
+# The sibling opensrm checkout is located once, in golden._corpus.
 REPO = Path(__file__).resolve().parents[1]
-OPENSRM = Path(__file__).resolve().parents[2] / "opensrm"
-V2_EXAMPLES = OPENSRM / "spec" / "v2" / "examples"
 THRESHOLDS = V2_EXAMPLES / "judgment-thresholds"
 
 AI_GATE = REPO / "examples" / "opensrm" / "ai-gate.reliability.yaml"

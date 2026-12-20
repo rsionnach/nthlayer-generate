@@ -307,7 +307,12 @@ Latency budgets come from `slo:latency:ratio`, and error_rate budgets from
 `1 - slo:error_rate:ratio`. A latency SLO with its own queries gets neither
 `slo:latency:ratio` nor `slo:latency_requests_fast`/`_total:30d`: its budget
 reads `slo:sli:ratio`, and only the p50/p95/p99 percentile records are kept
-(opensrm-lkfh).
+(opensrm-lkfh). Availability and error_rate SLOs with their own queries
+likewise get none of their canned series: no `slo:availability:ratio`,
+`slo:requests_total`/`_success:<window>`, `slo:error_rate:ratio` or
+`slo:error_requests_total`/`_failed:<window>` (opensrm-x9cl). Those counted
+`http_requests_total{service}`, not the SLO's own metric; a panel or alert
+you wrote against them for such an SLO should read `slo:sli:ratio` instead.
 
 **Budget values change for SLOs with their own queries.** Their budget is now
 computed from `slo:sli:ratio`, not from the canned `http_requests_total`

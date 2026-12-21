@@ -5,7 +5,7 @@
 
 ### ⚠ BREAKING CHANGES
 
-* each case above used to print a warning and exit 0. A pipeline that relied on that now fails; drop the flag (or the --only type) that asks for what cannot happen.
+* `apply` exits 1 when anything it was asked to do did not happen: a generator that fails, an `--only` type the manifest does not produce, a metric-discovery error, or a `--push-grafana`, `--push-ruler` or `--lint` that could not run. These used to print a warning and exit 0. A pipeline that relied on that now fails; drop the flag (or the `--only` type) that asks for what cannot happen.
 
 ### Features
 

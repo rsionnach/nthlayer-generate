@@ -20,9 +20,11 @@ from nthlayer_common.manifest import load_manifest
 from rich.table import Table
 
 from nthlayer_generate.cli.ux import console, error, header
+from nthlayer_generate.dependencies.providers.backstage import BackstageDepProvider
 from nthlayer_generate.identity.ownership import (
     OwnershipAttribution,
     OwnershipResolver,
+    OwnershipSignal,
     OwnershipSource,
     create_demo_attribution,
 )
@@ -83,8 +85,11 @@ def ownership_command(
     # which common now requires, so this restores the contract, not output.
     declared_owner = manifest.ownership.email if manifest.ownership else None
 
-    # Create resolver and add providers
+    # Create resolver and add providers. Backstage and Kubernetes read the
+    # dependency providers generate owns; nthlayer-common cannot import them,
+    # so they are passed in as dep_provider (opensrm-tyid, opensrm-y7u9).
     resolver = OwnershipResolver()
+    backstage_deps: BackstageDepProvider | None = None
 
     # Add Backstage provider
     bs_url = backstage_url or os.environ.get("NTHLAYER_BACKSTAGE_URL")
@@ -93,11 +98,10 @@ def ownership_command(
             BackstageOwnershipProvider,
         )
 
+        bs_token = os.environ.get("NTHLAYER_BACKSTAGE_TOKEN")
+        backstage_deps = BackstageDepProvider(url=bs_url, token=bs_token)
         resolver.add_provider(
-            BackstageOwnershipProvider(
-                url=bs_url,
-                token=os.environ.get("NTHLAYER_BACKSTAGE_TOKEN"),
-            )
+            BackstageOwnershipProvider(url=bs_url, token=bs_token, dep_provider=backstage_deps)
         )
 
     # Add PagerDuty provider
@@ -113,19 +117,23 @@ def ownership_command(
             )
         )
 
-    # Add Kubernetes provider (if available)
-    try:
+    # Add Kubernetes provider, when a namespace is named. Like Backstage (a
+    # URL) and PagerDuty (a token), it is opt-in: without a cluster to ask,
+    # it would only log a failed lookup on every run (opensrm-y7u9).
+    k8s_ns = k8s_namespace or os.environ.get("NTHLAYER_K8S_NAMESPACE")
+    if k8s_ns:
+        # Imported here, unlike Backstage's: it is only needed when a namespace
+        # is named (its kubernetes client is the optional [kubernetes] extra).
+        from nthlayer_generate.dependencies.providers.kubernetes import KubernetesDepProvider
         from nthlayer_generate.identity.ownership_providers.kubernetes import (
             KubernetesOwnershipProvider,
         )
 
         resolver.add_provider(
             KubernetesOwnershipProvider(
-                namespace=k8s_namespace or os.environ.get("NTHLAYER_K8S_NAMESPACE"),
+                namespace=k8s_ns, dep_provider=KubernetesDepProvider(namespace=k8s_ns)
             )
         )
-    except ImportError:
-        pass  # intentionally ignored: the kubernetes extra is optional; resolve without it
 
     # Add CODEOWNERS provider
     from nthlayer_generate.identity.ownership_providers.codeowners import CODEOWNERSProvider
@@ -137,14 +145,21 @@ def ownership_command(
     )
 
     # Resolve ownership
-    try:
-        attribution = asyncio.run(
-            resolver.resolve(
+    async def _resolve() -> OwnershipAttribution:
+        try:
+            return await resolver.resolve(
                 service=service_name,
                 declared_owner=declared_owner,
                 declared_team=declared_team,
             )
-        )
+        finally:
+            if backstage_deps is not None:
+                # _close is BackstageDepProvider's own (generate's), and the
+                # one call that releases its httpx client.
+                await backstage_deps._close()
+
+    try:
+        attribution = asyncio.run(_resolve())
     except Exception as e:
         error(f"Ownership resolution failed: {e}")
         return 2
@@ -170,6 +185,28 @@ def _confidence_bar(confidence: float) -> str:
     return "[green]" + "█" * filled + "[/][dim]" + "░" * empty + "[/]"
 
 
+def _signal_details(signal: OwnershipSignal) -> str:
+    """The Details column for one signal, from its metadata."""
+    details = ""
+    if signal.source == OwnershipSource.DECLARED:
+        details = f"service.yaml ({signal.metadata.get('field', 'team')})"
+    elif signal.source == OwnershipSource.PAGERDUTY:
+        policy = signal.metadata.get("escalation_policy", "")
+        details = f"via {policy}" if policy else "escalation policy"
+    elif signal.source == OwnershipSource.BACKSTAGE:
+        details = "catalog owner"
+    elif signal.source == OwnershipSource.CODEOWNERS:
+        file = signal.metadata.get("file", "CODEOWNERS")
+        details = file
+    elif signal.source == OwnershipSource.KUBERNETES:
+        # e.g. "owner=payments": the attribute the dependency provider
+        # resolved from the Service's labels or annotations (nthlayer-common
+        # 6.1.1). The demo attribution still writes the older "label" key.
+        attribute = signal.metadata.get("attribute") or signal.metadata.get("label", "")
+        details = f"label: {attribute}" if attribute else "labels"
+    return details
+
+
 def _print_ownership_table(attribution: OwnershipAttribution) -> None:
     """Print ownership as formatted output."""
     console.print()
@@ -192,21 +229,7 @@ def _print_ownership_table(attribution: OwnershipAttribution) -> None:
         # Source styling
         source_name = signal.source.value
 
-        # Details from metadata
-        details = ""
-        if signal.source == OwnershipSource.DECLARED:
-            details = f"service.yaml ({signal.metadata.get('field', 'team')})"
-        elif signal.source == OwnershipSource.PAGERDUTY:
-            policy = signal.metadata.get("escalation_policy", "")
-            details = f"via {policy}" if policy else "escalation policy"
-        elif signal.source == OwnershipSource.BACKSTAGE:
-            details = "catalog owner"
-        elif signal.source == OwnershipSource.CODEOWNERS:
-            file = signal.metadata.get("file", "CODEOWNERS")
-            details = file
-        elif signal.source == OwnershipSource.KUBERNETES:
-            label = signal.metadata.get("label") or signal.metadata.get("annotation", "")
-            details = f"label: {label}" if label else "labels"
+        details = _signal_details(signal)
 
         table.add_row(
             source_name,
@@ -285,7 +308,10 @@ def register_ownership_parser(subparsers: argparse._SubParsersAction) -> None:
         "--k8s-namespace",
         "--namespace",
         dest="k8s_namespace",
-        help="Kubernetes namespace to search",
+        help=(
+            "Kubernetes namespace to search (or set NTHLAYER_K8S_NAMESPACE); "
+            "Kubernetes is queried only when one is named"
+        ),
     )
     parser.add_argument(
         "--codeowners-root",

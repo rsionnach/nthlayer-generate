@@ -196,9 +196,10 @@ def _signal_details(signal: OwnershipSignal) -> str:
         details = file
     elif signal.source == OwnershipSource.KUBERNETES:
         # e.g. "owner=payments": the attribute the dependency provider
-        # resolved from the Service's labels or annotations.
-        attribute = signal.metadata.get("attribute", "")
-        details = attribute or "labels"
+        # resolved from the Service's labels or annotations (nthlayer-common
+        # 6.1.1). The demo attribution still writes the older "label" key.
+        attribute = signal.metadata.get("attribute") or signal.metadata.get("label", "")
+        details = f"label: {attribute}" if attribute else "labels"
     return details
 
 

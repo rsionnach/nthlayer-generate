@@ -255,4 +255,4 @@ async def test_the_details_column_shows_the_kubernetes_attribute():
     signal = await KubernetesOwnershipProvider(dep_provider=_Deps()).get_owner("checkout-api")
 
     assert signal is not None
-    assert cli._signal_details(signal) == "team=core"
+    assert cli._signal_details(signal) == "label: team=core"

@@ -6,6 +6,7 @@ Uses conftest when available, falls back to native validation.
 
 from pathlib import Path
 
+import yaml
 from rich.markup import escape
 
 from nthlayer_generate.cli.ux import console, error, header, success, warning
@@ -45,28 +46,36 @@ def validate_spec_command(
         console.print("[muted]Validator:[/muted] native (install conftest for full OPA support)")
 
     if policy_dir:
+        if not Path(policy_dir).is_dir():
+            # A policy directory that is not there would leave conftest
+            # unused and every file checked natively, silently (fail-closed).
+            error(f"Policy directory not found: {policy_dir}")
+            return 2
         console.print(f"[muted]Policy dir:[/muted] {policy_dir}")
     console.print()
 
-    # Collect files to validate
-    if path.is_dir():
-        files = list(path.glob("**/*.yaml")) + list(path.glob("**/*.yml"))
-        # Filter to likely service specs (have 'service:' section)
-        service_files = []
-        for f in files:
-            try:
-                content = f.read_text(encoding="utf-8")
-                if "service:" in content and "resources:" in content:
-                    service_files.append(f)
-            except (OSError, UnicodeDecodeError) as e:
-                warning(f"Skipping {escape(str(f))}: cannot read it ({escape(str(e))})")
-        files = service_files
-    else:
-        files = [path]
+    # Collect files to validate: the policies read the legacy service: and
+    # resources: shape only, so any other file is outside what they check.
+    candidates = (
+        sorted(path.glob("**/*.yaml")) + sorted(path.glob("**/*.yml")) if path.is_dir() else [path]
+    )
+    files = []
+    for f in candidates:
+        try:
+            if _is_legacy_spec(f.read_text(encoding="utf-8")):
+                files.append(f)
+        except (OSError, UnicodeDecodeError) as e:
+            warning(f"Skipping {escape(str(f))}: cannot read it ({escape(str(e))})")
 
     if not files:
-        warning("No service spec files found")
-        return 0
+        # Nothing was checked, so this is not a pass (opensrm-0rnn): an srm/v2
+        # directory used to report "No service spec files found" and exit 0.
+        error(f"No legacy service spec (top-level service: and resources:) in {file_path}")
+        console.print(
+            "  [muted]validate-spec checks the legacy shape only; "
+            "for an OpenSRM manifest run: nthlayer validate <file>[/muted]"
+        )
+        return 2
 
     console.print(f"[muted]Files to validate:[/muted] {len(files)}")
     console.print()
@@ -94,6 +103,16 @@ def validate_spec_command(
     else:
         error(f"{total_errors} errors, {total_warnings} warnings")
         return 2
+
+
+def _is_legacy_spec(text: str) -> bool:
+    """Whether ``text`` is a legacy NthLayer spec: a YAML mapping with top-level
+    ``service`` and ``resources`` keys, the shape the policies read."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return False
+    return isinstance(data, dict) and "service" in data and "resources" in data
 
 
 def _print_result(result: ValidationResult, verbose: bool) -> None:

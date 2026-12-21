@@ -232,11 +232,11 @@ class TestValidateSpecCommand:
         assert result == 2
 
     @patch("nthlayer_generate.cli.validate_spec.ConftestValidator")
-    def test_empty_directory_returns_success(self, mock_validator_class, empty_dir):
-        """Test that empty directory returns exit code 0."""
+    def test_empty_directory_fails(self, mock_validator_class, empty_dir):
+        """Nothing to check is not a pass (opensrm-0rnn, decision fail-closed)."""
         result = validate_spec_command(file_path=empty_dir)
 
-        assert result == 0
+        assert result == 2
         # Validator should not be called for empty dir
         mock_validator_class.return_value.validate_file.assert_not_called()
 
@@ -269,6 +269,7 @@ class TestValidateSpecCommand:
         mock_validator_class.return_value = mock_validator
 
         policy_dir = str(tmp_path / "custom-policies")
+        (tmp_path / "custom-policies").mkdir()
 
         result = validate_spec_command(
             file_path=valid_service_yaml,
@@ -277,6 +278,17 @@ class TestValidateSpecCommand:
 
         assert result == 0
         mock_validator_class.assert_called_once_with(policy_dir=policy_dir)
+
+    @patch("nthlayer_generate.cli.validate_spec.ConftestValidator")
+    def test_a_missing_policy_dir_fails(self, mock_validator_class, valid_service_yaml, tmp_path):
+        """A --policy-dir that is not there would quietly check nothing with it."""
+        result = validate_spec_command(
+            file_path=valid_service_yaml,
+            policy_dir=str(tmp_path / "missing"),
+        )
+
+        assert result == 2
+        mock_validator_class.return_value.validate_file.assert_not_called()
 
     @patch("nthlayer_generate.cli.validate_spec.ConftestValidator")
     def test_verbose_mode(self, mock_validator_class, valid_service_yaml, capsys):

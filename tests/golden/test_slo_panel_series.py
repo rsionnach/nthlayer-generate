@@ -38,6 +38,9 @@ def _loads(path: Path) -> bool:
 
 
 CASES = [p for p in SRM_V1 + LEGACY + V2 if _loads(p)]
+# Collection-time guard: an empty list would collect no case and stay green.
+assert CASES
+assert len(CASES) >= len(SRM_V1)
 
 
 def _panels(dashboard: dict[str, Any]) -> list[dict[str, Any]]:

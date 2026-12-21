@@ -31,9 +31,12 @@ nthlayer validate-slo <service.yaml> [options]
 
 | Code | Meaning |
 |------|---------|
-| `0` | All SLO metrics exist and are valid |
+| `0` | Every SLO with a query was checked and its metrics exist |
 | `1` | Some metrics missing (deployment may fail) |
-| `2` | Critical SLO metrics missing (block deployment) |
+| `2` | Nothing was checked, or an SLO could not be: no Prometheus URL, Prometheus unreachable, no SLOs, or no SLO with a query of its own |
+
+An SLO without a query of its own is listed as `No query to check` and is
+never counted as found.
 
 ## Examples
 

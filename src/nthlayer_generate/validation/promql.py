@@ -160,8 +160,7 @@ class PintLinter:
                         rule_name="",
                         check="pint/not-installed",
                         message=(
-                            "pint not installed. "
-                            "Install: brew install cloudflare/cloudflare/pint"
+                            "pint not installed. Install: brew install cloudflare/cloudflare/pint"
                         ),
                     )
                 ],
@@ -307,16 +306,15 @@ class PintLinter:
 
         return issues
 
-    def lint_directory(self, dir_path: Path, pattern: str = "*.yaml") -> List[LintResult]:
-        """Lint all matching files in a directory."""
+    def lint_directory(self, dir_path: Path) -> List[LintResult]:
+        """Lint every .yaml and .yml file under a directory, subdirectories
+        included, in path order (opensrm-zpc2: it read only the top level's
+        .yaml files)."""
         dir_path = Path(dir_path)
-        results = []
-
-        for file_path in dir_path.glob(pattern):
-            if file_path.is_file():
-                results.append(self.lint_file(file_path))
-
-        return results
+        files = sorted(
+            p for p in dir_path.rglob("*") if p.is_file() and p.suffix in (".yaml", ".yml")
+        )
+        return [self.lint_file(file_path) for file_path in files]
 
 
 def is_pint_available() -> bool:

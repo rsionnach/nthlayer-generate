@@ -35,12 +35,22 @@ def lint_command(
         )
         return 1
 
+    if config and not Path(config).is_file():
+        # A config that is not there would lint with pint's defaults instead,
+        # silently (opensrm-zpc2).
+        error(f"pint config not found: {config}")
+        return 1
+
     linter = PintLinter(config_path=Path(config) if config else None)
 
     path = Path(file_path)
 
     if path.is_dir():
         results = linter.lint_directory(path)
+        if not results:
+            # Nothing linted is not a pass (opensrm-zpc2).
+            error(f"No .yaml or .yml rule files under {file_path}")
+            return 1
     else:
         results = [linter.lint_file(path)]
 

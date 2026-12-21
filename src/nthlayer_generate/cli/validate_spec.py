@@ -154,7 +154,7 @@ def register_validate_spec_parser(subparsers) -> None:
     )
     parser.add_argument(
         "--policy-dir",
-        help="Custom policy directory (default: policies/)",
+        help="Custom policy directory (default: the policies shipped with nthlayer)",
     )
     parser.add_argument(
         "--verbose",

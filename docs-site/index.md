@@ -113,10 +113,10 @@ nthlayer validate-slo service.yaml --prometheus-url $PROM_URL
 
 ### Intelligent Alerts
 
-Context-aware alert evaluation and simulation:
+Effective alert rules and burn simulation:
 
 ```bash
-nthlayer alerts evaluate services/ --path services/
+nthlayer alerts show services/payment-api.yaml
 nthlayer alerts test services/payment-api.yaml --simulate-burn 90
 ```
 

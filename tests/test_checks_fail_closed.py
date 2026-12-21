@@ -15,11 +15,13 @@ from pathlib import Path
 import pytest
 
 from nthlayer_generate.cli.alerts import alerts_evaluate_command
+from nthlayer_generate.cli.lint import lint_command
 from nthlayer_generate.cli.slo import slo_collect_command, slo_list_command
 from nthlayer_generate.cli.validate_slo import validate_slo_command
 from nthlayer_generate.cli.validate_spec import validate_spec_command
 from nthlayer_generate.demo import load_demo_data
 from nthlayer_generate.validation.conftest import ConftestValidator
+from nthlayer_generate.validation.promql import LintResult, PintLinter
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "examples" / "services"
@@ -204,3 +206,46 @@ def test_slo_list_of_loadable_manifests_passes(
     monkeypatch.chdir(tmp_path)
 
     assert slo_list_command() == 0
+
+
+# --- opensrm-zpc2: lint --------------------------------------------------------
+# pint itself is not run here: its presence is stubbed and each file it would
+# lint is recorded, which is what the directory walk and the refusals decide.
+
+
+@pytest.fixture
+def linted(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    seen: list[Path] = []
+
+    def lint_file(self: PintLinter, file_path: Path) -> LintResult:
+        seen.append(file_path)
+        return LintResult(file_path=file_path)
+
+    monkeypatch.setattr("nthlayer_generate.cli.lint.is_pint_available", lambda: True)
+    monkeypatch.setattr(PintLinter, "lint_file", lint_file)
+    return seen
+
+
+def test_lint_walks_subdirectories_and_both_suffixes(tmp_path: Path, linted: list[Path]) -> None:
+    (tmp_path / "a.yaml").write_text("groups: []\n")
+    (tmp_path / "team").mkdir()
+    (tmp_path / "team" / "b.yml").write_text("groups: []\n")
+    (tmp_path / "notes.txt").write_text("not rules\n")
+
+    assert lint_command(str(tmp_path)) == 0
+    assert linted == [tmp_path / "a.yaml", tmp_path / "team" / "b.yml"]
+
+
+def test_lint_of_a_directory_with_no_rules_is_not_a_pass(
+    tmp_path: Path, linted: list[Path]
+) -> None:
+    assert lint_command(str(tmp_path)) == 1
+    assert linted == []
+
+
+def test_lint_refuses_a_missing_config(tmp_path: Path, linted: list[Path]) -> None:
+    rules = tmp_path / "a.yaml"
+    rules.write_text("groups: []\n")
+
+    assert lint_command(str(rules), config=str(tmp_path / "missing.hcl")) == 1
+    assert linted == []

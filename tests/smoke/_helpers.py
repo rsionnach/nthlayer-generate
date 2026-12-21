@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,12 +40,15 @@ class CLIResult:
 
 
 def run_nthlayer(*args: str, timeout: int = 30) -> CLIResult:
-    """Run ``uv run --frozen nthlayer <args>`` as a subprocess and return the result.
+    """Run ``uv run [--frozen] nthlayer <args>`` as a subprocess and return the result.
 
     ``--frozen``: without it uv re-locks when a path-source sibling's
-    requirements have moved, rewriting the tracked uv.lock mid-test.
+    requirements have moved, rewriting the tracked uv.lock mid-test. uv
+    refuses it beside ``--no-sources``, which CI sets (UV_NO_SOURCES), and
+    with no path sources there is nothing to re-lock against.
     """
-    cmd = ["uv", "run", "--frozen", "nthlayer", *args]
+    frozen = [] if os.environ.get("UV_NO_SOURCES") else ["--frozen"]
+    cmd = ["uv", "run", *frozen, "nthlayer", *args]
     result = subprocess.run(
         cmd,
         capture_output=True,

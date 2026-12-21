@@ -190,8 +190,9 @@ class PintLinter:
         if self.config_path and self.config_path.exists():
             cmd.extend(["--config", str(self.config_path)])
 
-        # Add file to lint
-        cmd.append(str(file_path))
+        # Add file to lint. Absolute: pint runs in the file's directory, where
+        # a relative path no longer resolves ("no matching files").
+        cmd.append(str(file_path.resolve()))
 
         try:
             result = subprocess.run(

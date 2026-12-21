@@ -15,6 +15,7 @@ import logging
 import os
 import sys
 from importlib.metadata import version as get_version
+from importlib.resources import files
 from typing import Any, Sequence
 
 import structlog
@@ -75,12 +76,13 @@ def _default_org_id() -> int | None:
 
 
 def load_demo_data() -> dict[str, Any]:
-    try:
-        with open("tests/fixtures/demo_data.yaml", encoding="utf-8") as f:
-            return yaml.safe_load(f)
-    except FileNotFoundError:
-        logger.error("Demo data not found. Run from project root.")
-        sys.exit(1)
+    """The demo services and teams, shipped in the package (opensrm-p7in).
+
+    Read from the package, not the current directory, so the demo commands
+    work from an install as well as from a checkout.
+    """
+    text = (files("nthlayer_generate") / "data" / "demo_data.yaml").read_text(encoding="utf-8")
+    return yaml.safe_load(text)
 
 
 def print_header(title: str) -> None:

@@ -9,6 +9,7 @@ from importlib.metadata import version as get_version
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import yaml
 
 from nthlayer_generate.alerts.models import AlertRule
 from nthlayer_generate.demo import (
@@ -32,6 +33,12 @@ from nthlayer_generate.demo import (
     run_grafana_demo,
 )
 from nthlayer_generate.providers.grafana import GrafanaProvider, GrafanaProviderError
+
+
+def _use_demo_data(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    """Serve ``text`` as the demo data the commands load."""
+    data = yaml.safe_load(text)
+    monkeypatch.setattr("nthlayer_generate.demo.load_demo_data", lambda: data)
 
 
 class TestVersion:
@@ -88,26 +95,14 @@ class TestDefaultOrgId:
 class TestLoadDemoData:
     """Tests for load_demo_data function."""
 
-    def test_loads_demo_data_successfully(self, tmp_path, monkeypatch):
-        """Successfully loads demo data from file."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("services:\n  - id: test-service\nteams:\n  - id: test-team")
+    def test_loads_the_shipped_demo_data_from_any_directory(self, tmp_path, monkeypatch):
+        """The demo data ships in the package, so the cwd does not matter
+        (opensrm-p7in: it used to be read from tests/fixtures/ under the cwd)."""
         monkeypatch.chdir(tmp_path)
 
         data = load_demo_data()
 
-        assert "services" in data
-        assert data["services"][0]["id"] == "test-service"
-
-    def test_exits_on_file_not_found(self, tmp_path, monkeypatch):
-        """Exits with code 1 when demo data file not found."""
-        monkeypatch.chdir(tmp_path)
-
-        with pytest.raises(SystemExit) as exc_info:
-            load_demo_data()
-
-        assert exc_info.value.code == 1
+        assert data["services"] and data["teams"]
 
 
 class TestPrintFunctions:
@@ -226,10 +221,7 @@ class TestDemoReconcileTeam:
     @pytest.mark.asyncio
     async def test_team_not_found(self, tmp_path, monkeypatch, capsys):
         """Handles team not found in demo data."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("teams:\n  - id: other-team\n    name: Other Team")
-        monkeypatch.chdir(tmp_path)
+        _use_demo_data(monkeypatch, "teams:\n  - id: other-team\n    name: Other Team")
 
         await demo_reconcile_team("nonexistent-team")
 
@@ -240,9 +232,7 @@ class TestDemoReconcileTeam:
     @pytest.mark.asyncio
     async def test_successful_reconciliation(self, tmp_path, monkeypatch, capsys):
         """Successfully runs team reconciliation demo."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 teams:
   - id: platform
     name: Platform Team
@@ -254,7 +244,6 @@ teams:
       - email: bob@example.com
         role: responder
 """)
-        monkeypatch.chdir(tmp_path)
 
         await demo_reconcile_team("platform")
 
@@ -269,10 +258,7 @@ class TestDemoReconcileService:
     @pytest.mark.asyncio
     async def test_service_not_found(self, tmp_path, monkeypatch, capsys):
         """Handles service not found in demo data."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("services:\n  - id: other-service\n    name: Other")
-        monkeypatch.chdir(tmp_path)
+        _use_demo_data(monkeypatch, "services:\n  - id: other-service\n    name: Other")
 
         await demo_reconcile_service("nonexistent-service")
 
@@ -283,9 +269,7 @@ class TestDemoReconcileService:
     @pytest.mark.asyncio
     async def test_successful_reconciliation(self, tmp_path, monkeypatch, capsys):
         """Successfully runs service reconciliation demo."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 services:
   - id: search-api
     name: Search API
@@ -305,7 +289,6 @@ alert_templates:
     - name: HighLatency
       query: latency > 500
 """)
-        monkeypatch.chdir(tmp_path)
 
         await demo_reconcile_service("search-api")
 
@@ -319,9 +302,7 @@ class TestListServices:
 
     def test_lists_services(self, tmp_path, monkeypatch, capsys):
         """Lists available demo services."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 services:
   - id: service-a
     name: Service A
@@ -334,7 +315,6 @@ services:
     team: team-b
     description: Second service
 """)
-        monkeypatch.chdir(tmp_path)
 
         list_services()
 
@@ -349,9 +329,7 @@ class TestListTeams:
 
     def test_lists_teams(self, tmp_path, monkeypatch, capsys):
         """Lists available demo teams."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 teams:
   - id: team-a
     name: Team A
@@ -361,7 +339,6 @@ teams:
       - email: a@example.com
       - email: b@example.com
 """)
-        monkeypatch.chdir(tmp_path)
 
         list_teams()
 
@@ -715,9 +692,7 @@ class TestMain:
 
     def test_list_services_command(self, tmp_path, monkeypatch, capsys):
         """list-services command runs successfully."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 services:
   - id: test-svc
     name: Test
@@ -725,7 +700,6 @@ services:
     team: test
     description: Test service
 """)
-        monkeypatch.chdir(tmp_path)
 
         main(["list-services"])
 
@@ -734,9 +708,7 @@ services:
 
     def test_list_teams_command(self, tmp_path, monkeypatch, capsys):
         """list-teams command runs successfully."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 teams:
   - id: test-team
     name: Test Team
@@ -744,7 +716,6 @@ teams:
     pagerduty_schedule: test-oncall
     members: []
 """)
-        monkeypatch.chdir(tmp_path)
 
         main(["list-teams"])
 
@@ -987,9 +958,7 @@ teams:
 
     def test_reconcile_team_command(self, tmp_path, monkeypatch, capsys):
         """reconcile-team command runs async demo."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 teams:
   - id: platform
     name: Platform Team
@@ -999,7 +968,6 @@ teams:
       - email: alice@example.com
       - email: bob@example.com
 """)
-        monkeypatch.chdir(tmp_path)
 
         main(["reconcile-team", "platform"])
 
@@ -1008,9 +976,7 @@ teams:
 
     def test_reconcile_service_command(self, tmp_path, monkeypatch, capsys):
         """reconcile-service command runs async demo."""
-        demo_file = tmp_path / "tests" / "fixtures" / "demo_data.yaml"
-        demo_file.parent.mkdir(parents=True)
-        demo_file.write_text("""
+        _use_demo_data(monkeypatch, """
 services:
   - id: search-api
     name: Search API
@@ -1028,7 +994,6 @@ teams:
 alert_templates:
   tier_1: []
 """)
-        monkeypatch.chdir(tmp_path)
 
         main(["reconcile-service", "search-api"])
 

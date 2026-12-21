@@ -16,6 +16,7 @@ import json
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +51,7 @@ class ConftestValidator:
 
         Args:
             policy_dir: Directory containing .rego policy files.
-                       Defaults to 'policies/' in project root.
+                       Defaults to the policies shipped in the package.
         """
         self._conftest_path = shutil.which("conftest")
         self.policy_dir = Path(policy_dir) if policy_dir else self._find_policy_dir()
@@ -61,17 +62,13 @@ class ConftestValidator:
         return self._conftest_path is not None
 
     def _find_policy_dir(self) -> Path:
-        """Find the policies directory."""
-        # Check common locations
-        candidates = [
-            Path("policies"),
-            Path(__file__).parent.parent.parent.parent / "policies",
-            Path.cwd() / "policies",
-        ]
-        for candidate in candidates:
-            if candidate.exists() and candidate.is_dir():
-                return candidate
-        return Path("policies")
+        """The policies shipped in the package (opensrm-p7in).
+
+        They used to be looked up relative to the current directory, so from
+        an installed package validate-spec found none and fell back to the
+        native checks without saying so.
+        """
+        return Path(str(files("nthlayer_generate.validation") / "policies"))
 
     def validate_file(self, file_path: Path | str) -> ValidationResult:
         """

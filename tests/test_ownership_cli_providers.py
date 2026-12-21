@@ -123,6 +123,37 @@ def test_backstage_url_resolves_the_catalog_owner(manifest, capsys, monkeypatch)
 
 
 @respx.mock
+@pytest.mark.parametrize(
+    "answer",
+    [httpx.ConnectError("connection refused"), httpx.Response(500)],
+    ids=["unreachable", "server-error"],
+)
+def test_backstage_failure_still_closes_the_client_and_resolves(
+    manifest, capsys, monkeypatch, answer
+):
+    route = respx.get(f"{BACKSTAGE}{ENTITY_PATH}")
+    if isinstance(answer, Exception):
+        route.mock(side_effect=answer)
+    else:
+        route.mock(return_value=answer)
+    closed: list[bool] = []
+    real_close = BackstageDepProvider._close
+
+    async def _recording_close(self):
+        closed.append(True)
+        await real_close(self)
+
+    monkeypatch.setattr(BackstageDepProvider, "_close", _recording_close)
+
+    code, data = _run(manifest, capsys, backstage_url=BACKSTAGE)
+
+    assert route.called
+    assert closed == [True]
+    assert _signals(data, OwnershipSource.BACKSTAGE) == []
+    assert (code, data["source"]) == (0, "declared")  # the declared owner still resolves
+
+
+@respx.mock
 def test_backstage_token_is_sent_as_a_bearer_token(manifest, capsys, monkeypatch):
     monkeypatch.setenv("NTHLAYER_BACKSTAGE_TOKEN", "s3cret")
     route = respx.get(f"{BACKSTAGE}{ENTITY_PATH}").mock(return_value=httpx.Response(404))

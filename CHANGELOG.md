@@ -1,5 +1,21 @@
 # Changelog
 
+## [6.0.0](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.17...v6.0.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* `apply` exits 1 when anything it was asked to do did not happen: a generator that fails, an `--only` type the manifest does not produce, a metric-discovery error, or a `--push-grafana`, `--push-ruler` or `--lint` that could not run. These used to print a warning and exit 0. A pipeline that relied on that now fails; drop the flag (or the `--only` type) that asks for what cannot happen.
+
+### Features
+
+* apply fails when requested work did not happen (opensrm-env3) ([32d3c60](https://github.com/rsionnach/nthlayer-generate/commit/32d3c60847e753320bbd8bc86928f18279ae876a))
+
+
+### Bug Fixes
+
+* pint gets an absolute path; smoke uv run (opensrm-env3) ([b1d385d](https://github.com/rsionnach/nthlayer-generate/commit/b1d385ddc97287be9a3b33962c4565020bd42cd0))
+
 ## [5.0.17](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.16...v5.0.17) (2026-12-21)
 
 

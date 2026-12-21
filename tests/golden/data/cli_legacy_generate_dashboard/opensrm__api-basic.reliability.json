@@ -38,7 +38,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"user-api\"}[5m]))",
+                "expr": "slo:availability:ratio{service=\"user-api\",slo=\"availability\"} * 100",
+                "legendFormat": "availability",
                 "refId": "A"
               }
             ],
@@ -63,7 +64,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"user-api\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"user-api\",slo=\"latency\"} * 100",
+                "legendFormat": "latency",
                 "refId": "A"
               }
             ],

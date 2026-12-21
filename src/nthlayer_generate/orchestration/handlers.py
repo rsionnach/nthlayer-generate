@@ -125,10 +125,9 @@ class DashboardHandler:
         )
         output_file = ctx.output_dir / "dashboard.json"
         output_file.write_text(json.dumps(dashboard, indent=2, sort_keys=True), encoding="utf-8")
-
-        if ctx.push_to_grafana:
-            _push_dashboard_to_grafana(output_file, ctx.service_name)
-
+        # --push-grafana is not part of generation: Orchestrator.apply pushes
+        # after this step, so a failed push is reported as the push's failure
+        # and the dashboard still counts (opensrm-oahe).
         return 1
 
 
@@ -364,7 +363,16 @@ def _push_dashboard_to_grafana(dashboard_file: Path, service_name: str) -> None:
 
     grafana_url = os.getenv("NTHLAYER_GRAFANA_URL")
     grafana_api_key = os.getenv("NTHLAYER_GRAFANA_API_KEY")
-    grafana_org_id = int(os.getenv("NTHLAYER_GRAFANA_ORG_ID", "1"))
+    org_id = os.getenv("NTHLAYER_GRAFANA_ORG_ID", "1")
+    try:
+        grafana_org_id = int(org_id)
+    except ValueError as e:
+        # Every failure here is the push's, raised as ProviderError, so
+        # Orchestrator.apply records it rather than crashing (opensrm-oahe).
+        raise ProviderError(
+            f"--push-grafana: NTHLAYER_GRAFANA_ORG_ID must be an integer, not {org_id!r}; "
+            f"nothing was pushed ({dashboard_file} was written)"
+        ) from e
 
     if not grafana_url or not grafana_api_key:
         raise ProviderError(
@@ -372,10 +380,15 @@ def _push_dashboard_to_grafana(dashboard_file: Path, service_name: str) -> None:
             f"set; nothing was pushed ({dashboard_file} was written)"
         )
 
-    with open(dashboard_file, encoding="utf-8") as f:
-        dashboard_data = json.load(f)
+    try:
+        with open(dashboard_file, encoding="utf-8") as f:
+            dashboard_data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ProviderError(f"--push-grafana: {dashboard_file} could not be read: {e}") from e
 
-    dashboard_json = dashboard_data.get("dashboard", {})
+    dashboard_json = (
+        dashboard_data.get("dashboard", {}) if isinstance(dashboard_data, dict) else {}
+    )
 
     if not dashboard_json:
         raise ProviderError(f"--push-grafana: {dashboard_file} has no dashboard to push")

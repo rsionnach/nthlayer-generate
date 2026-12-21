@@ -423,7 +423,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"mobile-api\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"mobile-api\",slo=\"latency-p95\"} * 100",
+                "legendFormat": "latency-p95",
                 "refId": "A"
               }
             ],

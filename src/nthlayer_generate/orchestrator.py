@@ -14,12 +14,15 @@ from typing import List, Optional
 
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 
-from nthlayer_generate.core.errors import ConfigurationError
+from nthlayer_generate.core.errors import ConfigurationError, ProviderError
 from nthlayer_generate.orchestration.engine import ExecutionEngine
-from nthlayer_generate.orchestration.handlers import register_default_handlers
+from nthlayer_generate.orchestration.handlers import (
+    _push_dashboard_to_grafana,
+    register_default_handlers,
+)
 from nthlayer_generate.orchestration.plan_builder import PlanBuilder
 from nthlayer_generate.orchestration.registry import OrchestratorContext, ResourceRegistry
-from nthlayer_generate.orchestration.results import ApplyResult, PlanResult
+from nthlayer_generate.orchestration.results import ApplyResult, PlanResult, ResultCollector
 
 # Re-export for backward compatibility
 __all__ = [
@@ -108,7 +111,6 @@ class ServiceOrchestrator:
             output_dir=self.output_dir,
             env=self.env,
             prometheus_url=self.prometheus_url,
-            push_to_grafana=self.push_to_grafana,
         )
 
     def plan(self) -> PlanResult:
@@ -181,12 +183,27 @@ class ServiceOrchestrator:
         for rtype in only or []:
             if rtype not in detected:
                 collector.record_only_type_not_produced(rtype)
-        # The Grafana push rides on the dashboard step: with no dashboard run
-        # (none for this manifest, or --skip dashboard) the requested push
-        # never happened.
-        if self.push_to_grafana and "dashboard" not in resource_types:
-            collector.record_push_not_run("--push-grafana", "no dashboard was generated")
+        if self.push_to_grafana:
+            self._push_dashboard(collector)
         return collector.finalize(time.time() - start)
+
+    def _push_dashboard(self, collector: ResultCollector) -> None:
+        """Push this run's dashboard to Grafana (--push-grafana).
+
+        A step of its own, after generation, so a failed push is reported as
+        the push's failure and the dashboard written still counts
+        (opensrm-oahe). With no dashboard from this run (none for this
+        manifest, --skip dashboard, or its generation failed) the requested
+        push never happened, which is an error too (opensrm-env3).
+        """
+        assert self.output_dir is not None and self.service_name is not None
+        if not collector.created("dashboard"):
+            collector.record_push_not_run("--push-grafana", "no dashboard was generated")
+            return
+        try:
+            _push_dashboard_to_grafana(self.output_dir / "dashboard.json", self.service_name)
+        except ProviderError as e:
+            collector.record_push_failed(e)
 
     def _get_filtered_resources(
         self, skip: Optional[List[str]], only: Optional[List[str]]

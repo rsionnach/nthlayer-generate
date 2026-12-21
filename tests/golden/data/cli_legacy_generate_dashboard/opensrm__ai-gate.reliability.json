@@ -38,7 +38,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"fraud-detector\"}[5m]))",
+                "expr": "slo:availability:ratio{service=\"fraud-detector\",slo=\"availability\"} * 100",
+                "legendFormat": "availability",
                 "refId": "A"
               }
             ],
@@ -63,7 +64,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"fraud-detector\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"fraud-detector\",slo=\"latency\"} * 100",
+                "legendFormat": "latency",
                 "refId": "A"
               }
             ],
@@ -88,7 +90,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"fraud-detector\"}[5m]))",
+                "expr": "(1 - ai_gate:reversal_rate:ratio{service=\"fraud-detector\"}) * 100",
+                "legendFormat": "reversal_rate",
                 "refId": "A"
               }
             ],
@@ -113,7 +116,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"fraud-detector\"}[5m]))",
+                "expr": "(1 - ai_gate:high_confidence_failure:ratio{service=\"fraud-detector\"}) * 100",
+                "legendFormat": "high_confidence_failure",
                 "refId": "A"
               }
             ],

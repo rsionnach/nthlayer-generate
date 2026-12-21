@@ -274,15 +274,22 @@ class DashboardBuilderSDK:
             slo_query = _slo_own_query(slo_resource)
 
             # Create prometheus query
+            value_query = slo_spec.get("value_query") if isinstance(slo_spec, dict) else None
             if slo_query:
                 # Use provided query (substitute variables)
                 expr = slo_query.replace("${service}", "$service")
                 prom_query = self.adapter.create_prometheus_query(expr=expr, legend_format=slo_name)
-            else:
-                # Generate query from SLO type using adapter (service-type-aware)
-                prom_query = self.adapter.convert_slo_to_query(
-                    slo_spec, service_type=self.context.type
+            elif value_query:
+                # The series the recording rules write for this SLO, as a
+                # percentage (opensrm-z3lx).
+                prom_query = self.adapter.create_prometheus_query(
+                    expr=value_query, legend_format=slo_name
                 )
+            else:
+                # No query of its own and no recorded series: nothing plots
+                # this SLO, so it gets no panel. A query guessed from its name
+                # plotted the request rate under the SLO's title (opensrm-z3lx).
+                continue
 
             # Create panel
             panel = self.adapter.create_timeseries_panel(

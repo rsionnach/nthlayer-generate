@@ -200,7 +200,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))",
+                "expr": "slo:availability:ratio{service=\"payment-api\",slo=\"payment-api-availability\"} * 100",
+                "legendFormat": "payment-api-availability",
                 "refId": "A"
               }
             ],
@@ -225,7 +226,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"payment-api\",slo=\"payment-api-latency\"} * 100",
+                "legendFormat": "payment-api-latency",
                 "refId": "A"
               }
             ],
@@ -250,7 +252,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))",
+                "expr": "(1 - slo:error_rate:ratio{service=\"payment-api\",slo=\"payment-api-error-rate\"}) * 100",
+                "legendFormat": "payment-api-error-rate",
                 "refId": "A"
               }
             ],
@@ -275,7 +278,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))",
+                "expr": "slo:throughput:compliance{service=\"payment-api\",slo=\"payment-api-throughput\"} * 100",
+                "legendFormat": "payment-api-throughput",
                 "refId": "A"
               }
             ],

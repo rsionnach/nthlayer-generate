@@ -480,14 +480,13 @@ class TestHandlerGenerateMethods:
         assert (sample_context.output_dir / "dashboard.json").exists()
 
     @patch("nthlayer_generate.orchestration.handlers._push_dashboard_to_grafana")
-    def test_generate_dashboard_with_push(self, mock_push, sample_context):
-        """Test DashboardHandler.generate() with push_to_grafana."""
-        sample_context.push_to_grafana = True
+    def test_generate_dashboard_never_pushes(self, mock_push, sample_context):
+        """Generation only writes the file; Orchestrator.apply pushes (opensrm-oahe)."""
         handler = DashboardHandler()
         count = handler.generate(sample_context)
 
         assert count == 1
-        mock_push.assert_called_once()
+        mock_push.assert_not_called()
 
     def test_generate_recording_rules(self, slo_only_context):
         """Test RecordingRulesHandler.generate()."""
@@ -579,25 +578,16 @@ class TestLogSuccess:
         """Test log success for dashboard."""
         from nthlayer_generate.orchestration.engine import _log_success
 
-        _log_success("dashboard", 1, "dashboard", False)
+        _log_success("dashboard", 1, "dashboard")
 
         captured = capsys.readouterr()
         assert "Dashboard created" in captured.out
-
-    def test_log_success_dashboard_pushed(self, capsys):
-        """Test log success for dashboard when pushed to Grafana."""
-        from nthlayer_generate.orchestration.engine import _log_success
-
-        _log_success("dashboard", 1, "dashboard", True)
-
-        captured = capsys.readouterr()
-        assert "pushed to Grafana" in captured.out
 
     def test_log_success_pagerduty(self, capsys):
         """Test log success for PagerDuty."""
         from nthlayer_generate.orchestration.engine import _log_success
 
-        _log_success("pagerduty", 1, "PagerDuty", False)
+        _log_success("pagerduty", 1, "PagerDuty")
 
         captured = capsys.readouterr()
         assert "PagerDuty service created" in captured.out
@@ -606,7 +596,7 @@ class TestLogSuccess:
         """Test log success for generic resource type."""
         from nthlayer_generate.orchestration.engine import _log_success
 
-        _log_success("alerts", 10, "alerts", False)
+        _log_success("alerts", 10, "alerts")
 
         captured = capsys.readouterr()
         assert "10 alerts created" in captured.out

@@ -17,8 +17,10 @@ import pytest
 
 from nthlayer_generate.alerts.loader import AlertTemplateLoader
 from nthlayer_generate.cli.apply import apply_command
+from nthlayer_generate.core.errors import ProviderError
 from nthlayer_generate.demo import build_parser
 from nthlayer_generate.discovery.client import MetricDiscoveryClient, MetricDiscoveryError
+from nthlayer_generate.orchestration.handlers import _push_dashboard_to_grafana
 from nthlayer_generate.orchestration.registry import RESOURCE_TYPES, ResourceRegistry
 from nthlayer_generate.orchestrator import ServiceOrchestrator, detect_resource_types
 from nthlayer_generate.validation.promql import PintLinter
@@ -166,6 +168,93 @@ def test_push_grafana_to_an_unreachable_grafana_fails_apply(
     )
 
     assert code == 1
+
+
+@pytest.mark.parametrize(
+    "grafana",
+    [
+        pytest.param({}, id="unconfigured"),
+        pytest.param(
+            {"NTHLAYER_GRAFANA_URL": UNREACHABLE, "NTHLAYER_GRAFANA_API_KEY": "token"},
+            id="unreachable",
+        ),
+    ],
+)
+def test_a_failed_push_is_the_pushs_failure_not_the_dashboards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, grafana: dict[str, str]
+) -> None:
+    # opensrm-oahe: the dashboard was generated and written; only the push
+    # failed. It used to read "Dashboard generation failed: --push-grafana: ..."
+    # with the dashboard dropped from the count.
+    monkeypatch.delenv("NTHLAYER_GRAFANA_URL", raising=False)
+    monkeypatch.delenv("NTHLAYER_GRAFANA_API_KEY", raising=False)
+    for name, value in grafana.items():
+        monkeypatch.setenv(name, value)
+    orchestrator = ServiceOrchestrator(PAYMENT_API, push_to_grafana=True)
+    orchestrator.output_dir = tmp_path
+
+    result = orchestrator.apply(only=["dashboard"])
+
+    assert not result.success
+    assert result.resources_created == {"dashboard": 1}
+    assert (tmp_path / "dashboard.json").is_file()
+    assert len(result.errors) == 1
+    assert result.errors[0].startswith("--push-grafana: ")
+
+
+def test_a_malformed_grafana_org_id_is_the_pushs_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Raised before the push's own try; it must still be recorded, not crash
+    # apply (opensrm-snuh correctness review).
+    monkeypatch.setenv("NTHLAYER_GRAFANA_URL", UNREACHABLE)
+    monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "token")
+    monkeypatch.setenv("NTHLAYER_GRAFANA_ORG_ID", "abc")
+    orchestrator = ServiceOrchestrator(PAYMENT_API, push_to_grafana=True)
+    orchestrator.output_dir = tmp_path
+
+    result = orchestrator.apply(only=["dashboard"])
+
+    assert result.resources_created == {"dashboard": 1}
+    assert len(result.errors) == 1
+    assert result.errors[0].startswith("--push-grafana: ")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [pytest.param(None, id="missing"), pytest.param("{not json", id="not-json")],
+)
+def test_an_unreadable_dashboard_file_is_the_pushs_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, content: str | None
+) -> None:
+    monkeypatch.setenv("NTHLAYER_GRAFANA_URL", UNREACHABLE)
+    monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "token")
+    dashboard_file = tmp_path / "dashboard.json"
+    if content is not None:
+        dashboard_file.write_text(content)
+
+    with pytest.raises(ProviderError) as raised:
+        _push_dashboard_to_grafana(dashboard_file, "payment-api")
+
+    assert str(raised.value).startswith("--push-grafana: ")
+
+
+def test_a_dashboard_that_failed_to_generate_is_not_pushed(tmp_path: Path) -> None:
+    # Generation fails (metric discovery against nothing), so there is no
+    # dashboard from this run to push: two errors, neither a push attempt.
+    orchestrator = ServiceOrchestrator(
+        PAYMENT_API, push_to_grafana=True, prometheus_url=UNREACHABLE
+    )
+    orchestrator.output_dir = tmp_path
+
+    result = orchestrator.apply(only=["dashboard"])
+
+    assert "dashboard" not in result.resources_created
+    assert [e.split(":", 1)[0] for e in result.errors] == [
+        "Dashboard generation failed",
+        "--push-grafana",
+    ]
+    assert result.errors[1].endswith("no dashboard was generated, so nothing was pushed")
 
 
 def test_push_ruler_with_no_alerts_fails_apply(

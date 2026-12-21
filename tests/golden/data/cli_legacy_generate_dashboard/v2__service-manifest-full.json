@@ -64,7 +64,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"payment-service\",slo=\"payment-latency-p99\"} * 100",
+                "legendFormat": "payment-latency-p99",
                 "refId": "A"
               }
             ],
@@ -89,7 +90,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+                "expr": "(1 - ai_gate:reversal_rate:ratio{service=\"payment-service\"}) * 100",
+                "legendFormat": "payment-service-reversal_rate",
                 "refId": "A"
               }
             ],
@@ -114,7 +116,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-service\"}[5m]))",
+                "expr": "(1 - ai_gate:high_confidence_failure:ratio{service=\"payment-service\"}) * 100",
+                "legendFormat": "payment-service-hcf",
                 "refId": "A"
               }
             ],

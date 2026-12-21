@@ -38,7 +38,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))",
+                "expr": "slo:sli:ratio{service=\"checkout-env-vars\",slo=\"availability-prod\"} * 100",
+                "legendFormat": "availability-prod",
                 "refId": "A"
               }
             ],
@@ -63,7 +64,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"checkout-env-vars\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"checkout-env-vars\",slo=\"latency-p95-commerce\"} * 100",
+                "legendFormat": "latency-p95-commerce",
                 "refId": "A"
               }
             ],

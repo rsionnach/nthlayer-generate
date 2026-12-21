@@ -90,7 +90,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"search-api\"}[5m]))",
+                "expr": "slo:availability:ratio{service=\"search-api\",slo=\"availability\"} * 100",
+                "legendFormat": "availability",
                 "refId": "A"
               }
             ],
@@ -115,7 +116,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"search-api\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"search-api\",slo=\"latency-p95\"} * 100",
+                "legendFormat": "latency-p95",
                 "refId": "A"
               }
             ],
@@ -140,7 +142,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"search-api\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"search-api\",slo=\"latency-p99\"} * 100",
+                "legendFormat": "latency-p99",
                 "refId": "A"
               }
             ],

@@ -38,7 +38,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[5m]))",
+                "expr": "slo:sli:ratio{service=\"notification-observability-only\",slo=\"delivery-success\"} * 100",
+                "legendFormat": "delivery-success",
                 "refId": "A"
               }
             ],

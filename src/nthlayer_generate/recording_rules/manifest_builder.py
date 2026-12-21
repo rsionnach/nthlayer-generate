@@ -1070,11 +1070,20 @@ def slo_value_series(manifest: ReliabilityManifest) -> list[tuple[str, str]]:
     ``slo:sli:ratio`` when it declares its queries (ruling Z3), else its
     kind's canned ratio; throughput's compliance; a judgment SLO's ratio.
     Freshness, lag and custom SLOs, and judgment types with no rule, have
-    no series and are left out. In manifest order, standard SLOs first; a
-    repeated judgment type is listed once, as its rules are one series.
+    no series and are left out. In manifest order, standard SLOs first.
+    """
+    return list(slo_value_series_by_slo(manifest).items())
+
+
+def slo_value_series_by_slo(manifest: ReliabilityManifest) -> dict[str, str]:
+    """Each SLO's value series, as ``slo_value_series`` lists it, by SLO name.
+
+    A judgment ratio record is per service, not per SLO; that is one series
+    per judgment SLO because no manifest declares a judgment type twice (the
+    v2 loader refuses a repeat, and srm/v1 keys judgment SLOs by type).
     """
     service = manifest.name
-    series: list[tuple[str, str]] = []
+    series: dict[str, str] = {}
     for slo in manifest.get_standard_slos():
         kind = slo_kind(slo)
         if kind in CANNED_RATIO_RECORDS:
@@ -1083,17 +1092,13 @@ def slo_value_series(manifest: ReliabilityManifest) -> list[tuple[str, str]]:
             record = THROUGHPUT_COMPLIANCE_RECORD
         else:
             continue
-        series.append((slo.name, _slo_selector(record, service, slo.name)))
+        series[slo.name] = _slo_selector(record, service, slo.name)
     if manifest.is_ai_gate():
-        seen: set[str] = set()
         for slo in manifest.get_judgment_slos():
             judgment_record = JUDGMENT_RATIO_RECORDS.get(slo.judgment_type or "")
-            if judgment_record is None or judgment_record in seen:
+            if judgment_record is None or not records_judgment_ratio(slo):
                 continue
-            if not records_judgment_ratio(slo):
-                continue
-            seen.add(judgment_record)
-            series.append((slo.name, f'{judgment_record}{{service="{service}"}}'))
+            series[slo.name] = f'{judgment_record}{{service="{service}"}}'
     return series
 
 

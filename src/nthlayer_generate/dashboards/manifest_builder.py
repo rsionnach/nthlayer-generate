@@ -16,7 +16,10 @@ from nthlayer_common.manifest import ReliabilityManifest, SourceFormat
 from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.dashboards.builder_sdk import DashboardBuilderSDK
 from nthlayer_generate.dashboards.templates import get_template_or_none
-from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
+from nthlayer_generate.recording_rules.manifest_builder import (
+    has_own_queries,
+    slo_value_series_by_slo,
+)
 from nthlayer_generate.specs.context import service_context_from_manifest
 from nthlayer_generate.specs.helpers import dependency_technology
 from nthlayer_generate.specs.models import Resource, ServiceContext
@@ -110,6 +113,7 @@ class ManifestDashboardBuilder:
         resources: List[Resource] = []
 
         # Convert SLOs
+        value_series = slo_value_series_by_slo(self.manifest)
         for slo in self.manifest.slos:
             if slo_kind(slo) is None:
                 # No rule family (custom, freshness, lag): the SLO panel
@@ -137,6 +141,10 @@ class ManifestDashboardBuilder:
                 spec["judgment_type"] = slo.judgment_type
             if has_own_queries(slo):
                 spec["own_queries"] = True
+            # What the SLO panel plots when the SLO has no query of its own:
+            # the series the recording rules write for it (opensrm-z3lx).
+            if slo.name in value_series:
+                spec["value_query"] = _slo_panel_query(slo, value_series[slo.name])
 
             resources.append(
                 Resource(
@@ -246,3 +254,21 @@ def build_dashboard_from_manifest(
         prometheus_url=prometheus_url,
     )
     return builder.build()
+
+
+def _slo_panel_query(slo: Any, series: str) -> str:
+    """The SLO panel's query, a percentage read against the SLO's target.
+
+    ``series`` is the SLO's value series (``slo_value_series_by_slo``), 0-1.
+    The canned error_rate ratio and a judgment ratio are bad fractions
+    while the target is a good one (a v2 judgment target is stored as its
+    0-100 SLI floor, nthlayer-common judgment_target_percent), so those
+    panels plot 1 minus the ratio, as the error_rate budget does. srm/v1's
+    mixed judgment units are not normalised (deprecated, Rob 2026-12-15).
+    """
+    bad_fraction = slo.is_judgment_slo() or (
+        slo_kind(slo) == "error_rate" and not has_own_queries(slo)
+    )
+    if bad_fraction:
+        return f"(1 - {series}) * 100"
+    return f"{series} * 100"

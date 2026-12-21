@@ -69,7 +69,7 @@ def test_the_criticality_row_names_no_criticality_source():
     # The row the example and the tests above stand behind: v2 has no
     # criticality key, so the row must not offer one as a source, and its
     # default is the only value v2 dependencies get.
-    field, source, fallback = _table_row("Criticality")
+    _, source, fallback = _table_row("Criticality")
     assert "criticality`" not in source
     assert "refused" in source and "fallback" in source
     assert fallback.startswith("Not critical")

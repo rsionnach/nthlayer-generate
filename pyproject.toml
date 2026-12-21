@@ -109,9 +109,11 @@ dependencies = [
     # 6.0.0 (opensrm-wb6v.6) is the floor as the installed sibling (rule 10)
     # only; it refuses an embedded kind: JudgmentSLO item (opensrm-wb6v), which
     # nothing here builds and the migrator never writes.
-    # 6.1.0 (opensrm-p9rw): v2 refuses a dependency criticality key
-    # (opensrm-ely6), so the simulate docs example declares fallbacks and
-    # its test pins the refusal.
+    # 6.1.0 (opensrm-p9rw, from opensrm-ely6): v2 refuses a dependency
+    # criticality key, so the simulate docs example declares fallbacks and
+    # its test pins the refusal; the 'high' tier has its own TierConfig (the
+    # goldens' high-tier blocking threshold); and a v2 manifest with no tier
+    # label loads as standard (two spec examples leave the REFUSED set).
     "nthlayer-common>=6.1.0,<7.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",

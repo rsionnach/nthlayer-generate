@@ -43,8 +43,9 @@ logger = structlog.get_logger()
 def _gate_thresholds_for_tier(tier: str) -> dict[str, float | None]:
     """Static tier → gate threshold lookup (warning/blocking % remaining).
 
-    Falls back to "standard" if the tier is not in TIER_CONFIGS (e.g. "high"
-    tier is defined in the OpenSRM spec but not yet in nthlayer_common.tiers).
+    Falls back to "standard" for a tier not in TIER_CONFIGS. Every tier the
+    manifest loaders accept has a row since nthlayer-common 6.1.0 (which
+    added "high"), so this is a guard, not a path a loaded manifest takes.
     """
     config = TIER_CONFIGS.get(tier)
     if config is None:

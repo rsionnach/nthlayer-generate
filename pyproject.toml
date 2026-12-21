@@ -197,7 +197,7 @@ where = ["src"]
 # Without this, no published wheel shipped any of them (opensrm-ekx5). "**"
 # needs setuptools 62.3+.
 [tool.setuptools.package-data]
-nthlayer_generate = ["**/*.yaml", "**/*.json", "**/*.md", "alerts/templates/LICENSE"]
+nthlayer_generate = ["**/*.yaml", "**/*.json", "**/*.md", "**/*.rego", "alerts/templates/LICENSE"]
 
 [tool.pytest.ini_options]
 addopts = "-ra -q"

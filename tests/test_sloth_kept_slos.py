@@ -328,11 +328,11 @@ assert LOADABLE
 # manifest, or that this parser does not read); pinned so the agreement test
 # cannot quietly cover fewer manifests. service-manifest-full and services/api
 # load since their $ref'd OpenSLO documents exist (opensrm-b0uy, opensrm-et1h).
+# minimal and x-service-type declare no tier label and load as standard since
+# nthlayer-common 6.1.0 (opensrm-ely6, opensrm-p9rw).
 REFUSED = {
-    "v2__minimal",
     "v2__services__ai-gate",
     "v2__template-extension",
-    "v2__x-service-type",
 }
 assert {case_id for case_id, _ in CASES} - {case_id for case_id, _ in LOADABLE} == REFUSED
 

@@ -1,0 +1,7 @@
+{
+  "errors": [
+    "Filename mismatch: expected 'marketing-site.yaml' for service 'marketing-site', got 'x-service-type.yaml'"
+  ],
+  "valid": false,
+  "warnings": []
+}

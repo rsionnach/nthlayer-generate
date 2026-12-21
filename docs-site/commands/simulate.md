@@ -172,7 +172,7 @@ The simulator reads from standard OpenSRM manifest fields:
 |-------|--------|----------|
 | Availability target | `spec.slo[].spec.objectives[].target` of the availability SLO | **Required** |
 | Dependency graph | `spec.dependencies[].service` | Standalone service |
-| Criticality | `spec.dependencies[].criticality` (`critical` or `high` makes a dependency critical) | Not critical |
+| Criticality | None in v2: OpenSRM v2 has no criticality key, and a manifest that sets one is refused. Describe what happens when a dependency fails with `spec.dependencies[].fallback` instead | Not critical: every v2 dependency is simulated as non-critical |
 | Dependency availability | the dependency's own manifest, found in `--manifests-dir` | Treated as never failing, so the result is optimistic |
 
 The availability target is the target of the service's availability SLO, found by its kind, not its name: a v2 SLO named `reconciliation-success-rate` of kind availability is used. With several availability SLOs, the one named `availability` is used; with several and none so named, `simulate` refuses and names them, rather than pick one. Judgment SLOs (`judgment_slo`, such as a reversal rate) are never used: their target bounds a judgment rate, not the service's uptime. A target of 100% or more is refused, since it leaves no failures to simulate.
@@ -225,9 +225,13 @@ spec:
             target: 0.999
   dependencies:
     - service: "component:default/payment-api"
-      criticality: critical
+      fallback:
+        type: fail_closed
+        description: "No payment, no checkout"
     - service: "resource:default/cache-redis"
-      criticality: low
+      fallback:
+        type: graceful_degradation
+        description: "Read through to the database"
 ```
 
 ## CI/CD Integration

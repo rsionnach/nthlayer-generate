@@ -40,7 +40,7 @@ class TestTierEnum:
         assert "low" in [t.value for t in Tier]
 
     def test_enum_count(self):
-        assert len(Tier) == 3
+        assert len(Tier) == 4  # high added in nthlayer-common 6.1.0 (opensrm-ely6)
 
 
 class TestTierConfig:
@@ -79,7 +79,7 @@ class TestTierConfig:
             assert name in TIER_CONFIGS
 
     def test_tier_names_tuple(self):
-        assert TIER_NAMES == ("critical", "standard", "low")
+        assert TIER_NAMES == ("critical", "high", "standard", "low")
 
     def test_valid_tiers_includes_aliases(self):
         assert "tier-1" in VALID_TIERS

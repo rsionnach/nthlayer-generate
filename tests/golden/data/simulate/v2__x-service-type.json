@@ -1,0 +1,6 @@
+{
+  "error": [
+    "ValueError",
+    "Service 'marketing-site' has no availability SLO — required for simulation"
+  ]
+}

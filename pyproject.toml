@@ -114,8 +114,9 @@ dependencies = [
     # its test pins the refusal; the 'high' tier has its own TierConfig (the
     # goldens' high-tier blocking threshold); and a v2 manifest with no tier
     # label loads as standard (two spec examples leave the REFUSED set).
-    # 6.1.1 (opensrm-tyid) is the floor as the installed sibling (rule 10)
-    # only: an ownership-provider import fix nothing here calls.
+    # 6.1.1 (opensrm-y7u9, from opensrm-tyid): the Backstage and Kubernetes
+    # ownership providers take generate's dependency providers as
+    # dep_provider, and PagerDuty ownership imports a module that exists.
     "nthlayer-common>=6.1.1,<7.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",
@@ -196,7 +197,7 @@ where = ["src"]
 # Without this, no published wheel shipped any of them (opensrm-ekx5). "**"
 # needs setuptools 62.3+.
 [tool.setuptools.package-data]
-nthlayer_generate = ["**/*.yaml", "**/*.json", "**/*.md", "**/*.rego", "alerts/templates/LICENSE"]
+nthlayer_generate = ["**/*.yaml", "**/*.json", "**/*.md", "alerts/templates/LICENSE"]
 
 [tool.pytest.ini_options]
 addopts = "-ra -q"

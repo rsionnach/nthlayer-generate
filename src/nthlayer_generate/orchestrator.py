@@ -174,8 +174,9 @@ class ServiceOrchestrator:
         collector = engine.execute(ctx, resource_types, verbose=verbose)
         # A type named by --only that this manifest has nothing for was
         # requested and not produced: an error, not a silent no-op
-        # (decision fail-closed, opensrm-env3). One --skip also names is not:
-        # --only narrows, then --skip removes (pinned by the legacy goldens).
+        # (decision fail-closed, opensrm-env3). A type that --skip also names
+        # is not an error: --only narrows the set, then --skip removes from it
+        # (pinned by the legacy goldens).
         detected = detect_resource_types(self.manifest)
         for rtype in only or []:
             if rtype not in detected:

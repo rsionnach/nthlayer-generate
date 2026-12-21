@@ -186,12 +186,10 @@ class PintLinter:
         assert self._pint_path is not None
         cmd: List[str] = [self._pint_path, "lint"]
 
-        # Add config if specified
+        # Paths are absolute: pint runs in the file's directory, where a
+        # relative path no longer resolves ("no matching files").
         if self.config_path and self.config_path.exists():
-            cmd.extend(["--config", str(self.config_path)])
-
-        # Add file to lint. Absolute: pint runs in the file's directory, where
-        # a relative path no longer resolves ("no matching files").
+            cmd.extend(["--config", str(self.config_path.resolve())])
         cmd.append(str(file_path.resolve()))
 
         try:
@@ -203,25 +201,29 @@ class PintLinter:
                 cwd=file_path.parent,
             )
 
-            issues = self._parse_output(result.stdout + result.stderr)
+            output = result.stdout + result.stderr
+            issues = self._parse_output(output)
             # A nonzero exit with no error parsed is pint failing to lint at
             # all (its fatal errors print only as level= log lines, which the
             # parser skips): an error, never a pass (opensrm-env3).
             if result.returncode != 0 and not any(i.is_error for i in issues):
-                tail = (result.stdout + result.stderr).strip().splitlines()[-1:] or [""]
+                last_line = output.strip().splitlines()[-1] if output.strip() else ""
                 issues.append(
                     LintIssue(
                         severity=Severity.ERROR,
                         rule_name="",
                         check="pint/failed",
-                        message=f"pint exited {result.returncode} without reporting a problem: {tail[0]}",
+                        message=(
+                            f"pint exited {result.returncode} without reporting a problem: "
+                            f"{last_line}"
+                        ),
                     )
                 )
 
             return LintResult(
                 file_path=file_path,
                 issues=issues,
-                raw_output=result.stdout + result.stderr,
+                raw_output=output,
                 exit_code=result.returncode,
                 pint_version=self.get_version(),
             )

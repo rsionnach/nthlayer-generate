@@ -328,6 +328,30 @@ def test_pint_is_given_a_path_that_resolves_from_its_working_directory(
     assert (cwd / lint_cmd[-1]).is_file()
 
 
+def test_pint_is_given_a_config_path_that_resolves_from_its_working_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # nthlayer lint --config takes the path as typed, relative to the caller.
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "alerts.yaml").write_text("groups: []\n")
+    (tmp_path / ".pint.hcl").write_text("")
+    monkeypatch.chdir(tmp_path)
+    calls: list[tuple[list[str], Path]] = []
+
+    def fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+        calls.append((cmd, Path(str(kwargs.get("cwd", ".")))))
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("nthlayer_generate.validation.promql.subprocess.run", fake_run)
+    linter = PintLinter(config_path=Path(".pint.hcl"))
+    linter._pint_path = "pint"
+
+    linter.lint_file(Path("out/alerts.yaml"))
+
+    lint_cmd, cwd = next((c, d) for c, d in calls if c[1] == "lint")
+    assert (cwd / lint_cmd[lint_cmd.index("--config") + 1]).is_file()
+
+
 def test_a_pint_that_fails_without_reporting_a_problem_fails_the_lint(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

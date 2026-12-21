@@ -17,7 +17,8 @@ nthlayer ownership <service.yaml> [options]
 | `--env ENVIRONMENT` | Environment name (dev, staging, prod) |
 | `--format {table,json}` | Output format (default: table) |
 | `--backstage-url URL` | Backstage catalog URL |
-| `--k8s-namespace NAMESPACE` | Kubernetes namespace to search |
+| `--pagerduty-token TOKEN` | PagerDuty API token |
+| `--k8s-namespace NAMESPACE` | Kubernetes namespace to search. Kubernetes is queried only when a namespace is named, here or in `NTHLAYER_K8S_NAMESPACE` |
 | `--codeowners-root PATH` | Root directory for CODEOWNERS file |
 | `--demo` | Show demo output with sample data |
 
@@ -26,6 +27,9 @@ nthlayer ownership <service.yaml> [options]
 | Variable | Description |
 |----------|-------------|
 | `NTHLAYER_BACKSTAGE_URL` | Default Backstage catalog URL |
+| `NTHLAYER_BACKSTAGE_TOKEN` | Backstage API token |
+| `PAGERDUTY_API_KEY` | Default PagerDuty API token |
+| `NTHLAYER_K8S_NAMESPACE` | Default Kubernetes namespace |
 | `KUBECONFIG` | Kubernetes configuration file |
 
 ## Examples

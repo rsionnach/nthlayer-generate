@@ -203,8 +203,8 @@ def slo_list_command() -> int:
                 # manifest out silently reads as complete (opensrm-zpc2).
                 unloadable.append((service_file, e))
 
-    for service_file, e in unloadable:
-        print(f"Could not load {service_file}: {e}")
+    for unloaded, reason in unloadable:
+        print(f"Could not load {unloaded}: {reason}")
     if unloadable:
         print()
 

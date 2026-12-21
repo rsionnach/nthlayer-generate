@@ -20,14 +20,19 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-PACKAGE = REPO / "src" / "nthlayer_generate"
 
 
-def _source_files() -> set[str]:
+def _package_files(checkout: Path) -> set[str]:
+    """Every file under the copy's package, as the wheel names them.
+
+    Read from the same copy the wheel is built from, so a gitignored file in
+    the working tree (an editor swap file) is on neither side.
+    """
+    src = checkout / "src"
     return {
-        path.relative_to(PACKAGE.parent).as_posix()
-        for path in PACKAGE.rglob("*")
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
+        path.relative_to(src).as_posix()
+        for path in (src / "nthlayer_generate").rglob("*")
+        if path.is_file()
     }
 
 
@@ -53,6 +58,8 @@ def test_the_wheel_holds_every_file_in_the_package(tmp_path: Path) -> None:
     checkout = _checkout_copy(tmp_path / "checkout")
     assert not list((checkout / "src").glob("*.egg-info"))
     out = tmp_path / "dist"
+    # Build isolation fetches the build backend (setuptools>=69) from the
+    # index, as release.yml does: offline, with no uv cache, this fails.
     subprocess.run(
         [uv, "build", "--wheel", "--quiet", "--out-dir", str(out), str(checkout)],
         check=True,
@@ -61,7 +68,7 @@ def test_the_wheel_holds_every_file_in_the_package(tmp_path: Path) -> None:
     with zipfile.ZipFile(wheel) as archive:
         packed = set(archive.namelist())
 
-    expected = _source_files()
+    expected = _package_files(checkout)
     # Guard the comparison: an empty source set would pass vacuously.
     assert any(name.endswith(".yaml") for name in expected)
     assert sorted(expected - packed) == []

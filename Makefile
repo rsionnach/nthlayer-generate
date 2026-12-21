@@ -1,4 +1,4 @@
-.PHONY: help dev-up dev-down dev-logs promtool test test-cov lint typecheck format clean demo-reconcile mock-server docs docs-serve demo-gifs lock lock-upgrade smoke smoke-full
+.PHONY: help dev-up dev-down dev-logs promtool test test-cov lint typecheck format clean demo-reconcile mock-server docs docs-serve lock lock-upgrade smoke smoke-full
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -146,15 +146,6 @@ docs: ## Build documentation site
 
 docs-serve: ## Serve documentation locally
 	uv run --extra docs mkdocs serve
-
-# Demo GIFs (requires VHS: https://github.com/charmbracelet/vhs)
-demo-gifs: ## Generate CLI demo GIFs using VHS
-	@echo "Generating CLI demo GIFs..."
-	vhs demo/vhs/apply-demo.tape
-	vhs demo/vhs/portfolio-demo.tape
-	vhs demo/vhs/plan-demo.tape
-	vhs demo/vhs/slo-demo.tape
-	@echo "✅ Demo GIFs generated in demo/vhs/"
 
 AUDIT_DIR := docs/audits/chunkhound
 RUN_DATE  := $(shell date +%F)

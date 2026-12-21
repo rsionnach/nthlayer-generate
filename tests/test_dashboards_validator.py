@@ -192,23 +192,23 @@ class TestDashboardValidator:
         assert result.discovery_count == 50
         mock_resolver.discover_for_service.assert_called_once_with("test-service")
 
-    @patch("nthlayer_generate.dashboards.validator.create_resolver")
     @patch("nthlayer_generate.dashboards.validator.get_intents_for_technology")
-    def test_validate_discovery_error(self, mock_get_intents, mock_create_resolver):
-        """Test validation handles discovery errors."""
-        mock_resolver = MagicMock()
-        mock_resolver.discover_for_service.side_effect = ConnectionError("Connection refused")
-        mock_create_resolver.return_value = mock_resolver
+    def test_validate_discovery_error(self, mock_get_intents):
+        """An unreachable Prometheus is recorded as a discovery error.
 
+        The real resolver and client against a refused port: discovery raises
+        MetricDiscoveryError there (opensrm-env3), not ConnectionError.
+        """
         mock_get_intents.return_value = {}
 
-        validator = DashboardValidator(prometheus_url="http://prometheus:9090")
+        validator = DashboardValidator(prometheus_url="http://127.0.0.1:1")
         result = validator.validate(
             service_name="test-service",
             technologies={"postgresql"},
         )
 
-        assert result.discovery_error == "Connection refused"
+        assert result.discovery_error is not None
+        assert result.discovery_count == 0
 
     @patch("nthlayer_generate.dashboards.validator.create_resolver")
     @patch(

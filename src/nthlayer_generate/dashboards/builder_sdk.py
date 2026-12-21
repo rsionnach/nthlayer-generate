@@ -114,12 +114,12 @@ class DashboardBuilderSDK:
         """
         # Step 1: Discover metrics if resolver available AND no metrics already discovered
         # Skip discovery if metrics were pre-loaded (e.g., from global discovery)
+        # A discovery error propagates: building on without it would turn
+        # every panel into a query-less "needs instrumentation" stat panel
+        # and still succeed (opensrm-env3).
         if self.resolver and self.resolver.discovery and not self.resolver.discovered_metrics:
-            try:
-                metric_count = self.resolver.discover_for_service(self.context.name)
-                logger.info(f"Discovered {metric_count} metrics for {self.context.name}")
-            except Exception as e:
-                logger.warning(f"Metric discovery failed: {e}, continuing without discovery")
+            metric_count = self.resolver.discover_for_service(self.context.name)
+            logger.info(f"Discovered {metric_count} metrics for {self.context.name}")
 
         # Create dashboard
         dash = self.adapter.create_dashboard(service=self.context, editable=True)

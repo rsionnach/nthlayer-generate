@@ -27,11 +27,13 @@ def _check_prometheus_available() -> bool:
     """Check if Prometheus is reachable."""
     try:
         import requests
-
-        response = requests.get(f"{PROMETHEUS_URL}/api/v1/status/runtimeinfo", timeout=5)
-        return response.status_code == 200
-    except Exception:
+    except ImportError:
         return False
+    try:
+        response = requests.get(f"{PROMETHEUS_URL}/api/v1/status/runtimeinfo", timeout=5)
+    except requests.RequestException:
+        return False
+    return response.status_code == 200
 
 
 # Skip integration tests if Prometheus not available
@@ -104,10 +106,9 @@ class TestDiscoverMetricsWithDetails:
             service_name="test-service",
         )
 
-        # Should return empty result on connection error
-        assert result is not None
-        assert result.total_metrics == 0
-        assert result.metrics == []
+        # Unreachable: None, as the docstring says, not an empty result
+        # (the client stopped answering an error with no metrics, opensrm-env3).
+        assert result is None
 
 
 class TestDiscoverAllMetrics:

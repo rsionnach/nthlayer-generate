@@ -12,6 +12,7 @@ from nthlayer_generate.cli.ux import console, error, header
 
 logger = structlog.get_logger()
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
+from nthlayer_generate.discovery.client import MetricDiscoveryError
 
 
 def generate_dashboard_command(
@@ -129,6 +130,7 @@ def generate_dashboard_command(
         return 1
     except (
         ManifestLoadError,
+        MetricDiscoveryError,  # --prometheus-url given and not answerable (opensrm-env3)
         yaml.YAMLError,
         ValueError,
         KeyError,

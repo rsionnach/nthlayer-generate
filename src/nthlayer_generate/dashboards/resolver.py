@@ -156,22 +156,22 @@ class MetricResolver:
 
         Returns:
             Number of metrics discovered
+
+        Raises:
+            MetricDiscoveryError: Prometheus could not be asked. Not caught
+                here: an unreachable server is not an empty one
+                (opensrm-env3).
         """
         if not self.discovery:
             logger.warning("No discovery client configured, skipping metric discovery")
             return 0
 
-        try:
-            selector = f'{{service="{service_name}"}}'
-            self.discovery_result = self.discovery.discover(selector)
-            self.discovered_metrics = {m.name for m in self.discovery_result.metrics}
+        selector = f'{{service="{service_name}"}}'
+        self.discovery_result = self.discovery.discover(selector)
+        self.discovered_metrics = {m.name for m in self.discovery_result.metrics}
 
-            logger.info(f"Discovered {len(self.discovered_metrics)} metrics for {service_name}")
-            return len(self.discovered_metrics)
-
-        except Exception as e:
-            logger.error(f"Failed to discover metrics for {service_name}: {e}")
-            return 0
+        logger.info(f"Discovered {len(self.discovered_metrics)} metrics for {service_name}")
+        return len(self.discovered_metrics)
 
     def set_discovered_metrics(self, metrics: Set[str]) -> None:
         """

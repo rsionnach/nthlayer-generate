@@ -177,6 +177,16 @@ def apply_command(
     else:  # text (default)
         print_apply_summary(result, verbose=verbose)
 
+    # --lint and --push-ruler act on this run's alerts. An alerts.yaml in the
+    # output directory from an earlier run is not this run's: with none
+    # generated now (no alerts step, or one that produced 0 alerts and so
+    # wrote no file), nothing is linted or pushed, which fails (opensrm-env3).
+    if (lint or push_ruler) and result.success and not result.resources_created.get("alerts"):
+        flags = " and ".join(f for f, on in (("--lint", lint), ("--push-ruler", push_ruler)) if on)
+        console.print()
+        console.print(f"  [red]✗ {flags}: this run generated no alerts, so nothing was done[/red]")
+        return 1
+
     # Lint generated alerts if requested
     if lint and result.success:
         lint_exit_code = _lint_generated_alerts(result.output_dir, verbose=verbose)
@@ -195,23 +205,27 @@ def apply_command(
 
 
 def _lint_generated_alerts(output_dir: Path, verbose: bool = False) -> int:
-    """Lint generated alerts with pint."""
+    """Lint generated alerts with pint.
+
+    --lint asks for the alerts to be checked, so a run that checks nothing
+    fails: no alerts.yaml, or no pint (decision fail-closed, opensrm-env3).
+    """
     from nthlayer_generate.validation import PintLinter, is_pint_available
 
     alerts_file = output_dir / "alerts.yaml"
     if not alerts_file.exists():
-        if verbose:
-            console.print("  [dim]ℹ No alerts.yaml found, skipping lint[/dim]")
-        return 0
+        console.print()
+        console.print("  [red]✗ --lint: no alerts.yaml was generated, so nothing was linted[/red]")
+        return 1
 
     if not is_pint_available():
         console.print()
-        console.print("  [yellow]⚠ pint not installed - skipping alert validation[/yellow]")
+        console.print("  [red]✗ --lint: pint is not installed, so the alerts were not linted[/red]")
         console.print("    [dim]Install: brew install cloudflare/cloudflare/pint[/dim]")
         console.print(
             "    [dim]Or download from: https://github.com/cloudflare/pint/releases[/dim]"
         )
-        return 0  # Don't fail, just warn
+        return 1
 
     console.print()
     console.print("[bold]Validating alerts with pint...[/bold]")
@@ -241,7 +255,11 @@ def _lint_generated_alerts(output_dir: Path, verbose: bool = False) -> int:
 
 
 def _push_to_mimir_ruler(output_dir: Path, service_name: str, verbose: bool = False) -> int:
-    """Push generated alerts to Mimir/Cortex Ruler API."""
+    """Push generated alerts to Mimir/Cortex Ruler API.
+
+    A requested push that did not happen fails: no alerts.yaml, or no
+    MIMIR_RULER_URL (decision fail-closed, opensrm-env3).
+    """
     import asyncio
     import os
 
@@ -249,17 +267,21 @@ def _push_to_mimir_ruler(output_dir: Path, service_name: str, verbose: bool = Fa
 
     alerts_file = output_dir / "alerts.yaml"
     if not alerts_file.exists():
-        if verbose:
-            console.print("  [dim]ℹ No alerts.yaml found, skipping Mimir push[/dim]")
-        return 0
+        console.print()
+        console.print(
+            "  [red]✗ --push-ruler: no alerts.yaml was generated, so nothing was pushed[/red]"
+        )
+        return 1
 
     # Get Mimir configuration from environment
     ruler_url = os.environ.get("MIMIR_RULER_URL")
     if not ruler_url:
         console.print()
-        console.print("  [yellow]⚠ MIMIR_RULER_URL not set - skipping Mimir push[/yellow]")
+        console.print(
+            "  [red]✗ --push-ruler: MIMIR_RULER_URL is not set, so nothing was pushed[/red]"
+        )
         console.print("    [dim]Set: export MIMIR_RULER_URL=https://your-mimir:8080[/dim]")
-        return 0
+        return 1
 
     tenant_id = os.environ.get("MIMIR_TENANT_ID")
     api_key = os.environ.get("MIMIR_API_KEY")

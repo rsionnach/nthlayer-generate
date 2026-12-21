@@ -9,6 +9,10 @@ from nthlayer_generate.cli.dashboard import generate_dashboard_command
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
 
 BUILDER = "nthlayer_generate.cli.dashboard.build_dashboard_from_manifest"
+NO_SERIES = "nthlayer_generate.discovery.client.MetricDiscoveryClient._get_metric_names"
+# Nothing listens on port 1: a real connection refused, as from a Prometheus
+# that is down.
+UNREACHABLE_PROMETHEUS = "http://127.0.0.1:1"
 
 MINIMAL_SERVICE_YAML = """
 service:
@@ -277,7 +281,11 @@ service:
         service_file.write_text(FULL_SERVICE_YAML)
         output_file = tmp_path / "dashboard.json"
 
-        with patch(BUILDER, wraps=build_dashboard_from_manifest) as spy:
+        # A Prometheus that answers with no series: discovery succeeds, empty.
+        with (
+            patch(BUILDER, wraps=build_dashboard_from_manifest) as spy,
+            patch(NO_SERIES, return_value=[]),
+        ):
             result = generate_dashboard_command(
                 service_file=str(service_file),
                 output=str(output_file),
@@ -295,6 +303,25 @@ service:
         assert manifest.slos[0].target == 99.9
         assert [d.database_type for d in manifest.dependencies] == ["postgres"]
         assert spy.call_args[1] == {"full_panels": True, "prometheus_url": "http://prom:9090"}
+
+    def test_an_unreachable_prometheus_fails_the_command(self, tmp_path):
+        """Discovery that cannot ask Prometheus fails, and writes no file.
+
+        Before opensrm-env3 the error was logged and every panel became a
+        query-less "needs instrumentation" stat panel, exit 0.
+        """
+        service_file = tmp_path / "service.yaml"
+        service_file.write_text(FULL_SERVICE_YAML)
+        output_file = tmp_path / "dashboard.json"
+
+        result = generate_dashboard_command(
+            service_file=str(service_file),
+            output=str(output_file),
+            prometheus_url=UNREACHABLE_PROMETHEUS,
+        )
+
+        assert result == 1
+        assert not output_file.exists()
 
     def test_written_file_is_builder_output(self, tmp_path):
         """The builder's dict is written verbatim as the dashboard JSON."""

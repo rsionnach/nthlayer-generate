@@ -204,6 +204,19 @@ class PintLinter:
             )
 
             issues = self._parse_output(result.stdout + result.stderr)
+            # A nonzero exit with no error parsed is pint failing to lint at
+            # all (its fatal errors print only as level= log lines, which the
+            # parser skips): an error, never a pass (opensrm-env3).
+            if result.returncode != 0 and not any(i.is_error for i in issues):
+                tail = (result.stdout + result.stderr).strip().splitlines()[-1:] or [""]
+                issues.append(
+                    LintIssue(
+                        severity=Severity.ERROR,
+                        rule_name="",
+                        check="pint/failed",
+                        message=f"pint exited {result.returncode} without reporting a problem: {tail[0]}",
+                    )
+                )
 
             return LintResult(
                 file_path=file_path,

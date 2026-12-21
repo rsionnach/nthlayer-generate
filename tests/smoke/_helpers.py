@@ -47,7 +47,8 @@ def run_nthlayer(*args: str, timeout: int = 30) -> CLIResult:
     refuses it beside ``--no-sources``, which CI sets (UV_NO_SOURCES), and
     with no path sources there is nothing to re-lock against.
     """
-    frozen = [] if os.environ.get("UV_NO_SOURCES") else ["--frozen"]
+    no_sources = os.environ.get("UV_NO_SOURCES", "").strip().lower() in {"1", "true", "yes", "on"}
+    frozen = [] if no_sources else ["--frozen"]
     cmd = ["uv", "run", *frozen, "nthlayer", *args]
     result = subprocess.run(
         cmd,

@@ -92,7 +92,9 @@ def test_only_a_type_this_manifest_does_not_generate_fails(tmp_path: Path) -> No
     assert "alerts" not in detect_resource_types(orchestrator.manifest)
     assert not result.success
     assert result.resources_created == {"slos": 2}
-    assert result.errors == ["--only alerts: apply generates no alerts for this manifest"]
+    assert result.errors == [
+        "--only alerts: apply generated no alerts (none for this manifest, or --skip removed it)"
+    ]
 
 
 def test_a_type_without_a_handler_fails(tmp_path: Path) -> None:
@@ -326,3 +328,30 @@ def test_pint_is_given_a_path_that_resolves_from_its_working_directory(
 
     lint_cmd, cwd = next((c, d) for c, d in calls if c[1] == "lint")
     assert (cwd / lint_cmd[-1]).is_file()
+
+
+def test_only_a_type_that_skip_removes_fails_apply(tmp_path: Path) -> None:
+    _, result = _apply(PAYMENT_API, tmp_path, only=["alerts"], skip=["alerts"])
+
+    assert not result.success
+    assert "alerts" not in result.resources_created
+
+
+def test_a_pint_that_fails_without_reporting_a_problem_fails_the_lint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # pint's fatal errors print only as level= log lines, which the output
+    # parser skips: CI's "no matching files" (PR 171) came out this way.
+    (tmp_path / "alerts.yaml").write_text("groups: []\n")
+
+    def fake_run(cmd: list[str], **_: object) -> SimpleNamespace:
+        fatal = 'level=ERROR msg="Fatal error" err="no matching files"\n'
+        return SimpleNamespace(returncode=1, stdout="", stderr=fatal)
+
+    monkeypatch.setattr("nthlayer_generate.validation.promql.subprocess.run", fake_run)
+    linter = PintLinter()
+    linter._pint_path = "pint"
+
+    result = linter.lint_file(tmp_path / "alerts.yaml")
+
+    assert not result.passed

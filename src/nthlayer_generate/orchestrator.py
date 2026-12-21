@@ -172,12 +172,11 @@ class ServiceOrchestrator:
         ctx = self._build_context()
         engine = ExecutionEngine(self._registry)
         collector = engine.execute(ctx, resource_types, verbose=verbose)
-        # A type named by --only that this manifest has nothing for was
-        # requested and not produced: an error, not a silent no-op
-        # (decision fail-closed, opensrm-env3).
-        detected = detect_resource_types(self.manifest)
+        # A type named by --only that did not run (none for this manifest,
+        # or --skip removed it) was requested and not produced: an error, not
+        # a silent no-op (decision fail-closed, opensrm-env3).
         for rtype in only or []:
-            if rtype not in detected:
+            if rtype not in resource_types:
                 collector.record_only_type_not_produced(rtype)
         # The Grafana push rides on the dashboard step: with no dashboard run
         # (none for this manifest, or --skip dashboard) the requested push

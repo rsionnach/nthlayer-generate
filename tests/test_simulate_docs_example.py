@@ -54,6 +54,27 @@ def test_the_docs_example_dependencies_are_not_critical_as_the_table_says(exampl
     assert deps == {"payment-api": False, "cache-redis": False}
 
 
+def _table_row(field: str) -> list[str]:
+    """The cells of the Manifest Requirements table row named *field*."""
+    rows = [
+        [cell.strip() for cell in line.strip().strip("|").split("|")]
+        for line in PAGE.read_text(encoding="utf-8").splitlines()
+        if line.startswith(f"| {field} |")
+    ]
+    assert len(rows) == 1, f"{PAGE} must have exactly one {field!r} table row"
+    return rows[0]
+
+
+def test_the_criticality_row_names_no_criticality_source():
+    # The row the example and the tests above stand behind: v2 has no
+    # criticality key, so the row must not offer one as a source, and its
+    # default is the only value v2 dependencies get.
+    field, source, fallback = _table_row("Criticality")
+    assert "criticality`" not in source
+    assert "refused" in source and "fallback" in source
+    assert fallback.startswith("Not critical")
+
+
 def test_the_docs_example_refuses_a_criticality_key(tmp_path: Path):
     # What the table says happens to a manifest that still sets one.
     yaml_text = _example_yaml().replace(

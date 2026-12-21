@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.17](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.16...v5.0.17) (2026-12-21)
+
+
+### Bug Fixes
+
+* ship templates and schema in the wheel (opensrm-ekx5) ([7d649a7](https://github.com/rsionnach/nthlayer-generate/commit/7d649a78f50fdf4a1deae97bf01706da13658ceb))
+
 ## [5.0.16](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.15...v5.0.16) (2026-12-20)
 
 

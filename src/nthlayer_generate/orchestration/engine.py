@@ -40,20 +40,17 @@ class ExecutionEngine:
                 count = handler.generate(ctx)
                 collector.record(rtype, count)
                 if verbose:
-                    _log_success(rtype, count, handler.display_name, ctx.push_to_grafana)
+                    _log_success(rtype, count, handler.display_name)
             except Exception as e:
                 collector.record_error(handler.display_name, e)
 
         return collector
 
 
-def _log_success(resource_type: str, count: int, display_name: str, push_to_grafana: bool) -> None:
+def _log_success(resource_type: str, count: int, display_name: str) -> None:
     """Log success message for a generated resource."""
     if resource_type == "dashboard":
-        if push_to_grafana:
-            print("✅ Dashboard created and pushed to Grafana")
-        else:
-            print("✅ Dashboard created")
+        print("✅ Dashboard created")
     elif resource_type == "pagerduty":
         print("✅ PagerDuty service created")
     else:

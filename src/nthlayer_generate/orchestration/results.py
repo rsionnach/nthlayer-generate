@@ -61,6 +61,16 @@ class ResultCollector:
         """Record a generation failure."""
         self._result.errors.append(f"{display_name.capitalize()} generation failed: {error}")
 
+    def created(self, resource_type: str) -> bool:
+        """Whether a resource of this type was generated in this run."""
+        return resource_type in self._result.resources_created
+
+    def record_push_failed(self, error: Exception) -> None:
+        """Record a requested push that ran and failed. The error names its
+        flag (--push-grafana: ...), so it reads as the push's failure, not as
+        a generation failure (opensrm-oahe)."""
+        self._result.errors.append(str(error))
+
     def record_push_not_run(self, flag: str, reason: str) -> None:
         """Record a requested push that never ran."""
         self._result.errors.append(f"{flag}: {reason}, so nothing was pushed")

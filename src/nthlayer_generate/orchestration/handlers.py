@@ -125,10 +125,9 @@ class DashboardHandler:
         )
         output_file = ctx.output_dir / "dashboard.json"
         output_file.write_text(json.dumps(dashboard, indent=2, sort_keys=True), encoding="utf-8")
-
-        if ctx.push_to_grafana:
-            _push_dashboard_to_grafana(output_file, ctx.service_name)
-
+        # --push-grafana is not part of generation: Orchestrator.apply pushes
+        # after this step, so a failed push is reported as the push's failure
+        # and the dashboard still counts (opensrm-oahe).
         return 1
 
 

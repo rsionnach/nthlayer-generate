@@ -31,7 +31,6 @@ class OrchestratorContext:
     output_dir: Path
     env: Optional[str]
     prometheus_url: Optional[str] = None
-    push_to_grafana: bool = False
 
 
 @runtime_checkable

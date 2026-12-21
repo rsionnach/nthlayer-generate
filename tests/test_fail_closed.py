@@ -168,6 +168,56 @@ def test_push_grafana_to_an_unreachable_grafana_fails_apply(
     assert code == 1
 
 
+@pytest.mark.parametrize(
+    "grafana",
+    [
+        pytest.param({}, id="unconfigured"),
+        pytest.param(
+            {"NTHLAYER_GRAFANA_URL": UNREACHABLE, "NTHLAYER_GRAFANA_API_KEY": "token"},
+            id="unreachable",
+        ),
+    ],
+)
+def test_a_failed_push_is_the_pushs_failure_not_the_dashboards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, grafana: dict[str, str]
+) -> None:
+    # opensrm-oahe: the dashboard was generated and written; only the push
+    # failed. It used to read "Dashboard generation failed: --push-grafana: ..."
+    # with the dashboard dropped from the count.
+    monkeypatch.delenv("NTHLAYER_GRAFANA_URL", raising=False)
+    monkeypatch.delenv("NTHLAYER_GRAFANA_API_KEY", raising=False)
+    for name, value in grafana.items():
+        monkeypatch.setenv(name, value)
+    orchestrator = ServiceOrchestrator(PAYMENT_API, push_to_grafana=True)
+    orchestrator.output_dir = tmp_path
+
+    result = orchestrator.apply(only=["dashboard"])
+
+    assert not result.success
+    assert result.resources_created == {"dashboard": 1}
+    assert (tmp_path / "dashboard.json").is_file()
+    assert len(result.errors) == 1
+    assert result.errors[0].startswith("--push-grafana: ")
+
+
+def test_a_dashboard_that_failed_to_generate_is_not_pushed(tmp_path: Path) -> None:
+    # Generation fails (metric discovery against nothing), so there is no
+    # dashboard from this run to push: two errors, neither a push attempt.
+    orchestrator = ServiceOrchestrator(
+        PAYMENT_API, push_to_grafana=True, prometheus_url=UNREACHABLE
+    )
+    orchestrator.output_dir = tmp_path
+
+    result = orchestrator.apply(only=["dashboard"])
+
+    assert "dashboard" not in result.resources_created
+    assert [e.split(":", 1)[0] for e in result.errors] == [
+        "Dashboard generation failed",
+        "--push-grafana",
+    ]
+    assert result.errors[1].endswith("no dashboard was generated, so nothing was pushed")
+
+
 def test_push_ruler_with_no_alerts_fails_apply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

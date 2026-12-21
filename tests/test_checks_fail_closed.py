@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 import pytest
+from golden._corpus import V2_EXAMPLES
 
 from nthlayer_generate.cli.alerts import alerts_evaluate_command
 from nthlayer_generate.cli.lint import lint_command
@@ -25,7 +26,6 @@ from nthlayer_generate.validation.promql import LintResult, PintLinter
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "examples" / "services"
-V2_EXAMPLES = REPO.parent / "opensrm" / "spec" / "v2" / "examples"
 # A legacy service: / resources: spec, the shape validate-spec's policies read.
 LEGACY_SPEC = EXAMPLES / "payment-api.yaml"
 

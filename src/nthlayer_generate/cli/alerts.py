@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -37,25 +36,20 @@ from nthlayer_generate.specs.alerting import (
 
 def alerts_evaluate_command(
     service_file: str,
-    prometheus_url: str | None = None,
-    dry_run: bool = False,
-    no_notify: bool = False,
     output_format: str = "table",
     path: str | None = None,
 ) -> int:
     """
-    Evaluate alert rules against live or simulated budget data.
+    Evaluate alert rules against measured budget data.
 
+    generate reads no live budgets, so with no measurements every service is
+    reported as not evaluated and the command exits 2 (opensrm-zpc2); use
+    ``alerts test --simulate-burn`` to see what a given burn would fire.
     If ``--path`` is given, evaluates all manifests in the directory.
     """
     from nthlayer_generate.slos.pipeline import AlertPipeline
 
-    prom_url = prometheus_url or os.environ.get("NTHLAYER_PROMETHEUS_URL")
-    pipeline = AlertPipeline(
-        prometheus_url=prom_url,
-        dry_run=dry_run,
-        notify=not no_notify,
-    )
+    pipeline = AlertPipeline()
 
     if path:
         results = _evaluate_directory(pipeline, path)
@@ -107,19 +101,13 @@ def alerts_show_command(
 
 def alerts_test_command(
     service_file: str,
-    prometheus_url: str | None = None,
     simulate_burn: float = 80.0,
-    no_notify: bool = False,
 ) -> int:
-    """Simulate budget burn and show what would fire.
-
-    By default, notifications are sent to configured channels (e.g. Slack).
-    Pass ``no_notify=True`` to suppress them.
-    """
+    """Simulate budget burn and show what would fire. Nothing is sent:
+    notification dispatch belongs to nthlayer-workers."""
     from nthlayer_generate.slos.pipeline import AlertPipeline
 
-    prom_url = prometheus_url or os.environ.get("NTHLAYER_PROMETHEUS_URL")
-    pipeline = AlertPipeline(prometheus_url=prom_url, dry_run=False, notify=not no_notify)
+    pipeline = AlertPipeline()
     manifest = load_manifest(service_file, suppress_deprecation_warning=True)
     result = pipeline.evaluate_service(manifest, simulate_burn_pct=simulate_burn)
 
@@ -281,7 +269,13 @@ def _print_rules_table(service: str, tier: str, rules: list) -> None:
 
 
 def _exit_code(results: list) -> int:
-    """Determine exit code from pipeline results."""
+    """Determine exit code from pipeline results.
+
+    No result, or a service that could not be evaluated, is exit 2: "could
+    not evaluate" is never folded into healthy (decision fail-closed).
+    """
+    if not results or any(r.errors for r in results):
+        return 2
     for r in results:
         if r.worst_severity == "critical":
             return 2
@@ -303,7 +297,7 @@ def register_alerts_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Evaluate, simulate, and test alert rules",
         description=(
             "Run alert evaluation against service specs. "
-            "Exit codes: 0=healthy, 1=warning, 2=critical."
+            "Exit codes: 0=healthy, 1=warning, 2=critical or not evaluated."
         ),
     )
 
@@ -312,13 +306,6 @@ def register_alerts_parser(subparsers: argparse._SubParsersAction) -> None:
     # evaluate
     eval_p = alerts_sub.add_parser("evaluate", help="Full pipeline evaluation")
     eval_p.add_argument("service_file", nargs="?", help="Path to service YAML file")
-    eval_p.add_argument(
-        "--prometheus-url",
-        "-p",
-        help="Prometheus URL (or set NTHLAYER_PROMETHEUS_URL)",
-    )
-    eval_p.add_argument("--dry-run", action="store_true", help="No notifications")
-    eval_p.add_argument("--no-notify", action="store_true", help="Suppress notifications")
     eval_p.add_argument(
         "--format",
         choices=["table", "json"],
@@ -344,20 +331,10 @@ def register_alerts_parser(subparsers: argparse._SubParsersAction) -> None:
     test_p = alerts_sub.add_parser("test", help="Simulate burn and show what would fire")
     test_p.add_argument("service_file", help="Path to service YAML file")
     test_p.add_argument(
-        "--prometheus-url",
-        "-p",
-        help="Prometheus URL (or set NTHLAYER_PROMETHEUS_URL)",
-    )
-    test_p.add_argument(
         "--simulate-burn",
         type=float,
         default=80.0,
         help="Percentage of budget consumed to simulate (default: 80)",
-    )
-    test_p.add_argument(
-        "--no-notify",
-        action="store_true",
-        help="Suppress sending notifications to configured channels",
     )
 
 
@@ -368,9 +345,6 @@ def handle_alerts_command(args: argparse.Namespace) -> int:
     if sub == "evaluate":
         return alerts_evaluate_command(
             service_file=getattr(args, "service_file", None) or "",
-            prometheus_url=getattr(args, "prometheus_url", None),
-            dry_run=getattr(args, "dry_run", False),
-            no_notify=getattr(args, "no_notify", False),
             output_format=getattr(args, "format", "table"),
             path=getattr(args, "path", None),
         )
@@ -384,9 +358,7 @@ def handle_alerts_command(args: argparse.Namespace) -> int:
     if sub == "test":
         return alerts_test_command(
             service_file=args.service_file,
-            prometheus_url=getattr(args, "prometheus_url", None),
             simulate_burn=getattr(args, "simulate_burn", 80.0),
-            no_notify=getattr(args, "no_notify", False),
         )
 
     console.print("Usage: nthlayer alerts {evaluate|show|test}")

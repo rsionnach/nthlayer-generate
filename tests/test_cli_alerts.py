@@ -115,25 +115,27 @@ class TestAlertsShow:
 
 
 class TestAlertsEvaluate:
-    def test_evaluate_dry_run_json(self, tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+    def test_evaluate_json(self, tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
         f = _write_opensrm_manifest(tmp_path)
-        alerts_evaluate_command(f, dry_run=True, output_format="json")
+        code = alerts_evaluate_command(f, output_format="json")
         out = json.loads(capsys.readouterr().out)
         assert isinstance(out, list)
         assert len(out) == 1
         assert out[0]["service"] == "test-svc"
+        # No measurements: not evaluated, never healthy (opensrm-zpc2).
+        assert code == 2
+        assert out[0]["errors"] and out[0]["budgets"] == []
 
     def test_evaluate_table_format(self, tmp_path: Path) -> None:
         f = _write_opensrm_manifest(tmp_path)
-        code = alerts_evaluate_command(f, dry_run=True, output_format="table")
-        assert code in (0, 1, 2)
+        code = alerts_evaluate_command(f, output_format="table")
+        assert code == 2
 
     def test_evaluate_directory(self, tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
         _write_opensrm_manifest(tmp_path, name="svc-a")
         _write_opensrm_manifest(tmp_path, name="svc-b", tier="standard")
         alerts_evaluate_command(
             service_file="",
-            dry_run=True,
             output_format="json",
             path=str(tmp_path),
         )
@@ -147,12 +149,11 @@ class TestAlertsEvaluate:
     ) -> None:
         code = alerts_evaluate_command(
             service_file="",
-            dry_run=True,
             output_format="json",
             path=str(tmp_path / "nonexistent"),
         )
-        # Empty results → exit 0
-        assert code == 0
+        # Nothing evaluated is not healthy (opensrm-zpc2).
+        assert code == 2
 
     def test_evaluate_directory_with_bad_file(
         self,
@@ -165,7 +166,6 @@ class TestAlertsEvaluate:
         bad_file.write_text("apiVersion: srm/v1\nkind: ServiceReliabilityManifest\n")
         code = alerts_evaluate_command(
             service_file="",
-            dry_run=True,
             output_format="table",
             path=str(tmp_path),
         )
@@ -181,7 +181,6 @@ class TestAlertsEvaluate:
         _write_opensrm_manifest(tmp_path, name="err-svc", with_alerting=False)
         alerts_evaluate_command(
             service_file="",
-            dry_run=True,
             output_format="table",
             path=str(tmp_path),
         )
@@ -270,13 +269,10 @@ class TestHandleAlertsCommand:
             alerts_command="evaluate",
             service_file=f,
             format="table",
-            dry_run=True,
-            no_notify=True,
-            prometheus_url=None,
             path=None,
         )
         code = handle_alerts_command(args)
-        assert code in (0, 1, 2)
+        assert code == 2
 
     def test_routes_to_test(self, tmp_path: Path) -> None:
         f = _write_opensrm_manifest(tmp_path)
@@ -284,7 +280,6 @@ class TestHandleAlertsCommand:
             alerts_command="test",
             service_file=f,
             simulate_burn=85.0,
-            prometheus_url=None,
         )
         code = handle_alerts_command(args)
         assert code in (0, 1, 2)

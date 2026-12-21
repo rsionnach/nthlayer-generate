@@ -140,6 +140,16 @@ class AlertPipeline:
         # Resolve channels (used for alert rule construction)
         channels = alerting.channels.resolve_env_vars()
 
+        if sli_measurements is None and simulate_burn_pct is None:
+            # No SLI data and no simulation: a budget built from nothing reads
+            # as untouched, so every rule would report healthy having checked
+            # nothing (opensrm-zpc2, decision fail-closed).
+            result.errors.append(
+                "not evaluated: no SLI measurements were given "
+                "(generate does not read live budgets)"
+            )
+            return result
+
         # 2. For each SLO: build budget, evaluate rules
         for slo_def in budgeted:
             slo = _build_slo_from_manifest(manifest, slo_def)

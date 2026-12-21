@@ -387,7 +387,7 @@ def test_alerts_evaluate_counts_the_rules_the_block_puts_in_force(
 ) -> None:
     path = ALERTING_CASES[case][0](tmp_path)
     capsys.readouterr()
-    alerts_evaluate_command(str(path), no_notify=True, output_format="json")
+    alerts_evaluate_command(str(path), output_format="json")
     (result,) = json.loads(capsys.readouterr().out)
     assert result["rules_evaluated"] == sum(_expected_effective_rules(case).values())
 
@@ -409,7 +409,7 @@ ALERTS_TEST_EXIT = {"srm-valid": 1, "legacy-valid": 1, "srm-missing": 2}
 @pytest.mark.parametrize("case", sorted(ALERTING_CASES))
 def test_alerts_test_exit_code_follows_the_block(case: str, tmp_path: Path) -> None:
     path = ALERTING_CASES[case][0](tmp_path)
-    exit_code = alerts_test_command(str(path), simulate_burn=80.0, no_notify=True)
+    exit_code = alerts_test_command(str(path), simulate_burn=80.0)
     assert exit_code == ALERTS_TEST_EXIT[case]
 
 
@@ -540,11 +540,11 @@ def _show(path: Path) -> None:
 
 
 def _evaluate(path: Path) -> None:
-    alerts_evaluate_command(str(path), no_notify=True, output_format="json")
+    alerts_evaluate_command(str(path), output_format="json")
 
 
 def _test(path: Path) -> None:
-    alerts_test_command(str(path), no_notify=True)
+    alerts_test_command(str(path))
 
 
 @pytest.mark.parametrize(

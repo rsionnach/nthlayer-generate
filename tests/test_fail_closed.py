@@ -200,6 +200,24 @@ def test_a_failed_push_is_the_pushs_failure_not_the_dashboards(
     assert result.errors[0].startswith("--push-grafana: ")
 
 
+def test_a_malformed_grafana_org_id_is_the_pushs_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Raised before the push's own try; it must still be recorded, not crash
+    # apply (opensrm-snuh correctness review).
+    monkeypatch.setenv("NTHLAYER_GRAFANA_URL", UNREACHABLE)
+    monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "token")
+    monkeypatch.setenv("NTHLAYER_GRAFANA_ORG_ID", "abc")
+    orchestrator = ServiceOrchestrator(PAYMENT_API, push_to_grafana=True)
+    orchestrator.output_dir = tmp_path
+
+    result = orchestrator.apply(only=["dashboard"])
+
+    assert result.resources_created == {"dashboard": 1}
+    assert len(result.errors) == 1
+    assert result.errors[0].startswith("--push-grafana: ")
+
+
 def test_a_dashboard_that_failed_to_generate_is_not_pushed(tmp_path: Path) -> None:
     # Generation fails (metric discovery against nothing), so there is no
     # dashboard from this run to push: two errors, neither a push attempt.

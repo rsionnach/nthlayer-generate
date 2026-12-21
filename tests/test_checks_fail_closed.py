@@ -71,6 +71,23 @@ def test_a_v2_manifest_is_not_a_pass() -> None:
     assert validate_spec_command(str(V2_EXAMPLES / "services" / "api.yaml")) == 2
 
 
+@pytest.mark.parametrize(
+    "broken",
+    [
+        pytest.param("service:\n  name: {unclosed\nresources: []\n", id="syntax-error"),
+        pytest.param(
+            "service:\n  name: a\nresources: []\n---\nservice:\n  name: b\nresources: []\n",
+            id="two-documents",
+        ),
+    ],
+)
+def test_a_legacy_spec_that_does_not_parse_fails_its_directory(tmp_path: Path, broken: str) -> None:
+    (tmp_path / "payment-api.yaml").write_text(LEGACY_SPEC.read_text(encoding="utf-8"))
+    (tmp_path / "broken.yaml").write_text(broken)
+
+    assert validate_spec_command(str(tmp_path)) == 2
+
+
 def test_a_legacy_spec_is_still_checked() -> None:
     # The shipped payment-api example passes the shipped policies.
     assert validate_spec_command(str(LEGACY_SPEC)) == 0

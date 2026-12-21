@@ -107,11 +107,16 @@ def validate_spec_command(
 
 def _is_legacy_spec(text: str) -> bool:
     """Whether ``text`` is a legacy NthLayer spec: a YAML mapping with top-level
-    ``service`` and ``resources`` keys, the shape the policies read."""
+    ``service`` and ``resources`` keys, the shape the policies read.
+
+    Text that does not parse (a syntax error, several documents) is kept when
+    it names both keys, so the validator reports it as invalid YAML instead of
+    the file being dropped and its directory passing without it.
+    """
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError:
-        return False
+        return "service:" in text and "resources:" in text
     return isinstance(data, dict) and "service" in data and "resources" in data
 
 

@@ -552,7 +552,7 @@
     },
     "backstage.json": {
       "deploymentGate": {
-        "blockingThreshold": null,
+        "blockingThreshold": 5.0,
         "budgetRemainingPercent": null,
         "message": null,
         "recommendations": [],

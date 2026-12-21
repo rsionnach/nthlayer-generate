@@ -1,0 +1,6 @@
+{
+  "error": [
+    "ValueError",
+    "Service 'checkout-api' has no availability SLO — required for simulation"
+  ]
+}

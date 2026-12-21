@@ -1,0 +1,60 @@
+{
+  "groups": [
+    {
+      "name": "marketing-site",
+      "rules": [
+        {
+          "alert": "marketing-site_ApplicationError",
+          "annotations": {
+            "description": "Error-level log entries detected in application logs.",
+            "summary": "[marketing-site] Application errors detected"
+          },
+          "expr": "sum(count_over_time({app=\"marketing-site\"} |~ \"(?i)error|exception|fatal\" [5m])) > 10",
+          "for": "5m",
+          "labels": {
+            "service": "marketing-site",
+            "severity": "warning",
+            "source": "service",
+            "team": "web-platform",
+            "technology": "x-web",
+            "tier": "standard"
+          }
+        },
+        {
+          "alert": "marketing-site_ApplicationHighErrorRate",
+          "annotations": {
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[marketing-site] High error rate in application"
+          },
+          "expr": "sum(count_over_time({app=\"marketing-site\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
+          "labels": {
+            "service": "marketing-site",
+            "severity": "critical",
+            "source": "service",
+            "team": "web-platform",
+            "technology": "x-web",
+            "tier": "standard"
+          }
+        },
+        {
+          "alert": "marketing-site_ApplicationPanic",
+          "annotations": {
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[marketing-site] Application panic/crash detected"
+          },
+          "expr": "count_over_time({app=\"marketing-site\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "service": "marketing-site",
+            "severity": "critical",
+            "source": "service",
+            "team": "web-platform",
+            "technology": "x-web",
+            "tier": "standard"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -145,12 +145,11 @@ class AlertTemplateLoader:
                       summary: Alert summary
                       description: Alert description
         """
-        try:
-            with open(template_file, encoding="utf-8") as f:
-                data = yaml.safe_load(f)
-        except (FileNotFoundError, yaml.YAMLError, OSError) as e:
-            logger.error(f"Failed to load {template_file}: {e}")
-            return []
+        # A template that exists and cannot be read or parsed raises: callers
+        # fail the run rather than count its alerts as 0 (decision
+        # fail-closed, opensrm-env3).
+        with open(template_file, encoding="utf-8") as f:
+            data = yaml.safe_load(f)
 
         # Determine category from parent directory
         category = template_file.parent.name

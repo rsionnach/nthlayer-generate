@@ -98,6 +98,7 @@ spec:
               key: api-key
       script: |
         pip install nthlayer
+        # --lint needs pint on PATH (github.com/cloudflare/pint); without it apply exits 1
         nthlayer apply $(params.service-file) --push-ruler --lint
 ```
 
@@ -118,6 +119,8 @@ jobs:
           MIMIR_RULER_URL: ${{ secrets.MIMIR_RULER_URL }}
           MIMIR_TENANT_ID: ${{ secrets.MIMIR_TENANT_ID }}
           MIMIR_API_KEY: ${{ secrets.MIMIR_API_KEY }}
+        # --lint needs pint on PATH (github.com/cloudflare/pint); without it
+        # apply exits 1. Drop --lint, or install pint in an earlier step.
         run: |
           nthlayer apply service.yaml --push-ruler --lint
 ```

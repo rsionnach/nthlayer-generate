@@ -111,11 +111,12 @@ def test_json_stdout_survives_a_closed_stderr(command: tuple[str, ...], tmp_path
     json.loads(result.stdout)
 
 
-def test_apply_json_stdout_survives_an_unconditional_handler_warning(tmp_path: Path) -> None:
-    """A handler print that does not depend on -v also goes to stderr.
+def test_apply_json_stdout_survives_a_failed_push(tmp_path: Path) -> None:
+    """A failed handler step still leaves stdout as one JSON report.
 
-    --push-grafana with Grafana unconfigured prints "Grafana not configured"
-    (orchestration/handlers.py) with or without -v (opensrm-f751).
+    --push-grafana with Grafana unconfigured fails the apply (opensrm-env3):
+    exit 1, and the report on stdout names the push in its errors
+    (opensrm-f751 kept stdout to the report).
     """
     env = {k: v for k, v in os.environ.items() if not k.startswith("NTHLAYER_GRAFANA_")}
     result = subprocess.run(
@@ -135,6 +136,7 @@ def test_apply_json_stdout_survives_an_unconditional_handler_warning(tmp_path: P
         cwd=str(PROJECT_ROOT),
         env=env,
     )
-    assert result.returncode == 0, result.stderr[:600]
-    json.loads(result.stdout)
-    assert "Grafana not configured" in result.stderr, result.stderr[:600]
+    assert result.returncode == 1, result.stderr[:600]
+    report = json.loads(result.stdout)
+    assert report["success"] is False
+    assert any("--push-grafana" in error for error in report["errors"]), report["errors"]

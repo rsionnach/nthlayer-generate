@@ -615,33 +615,27 @@ class TestLogSuccess:
 class TestPushDashboardToGrafana:
     """Tests for _push_dashboard_to_grafana module function."""
 
-    def test_push_no_grafana_config(self, tmp_path, monkeypatch, capsys):
-        """Test push when Grafana not configured."""
-        monkeypatch.delenv("NTHLAYER_GRAFANA_URL", raising=False)
-        monkeypatch.delenv("NTHLAYER_GRAFANA_API_KEY", raising=False)
-
-        # Create dashboard file
+    # A requested push that did not happen raises (opensrm-env3); the engine
+    # turns that into a failed apply.
+    @pytest.mark.parametrize("unset", ["NTHLAYER_GRAFANA_URL", "NTHLAYER_GRAFANA_API_KEY"])
+    def test_push_without_grafana_config_raises(self, tmp_path, monkeypatch, unset):
+        monkeypatch.setenv("NTHLAYER_GRAFANA_URL", "http://grafana:3000")
+        monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "test-key")
+        monkeypatch.delenv(unset)
         dashboard_file = tmp_path / "dashboard.json"
         dashboard_file.write_text(json.dumps({"dashboard": {"uid": "test"}}))
 
-        _push_dashboard_to_grafana(dashboard_file, "test-service")
+        with pytest.raises(ProviderError):
+            _push_dashboard_to_grafana(dashboard_file, "test-service")
 
-        captured = capsys.readouterr()
-        assert "Grafana not configured" in captured.out
-
-    def test_push_empty_dashboard(self, tmp_path, monkeypatch, capsys):
-        """Test push with empty dashboard JSON."""
+    def test_push_empty_dashboard_raises(self, tmp_path, monkeypatch):
         monkeypatch.setenv("NTHLAYER_GRAFANA_URL", "http://grafana:3000")
         monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "test-key")
-
-        # Create empty dashboard file
         dashboard_file = tmp_path / "dashboard.json"
         dashboard_file.write_text(json.dumps({}))
 
-        _push_dashboard_to_grafana(dashboard_file, "test-service")
-
-        captured = capsys.readouterr()
-        assert "empty" in captured.out.lower()
+        with pytest.raises(ProviderError):
+            _push_dashboard_to_grafana(dashboard_file, "test-service")
 
     @patch("nthlayer_generate.providers.grafana.GrafanaProvider")
     @patch("asyncio.run")
@@ -673,30 +667,15 @@ class TestPushDashboardToGrafana:
         captured = capsys.readouterr()
         assert "pushed" in captured.out.lower() or "Pushing" in captured.out
 
-    @patch("nthlayer_generate.providers.grafana.GrafanaProvider")
-    @patch("asyncio.run")
-    def test_push_failure(
-        self,
-        mock_asyncio_run,
-        mock_provider_class,
-        tmp_path,
-        monkeypatch,
-        capsys,
-    ):
-        """Test push failure handling."""
-        monkeypatch.setenv("NTHLAYER_GRAFANA_URL", "http://grafana:3000")
+    def test_push_to_an_unreachable_grafana_raises(self, tmp_path, monkeypatch):
+        """A real refused connection (nothing listens on port 1) raises."""
+        monkeypatch.setenv("NTHLAYER_GRAFANA_URL", "http://127.0.0.1:1")
         monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "test-key")
-
-        # Create dashboard file
         dashboard_file = tmp_path / "dashboard.json"
         dashboard_file.write_text(json.dumps({"dashboard": {"uid": "test-uid"}}))
 
-        mock_asyncio_run.side_effect = Exception("Connection refused")
-
-        _push_dashboard_to_grafana(dashboard_file, "test-service")
-
-        captured = capsys.readouterr()
-        assert "Failed" in captured.out or "saved locally" in captured.out
+        with pytest.raises(ProviderError):
+            _push_dashboard_to_grafana(dashboard_file, "test-service")
 
 
 class TestEventOrchestration:

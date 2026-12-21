@@ -47,9 +47,17 @@ nthlayer apply <service.yaml> [options]
 | `--push-ruler` | Push alerts to Mimir/Cortex Ruler API |
 | `--output-dir DIR` | Custom output directory |
 | `--dry-run` | Preview without writing |
-| `--lint` | Validate generated alerts with pint |
+| `--only TYPE ...` | Generate only these types (`slos`, `recording-rules`, `backstage`, `alerts`, `dashboard`, `pagerduty`) |
+| `--skip TYPE ...` | Generate everything except these types |
+| `--prometheus-url URL`, `-p` | Discover the service's metrics from Prometheus for the dashboard |
+| `--lint` | Validate generated alerts with pint (pint must be installed) |
 | `--output {text,json}` | Result format on stdout |
 | `-v`, `--verbose` | Show detailed progress |
+
+`apply` exits 1 when anything requested did not happen: a failed generator, an
+`--only` type the manifest does not generate, an unreachable Prometheus, a push
+that pushed nothing, or a lint that linted nothing (see
+[apply](../commands/apply.md#exit-status)).
 
 ### setup
 

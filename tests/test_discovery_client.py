@@ -6,9 +6,10 @@ Tests for Prometheus metric discovery client and classifier.
 from unittest.mock import MagicMock, patch
 
 import httpx
+import pytest
 
 from nthlayer_generate.discovery.classifier import MetricClassifier
-from nthlayer_generate.discovery.client import MetricDiscoveryClient
+from nthlayer_generate.discovery.client import MetricDiscoveryClient, MetricDiscoveryError
 from nthlayer_generate.discovery.models import (
     DiscoveredMetric,
     DiscoveryResult,
@@ -143,19 +144,15 @@ class TestGetMetricNames:
         mock_get.return_value = mock_response
 
         client = MetricDiscoveryClient("http://prometheus:9090")
-        result = client._get_metric_names('{service="api"}')
+        # An error answer is not an empty one: it raises (opensrm-env3).
+        with pytest.raises(MetricDiscoveryError):
+            client._get_metric_names('{service="api"}')
 
-        assert result == []
-
-    @patch("nthlayer_generate.discovery.client.httpx.get")
-    def test_get_metric_names_connection_error(self, mock_get):
-        """Test connection error handling."""
-        mock_get.side_effect = httpx.ConnectError("Connection refused")
-
-        client = MetricDiscoveryClient("http://prometheus:9090")
-        result = client._get_metric_names('{service="api"}')
-
-        assert result == []
+    def test_get_metric_names_connection_error(self):
+        """A real refused connection (nothing listens on port 1) raises."""
+        client = MetricDiscoveryClient("http://127.0.0.1:1")
+        with pytest.raises(MetricDiscoveryError):
+            client._get_metric_names('{service="api"}')
 
     @patch("nthlayer_generate.discovery.client.httpx.get")
     def test_get_metric_names_http_error(self, mock_get):
@@ -169,9 +166,8 @@ class TestGetMetricNames:
         mock_get.return_value = mock_response
 
         client = MetricDiscoveryClient("http://prometheus:9090")
-        result = client._get_metric_names('{service="api"}')
-
-        assert result == []
+        with pytest.raises(MetricDiscoveryError):
+            client._get_metric_names('{service="api"}')
 
     @patch("nthlayer_generate.discovery.client.httpx.get")
     def test_get_metric_names_adds_http_prefix(self, mock_get):
@@ -281,9 +277,8 @@ other_metric{service="api"} 10
         mock_get.side_effect = httpx.ConnectError("Connection refused")
 
         client = MetricDiscoveryClient("http://app.fly.dev")
-        result = client._get_metrics_from_endpoint('{service="api"}')
-
-        assert result == []
+        with pytest.raises(MetricDiscoveryError):
+            client._get_metrics_from_endpoint('{service="api"}')
 
     @patch("nthlayer_generate.discovery.client.httpx.get")
     def test_parse_metrics_skips_comments(self, mock_get):

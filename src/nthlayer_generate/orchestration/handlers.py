@@ -9,7 +9,7 @@ import structlog
 from nthlayer_common.manifest import PagerDutyConfig
 
 from nthlayer_generate.alertmanager import generate_alertmanager_config
-from nthlayer_generate.core.errors import ProviderError
+from nthlayer_generate.core.errors import NthLayerError, ProviderError
 from nthlayer_generate.orchestration.registry import OrchestratorContext, ResourceRegistry
 from nthlayer_generate.pagerduty import EventOrchestrationManager, PagerDutyResourceManager
 
@@ -51,9 +51,10 @@ class SloHandler:
 
         result = generate_sloth_from_manifest(ctx.manifest, ctx.output_dir / "sloth")
 
+        # A failed spec fails apply: the requested artifact was not written
+        # (decision fail-closed, opensrm-env3).
         if not result.success:
-            print(f"   ⚠️  SLO generation warning: {result.error}")
-            return 0
+            raise NthLayerError(f"Sloth spec not written: {result.error}")
 
         return result.slo_count
 
@@ -343,14 +344,18 @@ class BackstageHandler:
         result = generate_backstage_from_manifest(ctx.manifest, ctx.output_dir)
 
         if not result.success:
-            print(f"   ⚠️  Backstage generation warning: {result.error}")
-            return 0
+            raise NthLayerError(f"backstage.json not written: {result.error}")
 
         return 1
 
 
 def _push_dashboard_to_grafana(dashboard_file: Path, service_name: str) -> None:
-    """Push generated dashboard to Grafana via API."""
+    """Push generated dashboard to Grafana via API.
+
+    Raises ProviderError when the push was requested and did not happen:
+    Grafana not configured, an empty dashboard, or a refused push. The file
+    is written either way (decision fail-closed, opensrm-env3).
+    """
     import asyncio
     import json
     import os
@@ -362,9 +367,10 @@ def _push_dashboard_to_grafana(dashboard_file: Path, service_name: str) -> None:
     grafana_org_id = int(os.getenv("NTHLAYER_GRAFANA_ORG_ID", "1"))
 
     if not grafana_url or not grafana_api_key:
-        print("⚠️  Grafana not configured. Skipping push to Grafana.")
-        print("   Set NTHLAYER_GRAFANA_URL and NTHLAYER_GRAFANA_API_KEY to enable auto-push.")
-        return
+        raise ProviderError(
+            "--push-grafana: NTHLAYER_GRAFANA_URL and NTHLAYER_GRAFANA_API_KEY must both be "
+            f"set; nothing was pushed ({dashboard_file} was written)"
+        )
 
     with open(dashboard_file, encoding="utf-8") as f:
         dashboard_data = json.load(f)
@@ -372,8 +378,7 @@ def _push_dashboard_to_grafana(dashboard_file: Path, service_name: str) -> None:
     dashboard_json = dashboard_data.get("dashboard", {})
 
     if not dashboard_json:
-        print("⚠️  Dashboard JSON is empty, skipping push")
-        return
+        raise ProviderError(f"--push-grafana: {dashboard_file} has no dashboard to push")
 
     provider = GrafanaProvider(url=grafana_url, token=grafana_api_key, org_id=grafana_org_id)
     dashboard_uid = dashboard_json.get("uid", service_name)
@@ -393,11 +398,15 @@ def _push_dashboard_to_grafana(dashboard_file: Path, service_name: str) -> None:
 
     try:
         asyncio.run(do_push())
-        print(f"✅ Dashboard pushed to Grafana: {grafana_url}/d/{dashboard_uid}")
     except Exception as e:
+        # Whatever the provider raised, the push did not happen: report it as
+        # the command's failure, with the cause chained.
         logger.warning("grafana_push_failed", err=str(e), exc_info=True)
-        print(f"⚠️  Failed to push dashboard to Grafana: {e}")
-        print("   Dashboard file saved locally, you can import manually.")
+        raise ProviderError(
+            f"--push-grafana: the push to {grafana_url} failed: {e} ({dashboard_file} was "
+            "written; you can import it by hand)"
+        ) from e
+    print(f"✅ Dashboard pushed to Grafana: {grafana_url}/d/{dashboard_uid}")
 
 
 def _setup_event_orchestration(

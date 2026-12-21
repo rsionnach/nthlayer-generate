@@ -28,6 +28,9 @@ class ExecutionEngine:
         for step, rtype in enumerate(resource_types, 1):
             handler = self._registry.get(rtype)
             if handler is None:
+                # A requested type with no handler: fail, never skip quietly
+                # (opensrm-env3).
+                collector.record_error(rtype, LookupError(f"no handler for {rtype!r}"))
                 continue
 
             if verbose:

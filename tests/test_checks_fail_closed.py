@@ -164,6 +164,7 @@ def test_validate_slo_with_prometheus_unreachable_is_not_found(
     assert code == 2
     assert doc["all_valid"] is False
     assert [r["found_metrics"] for r in doc["results"]] == [[], [], []]
+    assert [r["all_found"] for r in doc["results"]] == [False, False, False]
 
 
 def test_validate_metric_exists_reports_an_unreachable_server_as_unknown() -> None:
@@ -218,6 +219,8 @@ def test_a_query_that_names_no_metric_is_not_checked(
 
     by_name = {r["slo_name"]: r for r in doc["results"]}
     assert by_name["payment-api-availability"]["query"].strip() == "vector(1)"
+    # Not checked, so never found (opensrm-zpc2: it used to be all_found).
+    assert by_name["payment-api-availability"]["all_found"] is False
     assert code == 2
 
 

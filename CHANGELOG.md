@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.0.1](https://github.com/rsionnach/nthlayer-generate/compare/v6.0.0...v6.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* report a failed Grafana push as the push's (opensrm-oahe) ([7baa0c7](https://github.com/rsionnach/nthlayer-generate/commit/7baa0c7ca33a54b33d5b3fa9a79ed4b0736a844a))
+* SLO panels plot the SLO's recorded series (opensrm-z3lx) ([da13e54](https://github.com/rsionnach/nthlayer-generate/commit/da13e54966e4fcc13200299841950d96cf445cf7))
+
 ## [6.0.0](https://github.com/rsionnach/nthlayer-generate/compare/v5.0.17...v6.0.0) (2026-12-21)
 
 

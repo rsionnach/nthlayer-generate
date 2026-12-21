@@ -118,6 +118,16 @@ def test_every_resource_type_has_a_handler() -> None:
     assert all(orchestrator._registry.get(rtype) for rtype in RESOURCE_TYPES)
 
 
+def test_detected_types_are_resource_types() -> None:
+    # payment-api has SLOs, PagerDuty, a dependency and observability, so
+    # detect_resource_types returns every type it knows; argparse's choices
+    # come from RESOURCE_TYPES, so both lists must agree.
+    orchestrator = ServiceOrchestrator(PAYMENT_API)
+    orchestrator._load_service()
+    assert orchestrator.manifest is not None
+    assert sorted(detect_resource_types(orchestrator.manifest)) == sorted(RESOURCE_TYPES)
+
+
 def test_an_unreachable_prometheus_fails_apply(tmp_path: Path) -> None:
     # It used to write a dashboard of query-less "needs instrumentation"
     # panels and exit 0.

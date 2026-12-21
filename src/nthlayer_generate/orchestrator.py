@@ -178,7 +178,7 @@ class ServiceOrchestrator:
         detected = detect_resource_types(self.manifest)
         for rtype in only or []:
             if rtype not in detected:
-                collector.record_unproduced(rtype)
+                collector.record_only_type_not_produced(rtype)
         # The Grafana push rides on the dashboard step: with no dashboard run
         # (none for this manifest, or --skip dashboard) the requested push
         # never happened.

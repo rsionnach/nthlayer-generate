@@ -65,7 +65,7 @@ class ResultCollector:
         """Record a requested push that never ran."""
         self._result.errors.append(f"{flag}: {reason}, so nothing was pushed")
 
-    def record_unproduced(self, resource_type: str) -> None:
+    def record_only_type_not_produced(self, resource_type: str) -> None:
         """Record a requested resource type that apply did not generate."""
         self._result.errors.append(
             f"--only {resource_type}: apply generates no {resource_type} for this manifest"

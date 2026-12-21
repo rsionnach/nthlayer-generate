@@ -15,8 +15,8 @@ Each test runs the real command with only the network replaced:
 - Kubernetes: KubernetesDepProvider.get_service_attributes is replaced with
   the flat dict it returns (dependencies/providers/kubernetes.py).
 
-The manifest is spec/v2/examples/minimal.yaml from opensrm, the smallest
-manifest the v2 schema accepts.
+The manifest is a copy of opensrm's spec/v2/examples/minimal.yaml, the
+smallest manifest the v2 schema accepts.
 """
 
 from __future__ import annotations

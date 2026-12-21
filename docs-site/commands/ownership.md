@@ -18,7 +18,7 @@ nthlayer ownership <service.yaml> [options]
 | `--format {table,json}` | Output format (default: table) |
 | `--backstage-url URL` | Backstage catalog URL |
 | `--pagerduty-token TOKEN` | PagerDuty API token |
-| `--k8s-namespace NAMESPACE` | Kubernetes namespace to search. Kubernetes is queried only when a namespace is named, here or in `NTHLAYER_K8S_NAMESPACE` |
+| `--k8s-namespace NAMESPACE` | Kubernetes namespace to search. Kubernetes is queried only when a namespace is named, here or in `NTHLAYER_K8S_NAMESPACE`, and needs the `kubernetes` extra (`pip install nthlayer-generate[kubernetes]`) |
 | `--codeowners-root PATH` | Root directory for CODEOWNERS file |
 | `--demo` | Show demo output with sample data |
 

@@ -122,6 +122,8 @@ def ownership_command(
     # it would only log a failed lookup on every run (opensrm-y7u9).
     k8s_ns = k8s_namespace or os.environ.get("NTHLAYER_K8S_NAMESPACE")
     if k8s_ns:
+        # Imported here, unlike Backstage's: it is only needed when a namespace
+        # is named (its kubernetes client is the optional [kubernetes] extra).
         from nthlayer_generate.dependencies.providers.kubernetes import KubernetesDepProvider
         from nthlayer_generate.identity.ownership_providers.kubernetes import (
             KubernetesOwnershipProvider,
@@ -152,6 +154,8 @@ def ownership_command(
             )
         finally:
             if backstage_deps is not None:
+                # _close is BackstageDepProvider's own (generate's), and the
+                # one call that releases its httpx client.
                 await backstage_deps._close()
 
     try:

@@ -68,7 +68,19 @@ def test_a_v2_directory_is_not_a_pass() -> None:
 
 
 def test_a_v2_manifest_is_not_a_pass() -> None:
-    assert validate_spec_command(str(V2_EXAMPLES / "services" / "api.yaml")) == 2
+    manifest = V2_EXAMPLES / "services" / "api.yaml"
+    assert manifest.is_file(), "the sibling opensrm checkout has the v2 examples"
+
+    assert validate_spec_command(str(manifest)) == 2
+
+
+def test_nested_service_and_resources_keys_are_not_a_legacy_spec(tmp_path: Path) -> None:
+    """Only top-level keys make a legacy spec: a file that nests them is
+    outside what the policies read, so it is not checked beside a real one."""
+    (tmp_path / "payment-api.yaml").write_text(LEGACY_SPEC.read_text(encoding="utf-8"))
+    (tmp_path / "chart.yaml").write_text("kind: Chart\nvalues:\n  service: {}\n  resources: []\n")
+
+    assert validate_spec_command(str(tmp_path)) == 0
 
 
 @pytest.mark.parametrize(
@@ -184,6 +196,31 @@ def test_an_slo_without_a_query_is_not_counted_found(
 # --- opensrm-zpc2: alerts evaluate --------------------------------------------
 
 
+def test_a_query_that_names_no_metric_is_not_checked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exists(_url: str, _metric: str) -> bool:
+        return True
+
+    monkeypatch.setattr("nthlayer_generate.cli.validate_slo.validate_metric_exists", exists)
+    text = LEGACY_SPEC.read_text(encoding="utf-8")
+    availability = text[
+        text.index("          sum(rate(http_requests{") : text.index("  \n  # Latency SLO - p95")
+    ]
+    service_file = tmp_path / "payment-api.yaml"
+    service_file.write_text(text.replace(availability, "          vector(1)\n"))
+
+    capsys.readouterr()
+    code = validate_slo_command(
+        str(service_file), output_format="json", prometheus_url="http://prometheus.invalid"
+    )
+    doc = json.loads(capsys.readouterr().out)
+
+    by_name = {r["slo_name"]: r for r in doc["results"]}
+    assert by_name["payment-api-availability"]["query"].strip() == "vector(1)"
+    assert code == 2
+
+
 def test_alerts_evaluate_without_measurements_is_not_healthy(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -223,6 +260,40 @@ def test_slo_collect_with_no_data_is_not_a_pass(monkeypatch: pytest.MonkeyPatch)
     )
 
     assert code == 1
+
+
+class _AvailabilityOnlyProvider:
+    """A Prometheus with data for payment-api's availability query only."""
+
+    def __init__(self, url: str, username: object = None, password: object = None) -> None:
+        pass
+
+    async def get_sli_value(self, query: str) -> float | None:
+        return 0.9999 if "http_requests{" in query else None
+
+
+def test_slo_collect_with_one_slo_unanswered_is_not_a_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One SLO measured does not make up for another that got no data."""
+    monkeypatch.setattr(
+        "nthlayer_generate.providers.prometheus.PrometheusProvider", _AvailabilityOnlyProvider
+    )
+
+    code = slo_collect_command(
+        "payment-api", prometheus_url="http://prometheus.invalid", service_file=str(LEGACY_SPEC)
+    )
+
+    assert code == 1
+
+
+def test_slo_list_fails_when_no_manifest_loads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = tmp_path / "services"
+    services.mkdir()
+    (services / "broken.yaml").write_text("service: [unclosed\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert slo_list_command() == 1
 
 
 def test_slo_list_names_and_fails_on_a_manifest_it_cannot_load(
@@ -272,8 +343,11 @@ def test_lint_walks_subdirectories_and_both_suffixes(tmp_path: Path, linted: lis
     (tmp_path / "team" / "b.yml").write_text("groups: []\n")
     (tmp_path / "notes.txt").write_text("not rules\n")
 
+    (tmp_path / "z.yaml").write_text("groups: []\n")
+
     assert lint_command(str(tmp_path)) == 0
-    assert linted == [tmp_path / "a.yaml", tmp_path / "team" / "b.yml"]
+    # Path order, a subdirectory's files between the top level's.
+    assert linted == [tmp_path / "a.yaml", tmp_path / "team" / "b.yml", tmp_path / "z.yaml"]
 
 
 def test_lint_of_a_directory_with_no_rules_is_not_a_pass(

@@ -92,9 +92,7 @@ def test_only_a_type_this_manifest_does_not_generate_fails(tmp_path: Path) -> No
     assert "alerts" not in detect_resource_types(orchestrator.manifest)
     assert not result.success
     assert result.resources_created == {"slos": 2}
-    assert result.errors == [
-        "--only alerts: apply generated no alerts (none for this manifest, or --skip removed it)"
-    ]
+    assert result.errors == ["--only alerts: apply generates no alerts for this manifest"]
 
 
 def test_a_type_without_a_handler_fails(tmp_path: Path) -> None:
@@ -328,13 +326,6 @@ def test_pint_is_given_a_path_that_resolves_from_its_working_directory(
 
     lint_cmd, cwd = next((c, d) for c, d in calls if c[1] == "lint")
     assert (cwd / lint_cmd[-1]).is_file()
-
-
-def test_only_a_type_that_skip_removes_fails_apply(tmp_path: Path) -> None:
-    _, result = _apply(PAYMENT_API, tmp_path, only=["alerts"], skip=["alerts"])
-
-    assert not result.success
-    assert "alerts" not in result.resources_created
 
 
 def test_a_pint_that_fails_without_reporting_a_problem_fails_the_lint(

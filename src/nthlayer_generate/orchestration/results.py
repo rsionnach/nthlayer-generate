@@ -68,8 +68,7 @@ class ResultCollector:
     def record_only_type_not_produced(self, resource_type: str) -> None:
         """Record a requested resource type that apply did not generate."""
         self._result.errors.append(
-            f"--only {resource_type}: apply generated no {resource_type} "
-            "(none for this manifest, or --skip removed it)"
+            f"--only {resource_type}: apply generates no {resource_type} for this manifest"
         )
 
     def finalize(self, duration: float) -> ApplyResult:

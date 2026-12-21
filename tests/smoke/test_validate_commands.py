@@ -13,11 +13,11 @@ class TestValidateSpec:
         result = run_nthlayer("validate-spec", CHECKOUT_SERVICE)
         assert result.exit_code == 0, result
 
-    def test_opensrm_manifest_reports_errors(self) -> None:
-        """OpenSRM manifest has validation errors — verify the command runs and reports them."""
+    def test_opensrm_manifest_is_refused(self) -> None:
+        """validate-spec checks the legacy shape only: an OpenSRM manifest is
+        not checked, so it exits 2 rather than passing (opensrm-0rnn)."""
         result = run_nthlayer("validate-spec", PAYMENT_API_OPENSRM)
         assert result.exit_code == 2, result
-        assert "errors" in result.stdout.lower(), result
 
 
 class TestValidate:

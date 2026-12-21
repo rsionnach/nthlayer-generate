@@ -179,8 +179,9 @@ def apply_command(
 
     # --lint and --push-ruler act on this run's alerts. An alerts.yaml in the
     # output directory from an earlier run is not this run's: with none
-    # generated now, nothing is linted or pushed, which fails (opensrm-env3).
-    if (lint or push_ruler) and result.success and "alerts" not in result.resources_created:
+    # generated now (no alerts step, or one that produced 0 alerts and so
+    # wrote no file), nothing is linted or pushed, which fails (opensrm-env3).
+    if (lint or push_ruler) and result.success and not result.resources_created.get("alerts"):
         flags = " and ".join(f for f, on in (("--lint", lint), ("--push-ruler", push_ruler)) if on)
         console.print()
         console.print(f"  [red]✗ {flags}: this run generated no alerts, so nothing was done[/red]")

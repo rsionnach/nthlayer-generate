@@ -209,11 +209,18 @@ def test_a_stale_alerts_file_is_not_pushed_or_linted(
     monkeypatch.setenv("MIMIR_RULER_URL", "http://mimir:8080")
     monkeypatch.setattr("nthlayer_generate.providers.mimir.MimirRulerProvider", _RecordingRuler)
     _RecordingRuler.pushes = []
+    linted: list[Path] = []
+    # A lint that passes, so a missing pint cannot be what fails the run.
+    monkeypatch.setattr(
+        "nthlayer_generate.cli.apply._lint_generated_alerts",
+        lambda output_dir, verbose=False: linted.append(output_dir) or 0,
+    )
 
     code = apply_command(str(API_MINIMAL), output_dir=str(tmp_path), **{flag: True})
 
     assert code == 1
     assert _RecordingRuler.pushes == []
+    assert linted == []
 
 
 def test_an_invalid_prometheus_url_is_a_discovery_error() -> None:
@@ -237,3 +244,49 @@ def test_a_malformed_series_answer_is_a_discovery_error(
     )
     with pytest.raises(MetricDiscoveryError):
         MetricDiscoveryClient("http://prometheus:9090")._get_metric_names('{service="api"}')
+
+
+# The alerts step runs (the manifest has a dependency) but produces 0 alerts:
+# no technology template exists for the database type, so no alerts.yaml is
+# written and the earlier one would be left in place.
+NO_TEMPLATE_DEPENDENCY = """\
+service:
+  name: payment-api
+  team: payments
+  tier: critical
+  type: api
+resources:
+  - kind: Dependencies
+    name: upstream
+    spec:
+      databases:
+        - name: payments-db
+          type: frobnicatedb
+          criticality: high
+"""
+
+
+@pytest.mark.parametrize("flag", ["push_ruler", "lint"])
+def test_zero_alerts_leave_a_stale_file_unpushed_and_unlinted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: str
+) -> None:
+    manifest = tmp_path / "service.yaml"
+    manifest.write_text(NO_TEMPLATE_DEPENDENCY)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "alerts.yaml").write_text("groups: []\n")
+    monkeypatch.setenv("MIMIR_RULER_URL", "http://mimir:8080")
+    monkeypatch.setattr("nthlayer_generate.providers.mimir.MimirRulerProvider", _RecordingRuler)
+    _RecordingRuler.pushes = []
+    linted: list[Path] = []
+    # A lint that passes, so a missing pint cannot be what fails the run.
+    monkeypatch.setattr(
+        "nthlayer_generate.cli.apply._lint_generated_alerts",
+        lambda output_dir, verbose=False: linted.append(output_dir) or 0,
+    )
+
+    code = apply_command(str(manifest), output_dir=str(out), only=["alerts"], **{flag: True})
+
+    assert code == 1
+    assert _RecordingRuler.pushes == []
+    assert linted == []

@@ -88,6 +88,29 @@ def test_a_legacy_spec_that_does_not_parse_fails_its_directory(tmp_path: Path, b
     assert validate_spec_command(str(tmp_path)) == 2
 
 
+def test_a_legacy_spec_with_quoted_keys_that_does_not_parse_is_kept(tmp_path: Path) -> None:
+    (tmp_path / "payment-api.yaml").write_text(LEGACY_SPEC.read_text(encoding="utf-8"))
+    (tmp_path / "broken.yaml").write_text('{"service": {"name": a}, "resources": [\n')
+
+    assert validate_spec_command(str(tmp_path)) == 2
+
+
+def test_a_conftest_failure_without_a_rule_failure_is_not_a_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """conftest exits nonzero with nothing on stdout when it cannot parse a
+    file; that used to read as no issues, so the file passed."""
+    import subprocess
+
+    def conftest(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="parse error")
+
+    monkeypatch.setattr("nthlayer_generate.validation.conftest.shutil.which", lambda _: "conftest")
+    monkeypatch.setattr("nthlayer_generate.validation.conftest.subprocess.run", conftest)
+
+    assert validate_spec_command(str(LEGACY_SPEC)) == 2
+
+
 def test_a_legacy_spec_is_still_checked() -> None:
     # The shipped payment-api example passes the shipped policies.
     assert validate_spec_command(str(LEGACY_SPEC)) == 0

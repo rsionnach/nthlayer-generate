@@ -110,13 +110,13 @@ def _is_legacy_spec(text: str) -> bool:
     ``service`` and ``resources`` keys, the shape the policies read.
 
     Text that does not parse (a syntax error, several documents) is kept when
-    it names both keys, so the validator reports it as invalid YAML instead of
+    it names both keys, in any quoting or style, so the validator reports it as invalid YAML instead of
     the file being dropped and its directory passing without it.
     """
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError:
-        return "service:" in text and "resources:" in text
+        return "service" in text and "resources" in text
     return isinstance(data, dict) and "service" in data and "resources" in data
 
 

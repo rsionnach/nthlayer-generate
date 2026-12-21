@@ -152,6 +152,20 @@ class ConftestValidator:
                     # Fall back to parsing text output
                     result.issues.extend(self._parse_text_output(proc.stdout + proc.stderr))
 
+            if proc.returncode != 0 and not result.error_count:
+                # conftest failed without reporting a rule failure (it could
+                # not parse the file, or read the policies): that is not a
+                # pass (opensrm-qcoj, decision fail-closed).
+                detail = (proc.stderr or proc.stdout).strip()[-500:]
+                result.issues.append(
+                    ValidationIssue(
+                        severity=Severity.ERROR,
+                        rule_name="",
+                        validator="conftest",
+                        message=f"conftest exited {proc.returncode}: {detail or 'no output'}",
+                    )
+                )
+
             result.rules_checked = 1  # At least one file checked
 
         except subprocess.TimeoutExpired:

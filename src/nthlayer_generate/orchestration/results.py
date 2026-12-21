@@ -61,6 +61,10 @@ class ResultCollector:
         """Record a generation failure."""
         self._result.errors.append(f"{display_name.capitalize()} generation failed: {error}")
 
+    def record_push_not_run(self, flag: str, reason: str) -> None:
+        """Record a requested push that never ran."""
+        self._result.errors.append(f"{flag}: {reason}, so nothing was pushed")
+
     def record_unproduced(self, resource_type: str) -> None:
         """Record a requested resource type that apply did not generate."""
         self._result.errors.append(

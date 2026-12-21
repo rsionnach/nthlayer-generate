@@ -137,7 +137,9 @@ class MetricDiscoveryClient:
 
             return sorted(metric_names)
 
-        except (httpx.HTTPError, ValueError) as e:
+        # InvalidURL is not an HTTPError; ValueError is a body that is not
+        # JSON, AttributeError/TypeError one that is not the series shape.
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError, AttributeError, TypeError) as e:
             raise MetricDiscoveryError(f"Could not query Prometheus series at {url}: {e}") from e
 
     def _discover_metric(self, metric_name: str, selector: str) -> Optional[DiscoveredMetric]:
@@ -261,7 +263,7 @@ class MetricDiscoveryClient:
             logger.info(f"Parsed {len(metric_names)} metrics from /metrics endpoint")
             return sorted(metric_names)
 
-        except httpx.HTTPError as e:
+        except (httpx.HTTPError, httpx.InvalidURL) as e:
             raise MetricDiscoveryError(f"Could not read the /metrics endpoint {url}: {e}") from e
 
     def _extract_service_from_selector(self, selector: str) -> str:

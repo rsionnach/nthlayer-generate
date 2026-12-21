@@ -179,6 +179,11 @@ class ServiceOrchestrator:
         for rtype in only or []:
             if rtype not in detected:
                 collector.record_unproduced(rtype)
+        # The Grafana push rides on the dashboard step: with no dashboard run
+        # (none for this manifest, or --skip dashboard) the requested push
+        # never happened.
+        if self.push_to_grafana and "dashboard" not in resource_types:
+            collector.record_push_not_run("--push-grafana", "no dashboard was generated")
         return collector.finalize(time.time() - start)
 
     def _get_filtered_resources(

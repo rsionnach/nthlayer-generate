@@ -10,12 +10,15 @@ port nothing listens on.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from nthlayer_generate.alerts.loader import AlertTemplateLoader
 from nthlayer_generate.cli.apply import apply_command
 from nthlayer_generate.demo import build_parser
+from nthlayer_generate.discovery.client import MetricDiscoveryClient, MetricDiscoveryError
 from nthlayer_generate.orchestration.registry import RESOURCE_TYPES, ResourceRegistry
 from nthlayer_generate.orchestrator import ServiceOrchestrator, detect_resource_types
 
@@ -163,3 +166,74 @@ def test_push_ruler_with_no_alerts_fails_apply(
 
     assert code == 1
     assert not (tmp_path / "alerts.yaml").exists()
+
+
+@pytest.mark.parametrize(
+    ("service", "skip"),
+    [
+        pytest.param(API_MINIMAL, None, id="manifest-without-a-dashboard"),
+        pytest.param(PAYMENT_API, ["dashboard"], id="skip-dashboard"),
+    ],
+)
+def test_push_grafana_with_no_dashboard_fails_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, service: Path, skip: list[str] | None
+) -> None:
+    # The push rides on the dashboard step; with none run it never happened.
+    monkeypatch.setenv("NTHLAYER_GRAFANA_URL", UNREACHABLE)
+    monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "token")
+
+    code = apply_command(str(service), output_dir=str(tmp_path), skip=skip, push_grafana=True)
+
+    assert code == 1
+
+
+class _RecordingRuler:
+    """A ruler that accepts every push and records it."""
+
+    pushes: list[str] = []
+
+    def __init__(self, **_: object) -> None:
+        pass
+
+    async def push_rules(self, namespace: str, rules_yaml: str) -> SimpleNamespace:
+        _RecordingRuler.pushes.append(rules_yaml)
+        return SimpleNamespace(success=True, groups_pushed=1, namespace=namespace, message="")
+
+
+@pytest.mark.parametrize("flag", ["push_ruler", "lint"])
+def test_a_stale_alerts_file_is_not_pushed_or_linted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: str
+) -> None:
+    # alerts.yaml from an earlier run; this run (api-minimal) generates none.
+    (tmp_path / "alerts.yaml").write_text("groups: []\n")
+    monkeypatch.setenv("MIMIR_RULER_URL", "http://mimir:8080")
+    monkeypatch.setattr("nthlayer_generate.providers.mimir.MimirRulerProvider", _RecordingRuler)
+    _RecordingRuler.pushes = []
+
+    code = apply_command(str(API_MINIMAL), output_dir=str(tmp_path), **{flag: True})
+
+    assert code == 1
+    assert _RecordingRuler.pushes == []
+
+
+def test_an_invalid_prometheus_url_is_a_discovery_error() -> None:
+    # httpx.InvalidURL is not an httpx.HTTPError.
+    with pytest.raises(MetricDiscoveryError):
+        MetricDiscoveryClient("http://[::1")._get_metric_names('{service="api"}')
+
+
+@pytest.mark.parametrize(
+    "body",
+    [[], None, {"status": "success", "data": None}],
+    ids=["list", "null", "null-data"],
+)
+def test_a_malformed_series_answer_is_a_discovery_error(
+    monkeypatch: pytest.MonkeyPatch, body: object
+) -> None:
+    request = httpx.Request("GET", "http://prometheus:9090/api/v1/series")
+    monkeypatch.setattr(
+        "nthlayer_generate.discovery.client.httpx.get",
+        lambda *_, **__: httpx.Response(200, json=body, request=request),
+    )
+    with pytest.raises(MetricDiscoveryError):
+        MetricDiscoveryClient("http://prometheus:9090")._get_metric_names('{service="api"}')

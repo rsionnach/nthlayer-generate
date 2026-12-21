@@ -268,9 +268,8 @@ src/nthlayer/
 └── demo.py        → CLI entrypoint (60KB, comprehensive demo)
 
 tests/             → pytest test suite (28+ test files)
-demo/fly-app/      → Live demo app deployed to Fly.io
 generated/         → Output directory for generated dashboards
-docs/              → GitHub Pages demo site
+docs/              → Documentation source (mkdocs)
 scripts/           → Utility scripts (validation, migration)
 .beads/            → Issue tracking (beads format)
 ```

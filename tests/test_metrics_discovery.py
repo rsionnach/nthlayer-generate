@@ -27,11 +27,13 @@ def _check_prometheus_available() -> bool:
     """Check if Prometheus is reachable."""
     try:
         import requests
-
-        response = requests.get(f"{PROMETHEUS_URL}/api/v1/status/runtimeinfo", timeout=5)
-        return response.status_code == 200
-    except Exception:
+    except ImportError:
         return False
+    try:
+        response = requests.get(f"{PROMETHEUS_URL}/api/v1/status/runtimeinfo", timeout=5)
+    except requests.RequestException:
+        return False
+    return response.status_code == 200
 
 
 # Skip integration tests if Prometheus not available

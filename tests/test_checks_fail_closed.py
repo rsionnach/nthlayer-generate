@@ -9,10 +9,13 @@ the OpenSRM spec's v2 examples in the sibling opensrm checkout.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
+from nthlayer_generate.cli.alerts import alerts_evaluate_command
+from nthlayer_generate.cli.validate_slo import validate_slo_command
 from nthlayer_generate.cli.validate_spec import validate_spec_command
 from nthlayer_generate.demo import load_demo_data
 from nthlayer_generate.validation.conftest import ConftestValidator
@@ -54,7 +57,7 @@ def test_the_demo_data_loads_outside_a_checkout(
 # --- opensrm-0rnn: validate-spec checks the legacy shape only ----------------
 
 
-def test_a_v2_directory_is_not_a_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_v2_directory_is_not_a_pass() -> None:
     services = V2_EXAMPLES / "services"
     assert sorted(services.glob("*.yaml")), "the sibling opensrm checkout has the v2 examples"
 
@@ -68,3 +71,87 @@ def test_a_v2_manifest_is_not_a_pass() -> None:
 def test_a_legacy_spec_is_still_checked() -> None:
     # The shipped payment-api example passes the shipped policies.
     assert validate_spec_command(str(LEGACY_SPEC)) == 0
+
+
+# --- opensrm-zpc2: validate-slo -------------------------------------------
+# payment-api.yaml: availability and latency-p95 carry a query, latency-p99
+# has none (tests/test_cli_legacy_switch_wo62_4_4.py).
+
+
+def _validate_slo(capsys: pytest.CaptureFixture[str], **kwargs: object) -> tuple[int, dict]:
+    capsys.readouterr()
+    code = validate_slo_command(str(LEGACY_SPEC), output_format="json", **kwargs)  # type: ignore[arg-type]
+    out = capsys.readouterr().out
+    return code, (json.loads(out) if out.strip().startswith("{") else {})
+
+
+def test_validate_slo_without_prometheus_checks_nothing(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PROMETHEUS_URL", raising=False)
+
+    code, doc = _validate_slo(capsys)
+
+    assert code == 2
+    assert doc == {}
+
+
+def test_validate_slo_with_prometheus_unreachable_is_not_found(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unreachable(_url: str, _metric: str) -> None:
+        return None
+
+    monkeypatch.setattr("nthlayer_generate.cli.validate_slo.validate_metric_exists", unreachable)
+
+    code, doc = _validate_slo(capsys, prometheus_url="http://prometheus.invalid")
+
+    assert code == 2
+    assert doc["all_valid"] is False
+    assert [r["found_metrics"] for r in doc["results"]] == [[], [], []]
+
+
+def test_validate_metric_exists_reports_an_unreachable_server_as_unknown() -> None:
+    import asyncio
+
+    from nthlayer_generate.cli.validate_slo import validate_metric_exists
+
+    # Port 9 on loopback (discard) refuses the connection.
+    assert asyncio.run(validate_metric_exists("http://127.0.0.1:9", "up")) is None
+
+
+def test_an_slo_without_a_query_is_not_counted_found(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exists(_url: str, _metric: str) -> bool:
+        return True
+
+    monkeypatch.setattr("nthlayer_generate.cli.validate_slo.validate_metric_exists", exists)
+
+    code, doc = _validate_slo(capsys, prometheus_url="http://prometheus.invalid")
+
+    by_name = {r["slo_name"]: r for r in doc["results"]}
+    assert by_name["payment-api-latency-p99"]["all_found"] is False
+    assert by_name["payment-api-availability"]["all_found"] is True
+    # The two SLOs that have a query were checked and found.
+    assert code == 0
+    assert doc["all_valid"] is True
+
+
+# --- opensrm-zpc2: alerts evaluate --------------------------------------------
+
+
+def test_alerts_evaluate_without_measurements_is_not_healthy(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    capsys.readouterr()
+    code = alerts_evaluate_command(str(LEGACY_SPEC), output_format="json")
+    (result,) = json.loads(capsys.readouterr().out)
+
+    assert code == 2
+    assert result["errors"]
+    assert result["budgets"] == []
+
+
+def test_alerts_evaluate_of_a_missing_directory_is_not_healthy(tmp_path: Path) -> None:
+    assert alerts_evaluate_command("", path=str(tmp_path / "missing")) == 2

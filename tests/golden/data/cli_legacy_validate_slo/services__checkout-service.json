@@ -17,8 +17,8 @@
         "slo_name": "checkout-service-availability"
       },
       {
-        "all_found": true,
-        "error": "No metrics found in query",
+        "all_found": false,
+        "error": "No query to check",
         "found_metrics": [],
         "metrics": [],
         "missing_metrics": [],
@@ -26,8 +26,8 @@
         "slo_name": "checkout-service-latency-p95"
       },
       {
-        "all_found": true,
-        "error": "No metrics found in query",
+        "all_found": false,
+        "error": "No query to check",
         "found_metrics": [],
         "metrics": [],
         "missing_metrics": [],

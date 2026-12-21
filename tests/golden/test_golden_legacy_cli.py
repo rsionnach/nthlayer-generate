@@ -383,9 +383,28 @@ def setup_pagerduty(path: Path, env: Env, environment: str | None) -> Any:
     }
 
 
+async def _every_metric_exists(prometheus_url: str, metric: str) -> bool:
+    return True
+
+
+def _stub_metric_checks(env: Env) -> str:
+    """A Prometheus in which every metric exists, so the goldens pin the
+    metrics validate-slo extracts; with no URL it checks nothing and exits 2
+    (opensrm-zpc2)."""
+    env.monkeypatch.setattr(
+        "nthlayer_generate.cli.validate_slo.validate_metric_exists", _every_metric_exists
+    )
+    return "http://prometheus.invalid"
+
+
 def validate_slo(path: Path, env: Env, environment: str | None) -> Any:
     env.discard_output()
-    code = validate_slo_command(str(path), environment=environment, output_format="json")
+    code = validate_slo_command(
+        str(path),
+        environment=environment,
+        output_format="json",
+        prometheus_url=_stub_metric_checks(env),
+    )
     out = env.capsys.readouterr().out
     try:
         doc = json.loads(out)
@@ -582,7 +601,9 @@ def slo_list(env: Env) -> Any:
 
 def _validate_slo_json(env: Env, **kwargs: Any) -> Any:
     env.discard_output()
-    code = validate_slo_command(output_format="json", **kwargs)
+    code = validate_slo_command(
+        output_format="json", prometheus_url=_stub_metric_checks(env), **kwargs
+    )
     doc = json.loads(env.capsys.readouterr().out)
     return {"exit": code, "json": _sorted_metric_lists(doc)}
 
@@ -786,9 +807,9 @@ def recommend_yaml(env: Env) -> Any:
 
 
 def validate_slo_table(env: Env) -> Any:
-    # Offline, every SLO counts as found: the all-valid summary.
+    # Every metric exists in the stub: the all-valid summary.
     env.discard_output()
-    code = validate_slo_command(str(APPLY_FILTER_SERVICE))
+    code = validate_slo_command(str(APPLY_FILTER_SERVICE), prometheus_url=_stub_metric_checks(env))
     return {"exit": code, "text": env.text()}
 
 

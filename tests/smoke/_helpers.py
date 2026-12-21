@@ -39,8 +39,12 @@ class CLIResult:
 
 
 def run_nthlayer(*args: str, timeout: int = 30) -> CLIResult:
-    """Run ``uv run nthlayer <args>`` as a subprocess and return the result."""
-    cmd = ["uv", "run", "nthlayer", *args]
+    """Run ``uv run --frozen nthlayer <args>`` as a subprocess and return the result.
+
+    ``--frozen``: without it uv re-locks when a path-source sibling's
+    requirements have moved, rewriting the tracked uv.lock mid-test.
+    """
+    cmd = ["uv", "run", "--frozen", "nthlayer", *args]
     result = subprocess.run(
         cmd,
         capture_output=True,

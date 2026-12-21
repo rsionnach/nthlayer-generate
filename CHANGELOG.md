@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.0.2](https://github.com/rsionnach/nthlayer-generate/compare/v6.0.1...v6.0.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* ownership details read the legacy label key too · opensrm-y7u9 ([8642fca](https://github.com/rsionnach/nthlayer-generate/commit/8642fca29594da8900ae6cade3728cdf4ddabb1b))
+* ownership passes generate's providers to common · opensrm-y7u9 ([4d1df7f](https://github.com/rsionnach/nthlayer-generate/commit/4d1df7fb67fa151e9b81d9dace10c8280774bae2))
+
+
+### Documentation
+
+* fold advisory notes into ownership · opensrm-y7u9 ([4239cbe](https://github.com/rsionnach/nthlayer-generate/commit/4239cbe1aa2320151070ea1ec1ec484023cb140f))
+
 ## [6.0.1](https://github.com/rsionnach/nthlayer-generate/compare/v6.0.0...v6.0.1) (2026-12-21)
 
 

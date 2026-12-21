@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from nthlayer_generate.cli.alerts import alerts_evaluate_command
+from nthlayer_generate.cli.slo import slo_collect_command, slo_list_command
 from nthlayer_generate.cli.validate_slo import validate_slo_command
 from nthlayer_generate.cli.validate_spec import validate_spec_command
 from nthlayer_generate.demo import load_demo_data
@@ -155,3 +156,51 @@ def test_alerts_evaluate_without_measurements_is_not_healthy(
 
 def test_alerts_evaluate_of_a_missing_directory_is_not_healthy(tmp_path: Path) -> None:
     assert alerts_evaluate_command("", path=str(tmp_path / "missing")) == 2
+
+
+# --- opensrm-zpc2: slo collect and slo list -----------------------------------
+
+
+class _NoDataProvider:
+    """A Prometheus that answers every query with no series."""
+
+    def __init__(self, url: str, username: object = None, password: object = None) -> None:
+        pass
+
+    async def get_sli_value(self, query: str) -> None:
+        return None
+
+
+def test_slo_collect_with_no_data_is_not_a_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "nthlayer_generate.providers.prometheus.PrometheusProvider", _NoDataProvider
+    )
+
+    code = slo_collect_command(
+        "payment-api", prometheus_url="http://prometheus.invalid", service_file=str(LEGACY_SPEC)
+    )
+
+    assert code == 1
+
+
+def test_slo_list_names_and_fails_on_a_manifest_it_cannot_load(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = tmp_path / "services"
+    services.mkdir()
+    (services / "payment-api.yaml").write_text(LEGACY_SPEC.read_text(encoding="utf-8"))
+    (services / "broken.yaml").write_text("service: [unclosed\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert slo_list_command() == 1
+
+
+def test_slo_list_of_loadable_manifests_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = tmp_path / "services"
+    services.mkdir()
+    (services / "payment-api.yaml").write_text(LEGACY_SPEC.read_text(encoding="utf-8"))
+    monkeypatch.chdir(tmp_path)
+
+    assert slo_list_command() == 0

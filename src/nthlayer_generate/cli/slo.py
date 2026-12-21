@@ -174,6 +174,7 @@ def slo_list_command() -> int:
     # Search for service files
     search_paths = [Path("services"), Path("examples/services")]
     all_slos: list[dict[str, Any]] = []
+    unloadable: list[tuple[Path, Exception]] = []
 
     for search_path in search_paths:
         if not search_path.exists():
@@ -197,8 +198,15 @@ def slo_list_command() -> int:
                             "file": str(service_file),
                         }
                     )
-            except Exception:
-                continue
+            except Exception as e:
+                # Named below and fails the command: a listing that leaves a
+                # manifest out silently reads as complete (opensrm-zpc2).
+                unloadable.append((service_file, e))
+
+    for service_file, e in unloadable:
+        print(f"Could not load {service_file}: {e}")
+    if unloadable:
+        print()
 
     if not all_slos:
         print("No SLOs found in services/ or examples/services/")
@@ -209,7 +217,7 @@ def slo_list_command() -> int:
         print("      name: availability")
         print("      spec:")
         print("        objective: 99.95")
-        return 0
+        return 1 if unloadable else 0
 
     # Print table
     print(f"{'Service':<25} {'SLO':<20} {'Objective':<12} {'Window':<10}")
@@ -225,7 +233,7 @@ def slo_list_command() -> int:
     print(f"Total: {len(all_slos)} SLO(s)")
     print()
 
-    return 0
+    return 1 if unloadable else 0
 
 
 def slo_collect_command(
@@ -305,6 +313,23 @@ def slo_collect_command(
         print(f"         {len(unbudgeted)} without an error budget{why}")
     print()
 
+    return _collect_exit_code(results)
+
+
+# An SLO whose query ran and gave no answer: not measured (opensrm-zpc2).
+_NOT_MEASURED = frozenset({"ERROR", "NO_DATA"})
+# Measured: a budget was computed from a real SLI value.
+_MEASURED = frozenset({"HEALTHY", "WARNING", "CRITICAL", "EXHAUSTED"})
+
+
+def _collect_exit_code(results: list[dict[str, Any]]) -> int:
+    """1 when an SLO's query could not be answered, or no SLO was measured;
+    else 0. An SLO with no query of its own, or no error budget, is reported
+    and not counted (opensrm-zpc2: every SLO could error and still exit 0)."""
+    if any(r["status"] in _NOT_MEASURED for r in results):
+        return 1
+    if not any(r["status"] in _MEASURED for r in results):
+        return 1
     return 0
 
 

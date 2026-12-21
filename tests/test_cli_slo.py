@@ -127,6 +127,21 @@ resources:
         yield tmpdir
 
 
+
+# A result from an SLO whose SLI was measured: collect exits 0 only with one
+# (opensrm-zpc2).
+_MEASURED_RESULT = {
+    "name": "availability",
+    "status": "HEALTHY",
+    "objective": "99.9%",
+    "window": "30d",
+    "total_budget_minutes": 43.2,
+    "current_sli": 99.95,
+    "burned_minutes": 21.6,
+    "percent_consumed": 50.0,
+    "error": None,
+}
+
 class TestSloShowCommand:
     """Tests for slo_show_command function."""
 
@@ -320,7 +335,7 @@ class TestSloCollectCommand:
     @patch("nthlayer_generate.cli.slo._collect_slo_metrics")
     def test_uses_env_prometheus_url(self, mock_collect, service_with_slos):
         """Test using Prometheus URL from environment."""
-        mock_collect.return_value = []
+        mock_collect.return_value = [_MEASURED_RESULT]
 
         result = slo_collect_command(
             service="test-service",
@@ -893,7 +908,7 @@ class TestSloCollectCommandAutoDiscovery:
     @patch("nthlayer_generate.cli.slo.asyncio.run")
     def test_finds_service_in_services_dir(self, mock_run, mock_collect, capsys, monkeypatch):
         """Test finding service file in services/ directory."""
-        mock_run.return_value = []
+        mock_run.return_value = [_MEASURED_RESULT]
 
         with tempfile.TemporaryDirectory() as tmpdir:
             monkeypatch.chdir(tmpdir)

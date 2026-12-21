@@ -214,7 +214,7 @@ class TestSloCollectCommand:
                 os.chdir(old_cwd)
 
     def test_collect_with_explicit_file(self):
-        """Test that collect works with explicit file path."""
+        """collect reads an explicit file, and fails when it measured nothing."""
         import tempfile
         from pathlib import Path
 
@@ -244,14 +244,14 @@ resources:
 
             from nthlayer_generate.cli.slo import slo_collect_command
 
-            # Will try to query Prometheus and fail, but should return 0
+            # Prometheus is not there, so the SLO is not measured: exit 1
+            # (opensrm-zpc2; it used to exit 0 with every SLO in error).
             result = slo_collect_command(
                 "test-service",
-                prometheus_url="http://localhost:9999",  # Non-existent
+                prometheus_url="http://127.0.0.1:9",  # discard port: refused
                 service_file=str(service_file),
             )
-            # Returns 0 even with connection error (displays error in output)
-            assert result == 0
+            assert result == 1
 
 
 class TestWindowParsing:

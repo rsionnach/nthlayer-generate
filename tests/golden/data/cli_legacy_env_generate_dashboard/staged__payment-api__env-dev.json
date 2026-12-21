@@ -90,7 +90,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"payment-api\",slo=\"latency-p99\"} * 100",
+                "legendFormat": "latency-p99",
                 "refId": "A"
               }
             ],
@@ -115,7 +116,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"payment-api\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"payment-api\",slo=\"latency\"} * 100",
+                "legendFormat": "latency",
                 "refId": "A"
               }
             ],

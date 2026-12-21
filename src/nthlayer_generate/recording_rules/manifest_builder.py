@@ -1073,8 +1073,25 @@ def slo_value_series(manifest: ReliabilityManifest) -> list[tuple[str, str]]:
     no series and are left out. In manifest order, standard SLOs first; a
     repeated judgment type is listed once, as its rules are one series.
     """
-    service = manifest.name
     series: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for slo_name, selector in slo_value_series_by_slo(manifest).items():
+        if selector in seen:
+            continue
+        seen.add(selector)
+        series.append((slo_name, selector))
+    return series
+
+
+def slo_value_series_by_slo(manifest: ReliabilityManifest) -> dict[str, str]:
+    """Each SLO's value series, as ``slo_value_series`` chooses it, by SLO name.
+
+    Unlike ``slo_value_series``, a repeated judgment type is listed under
+    every SLO of that type: they share one series, and a dashboard draws one
+    panel per SLO (opensrm-z3lx).
+    """
+    service = manifest.name
+    series: dict[str, str] = {}
     for slo in manifest.get_standard_slos():
         kind = slo_kind(slo)
         if kind in CANNED_RATIO_RECORDS:
@@ -1083,17 +1100,13 @@ def slo_value_series(manifest: ReliabilityManifest) -> list[tuple[str, str]]:
             record = THROUGHPUT_COMPLIANCE_RECORD
         else:
             continue
-        series.append((slo.name, _slo_selector(record, service, slo.name)))
+        series[slo.name] = _slo_selector(record, service, slo.name)
     if manifest.is_ai_gate():
-        seen: set[str] = set()
         for slo in manifest.get_judgment_slos():
             judgment_record = JUDGMENT_RATIO_RECORDS.get(slo.judgment_type or "")
-            if judgment_record is None or judgment_record in seen:
+            if judgment_record is None or not records_judgment_ratio(slo):
                 continue
-            if not records_judgment_ratio(slo):
-                continue
-            seen.add(judgment_record)
-            series.append((slo.name, f'{judgment_record}{{service="{service}"}}'))
+            series[slo.name] = f'{judgment_record}{{service="{service}"}}'
     return series
 
 

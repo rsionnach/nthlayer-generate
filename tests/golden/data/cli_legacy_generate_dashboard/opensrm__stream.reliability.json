@@ -38,7 +38,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(events_processed_total{service=\"order-events-processor\"}[5m]))",
+                "expr": "slo:availability:ratio{service=\"order-events-processor\",slo=\"availability\"} * 100",
+                "legendFormat": "availability",
                 "refId": "A"
               }
             ],
@@ -63,7 +64,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(events_processed_total{service=\"order-events-processor\"}[5m]))",
+                "expr": "slo:throughput:compliance{service=\"order-events-processor\",slo=\"throughput\"} * 100",
+                "legendFormat": "throughput",
                 "refId": "A"
               }
             ],
@@ -88,7 +90,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(events_processed_total{service=\"order-events-processor\"}[5m]))",
+                "expr": "(1 - slo:error_rate:ratio{service=\"order-events-processor\",slo=\"error_rate\"}) * 100",
+                "legendFormat": "error_rate",
                 "refId": "A"
               }
             ],

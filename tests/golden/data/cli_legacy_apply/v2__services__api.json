@@ -148,7 +148,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"checkout-api\"}[5m]))",
+                "expr": "slo:availability:ratio{service=\"checkout-api\",slo=\"checkout-availability\"} * 100",
+                "legendFormat": "checkout-availability",
                 "refId": "A"
               }
             ],

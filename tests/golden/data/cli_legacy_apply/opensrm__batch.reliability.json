@@ -148,7 +148,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"daily-report-generator\"}[5m]))",
+                "expr": "slo:availability:ratio{service=\"daily-report-generator\",slo=\"availability\"} * 100",
+                "legendFormat": "availability",
                 "refId": "A"
               }
             ],
@@ -173,7 +174,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"daily-report-generator\"}[5m]))",
+                "expr": "(1 - slo:error_rate:ratio{service=\"daily-report-generator\",slo=\"error_rate\"}) * 100",
+                "legendFormat": "error_rate",
                 "refId": "A"
               }
             ],

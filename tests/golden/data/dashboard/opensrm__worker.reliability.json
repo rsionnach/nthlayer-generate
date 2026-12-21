@@ -35,7 +35,8 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum(rate(notifications_sent_total{service=\"email-sender\"}[5m]))",
+            "expr": "slo:availability:ratio{service=\"email-sender\",slo=\"availability\"} * 100",
+            "legendFormat": "availability",
             "refId": "A"
           }
         ],
@@ -60,7 +61,8 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum(rate(notifications_sent_total{service=\"email-sender\"}[5m]))",
+            "expr": "slo:throughput:compliance{service=\"email-sender\",slo=\"throughput\"} * 100",
+            "legendFormat": "throughput",
             "refId": "A"
           }
         ],
@@ -85,7 +87,8 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum(rate(notifications_sent_total{service=\"email-sender\"}[5m]))",
+            "expr": "(1 - slo:error_rate:ratio{service=\"email-sender\",slo=\"error_rate\"}) * 100",
+            "legendFormat": "error_rate",
             "refId": "A"
           }
         ],

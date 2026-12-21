@@ -616,7 +616,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"identity-service\"}[5m]))",
+                "expr": "slo:sli:ratio{service=\"identity-service\",slo=\"availability\"} * 100",
+                "legendFormat": "availability",
                 "refId": "A"
               }
             ],
@@ -641,7 +642,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"identity-service\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"identity-service\",slo=\"latency-p95\"} * 100",
+                "legendFormat": "latency-p95",
                 "refId": "A"
               }
             ],
@@ -666,7 +668,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(http_requests_total{service=\"identity-service\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"identity-service\",slo=\"latency-p99\"} * 100",
+                "legendFormat": "latency-p99",
                 "refId": "A"
               }
             ],

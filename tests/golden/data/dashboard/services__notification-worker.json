@@ -35,7 +35,8 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum(rate(notifications_sent_total{service=\"notification-worker\"}[5m]))",
+            "expr": "slo:sli:ratio{service=\"notification-worker\",slo=\"delivery-success\"} * 100",
+            "legendFormat": "delivery-success",
             "refId": "A"
           }
         ],
@@ -60,7 +61,8 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum(rate(notifications_sent_total{service=\"notification-worker\"}[5m]))",
+            "expr": "slo:latency:ratio{service=\"notification-worker\",slo=\"processing-latency-p95\"} * 100",
+            "legendFormat": "processing-latency-p95",
             "refId": "A"
           }
         ],

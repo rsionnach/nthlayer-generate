@@ -471,7 +471,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(events_processed_total{service=\"analytics-stream\"}[5m]))",
+                "expr": "slo:sli:ratio{service=\"analytics-stream\",slo=\"processing-availability\"} * 100",
+                "legendFormat": "processing-availability",
                 "refId": "A"
               }
             ],
@@ -496,7 +497,8 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "sum(rate(events_processed_total{service=\"analytics-stream\"}[5m]))",
+                "expr": "slo:latency:ratio{service=\"analytics-stream\",slo=\"event-latency-p99\"} * 100",
+                "legendFormat": "event-latency-p99",
                 "refId": "A"
               }
             ],

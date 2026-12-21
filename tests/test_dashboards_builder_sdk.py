@@ -442,16 +442,27 @@ class TestApplyNoValueMessages:
 class TestBuildSLOPanels:
     """Tests for _build_slo_panels method."""
 
-    def test_builds_panels_from_dict_spec(self, api_context, slo_resource):
-        """Builds SLO panels from dict spec."""
+    def test_no_panel_for_an_slo_with_nothing_to_plot(self, api_context, slo_resource):
+        """No query and no recorded series: no panel, never a guessed query
+        (opensrm-z3lx: the guess plotted the request rate)."""
         builder = DashboardBuilderSDK(
             service_context=api_context,
             resources=[slo_resource],
         )
 
-        panels = builder._build_slo_panels()
+        assert builder._build_slo_panels() == []
 
-        assert len(panels) == 1
+    def test_builds_panel_from_value_query(self, api_context, slo_resource):
+        """An SLO with no query of its own plots its recorded series."""
+        slo_resource.spec["value_query"] = 'slo:availability:ratio{service="x",slo="a"} * 100'
+        builder = DashboardBuilderSDK(
+            service_context=api_context,
+            resources=[slo_resource],
+        )
+
+        (panel,) = builder._build_slo_panels()
+
+        assert [t.expr for t in panel.build().targets] == [slo_resource.spec["value_query"]]
 
     def test_builds_panels_with_explicit_query(self, api_context, slo_with_query_resource):
         """Builds SLO panels using explicit query."""

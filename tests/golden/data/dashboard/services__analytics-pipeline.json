@@ -61,7 +61,8 @@
         "repeatDirection": "h",
         "targets": [
           {
-            "expr": "sum(rate(http_requests_total{service=\"analytics-pipeline\"}[5m]))",
+            "expr": "slo:latency:ratio{service=\"analytics-pipeline\",slo=\"freshness-p95\"} * 100",
+            "legendFormat": "freshness-p95",
             "refId": "A"
           }
         ],

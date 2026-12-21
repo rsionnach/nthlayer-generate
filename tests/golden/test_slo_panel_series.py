@@ -143,3 +143,37 @@ def test_a_v2_judgment_panel_reads_against_its_floor() -> None:
         '(1 - ai_gate:reversal_rate:ratio{service="payment-service"}) * 100'
     )
     assert panel["description"] == "Target: 95.0%"
+
+
+def test_an_own_query_error_rate_panel_plots_its_good_ratio(tmp_path: Path) -> None:
+    # No shipped manifest has an error_rate SLO with its own queries, so this
+    # one is the shipped v2 worker example with its success-rate SLO rewritten
+    # to OpenSLO's {bad, total} ratioMetric (OpenSLO v1 RatioMetric: good or
+    # bad, plus total). Its own-query record, slo:sli:ratio, is good/total
+    # (nthlayer-common fills good = total - bad), so the panel plots it as
+    # is, not 1 minus it as the canned error_rate ratio.
+    source = (V2_EXAMPLES / "services" / "worker.yaml").read_text()
+    for old, new in (
+        ("name: reconciliation-success-rate", "name: reconciliation-error-rate"),
+        (
+            "good:\n                metricSource:\n                  type: Prometheus\n"
+            "                  spec:\n                    query: sum(rate(reconciliation_jobs_total"
+            '{outcome="success"}[5m]))',
+            "bad:\n                metricSource:\n                  type: Prometheus\n"
+            "                  spec:\n                    query: sum(rate(reconciliation_jobs_total"
+            '{outcome="failure"}[5m]))',
+        ),
+    ):
+        assert source.count(old) == 1, old
+        source = source.replace(old, new)
+    manifest_file = tmp_path / "worker.yaml"
+    manifest_file.write_text(source)
+    manifest = _load(manifest_file)
+    (slo,) = [s for s in manifest.slos if s.name == "reconciliation-error-rate"]
+    assert slo.bad_query and not slo.good_query
+
+    exprs = _slo_panel_exprs(manifest)
+
+    assert exprs["reconciliation-error-rate"] == (
+        'slo:sli:ratio{service="invoice-reconciler",slo="reconciliation-error-rate"} * 100'
+    )

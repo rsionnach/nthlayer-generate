@@ -17,8 +17,10 @@ import pytest
 
 from nthlayer_generate.alerts.loader import AlertTemplateLoader
 from nthlayer_generate.cli.apply import apply_command
+from nthlayer_generate.core.errors import ProviderError
 from nthlayer_generate.demo import build_parser
 from nthlayer_generate.discovery.client import MetricDiscoveryClient, MetricDiscoveryError
+from nthlayer_generate.orchestration.handlers import _push_dashboard_to_grafana
 from nthlayer_generate.orchestration.registry import RESOURCE_TYPES, ResourceRegistry
 from nthlayer_generate.orchestrator import ServiceOrchestrator, detect_resource_types
 from nthlayer_generate.validation.promql import PintLinter
@@ -216,6 +218,25 @@ def test_a_malformed_grafana_org_id_is_the_pushs_failure(
     assert result.resources_created == {"dashboard": 1}
     assert len(result.errors) == 1
     assert result.errors[0].startswith("--push-grafana: ")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [pytest.param(None, id="missing"), pytest.param("{not json", id="not-json")],
+)
+def test_an_unreadable_dashboard_file_is_the_pushs_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, content: str | None
+) -> None:
+    monkeypatch.setenv("NTHLAYER_GRAFANA_URL", UNREACHABLE)
+    monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "token")
+    dashboard_file = tmp_path / "dashboard.json"
+    if content is not None:
+        dashboard_file.write_text(content)
+
+    with pytest.raises(ProviderError) as raised:
+        _push_dashboard_to_grafana(dashboard_file, "payment-api")
+
+    assert str(raised.value).startswith("--push-grafana: ")
 
 
 def test_a_dashboard_that_failed_to_generate_is_not_pushed(tmp_path: Path) -> None:

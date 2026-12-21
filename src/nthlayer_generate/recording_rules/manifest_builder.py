@@ -1070,25 +1070,17 @@ def slo_value_series(manifest: ReliabilityManifest) -> list[tuple[str, str]]:
     ``slo:sli:ratio`` when it declares its queries (ruling Z3), else its
     kind's canned ratio; throughput's compliance; a judgment SLO's ratio.
     Freshness, lag and custom SLOs, and judgment types with no rule, have
-    no series and are left out. In manifest order, standard SLOs first; a
-    repeated judgment type is listed once, as its rules are one series.
+    no series and are left out. In manifest order, standard SLOs first.
     """
-    series: list[tuple[str, str]] = []
-    seen: set[str] = set()
-    for slo_name, selector in slo_value_series_by_slo(manifest).items():
-        if selector in seen:
-            continue
-        seen.add(selector)
-        series.append((slo_name, selector))
-    return series
+    return list(slo_value_series_by_slo(manifest).items())
 
 
 def slo_value_series_by_slo(manifest: ReliabilityManifest) -> dict[str, str]:
-    """Each SLO's value series, as ``slo_value_series`` chooses it, by SLO name.
+    """Each SLO's value series, as ``slo_value_series`` lists it, by SLO name.
 
-    Unlike ``slo_value_series``, a repeated judgment type is listed under
-    every SLO of that type: they share one series, and a dashboard draws one
-    panel per SLO (opensrm-z3lx).
+    A judgment ratio record is per service, not per SLO; that is one series
+    per judgment SLO because no manifest declares a judgment type twice (the
+    v2 loader refuses a repeat, and srm/v1 keys judgment SLOs by type).
     """
     service = manifest.name
     series: dict[str, str] = {}

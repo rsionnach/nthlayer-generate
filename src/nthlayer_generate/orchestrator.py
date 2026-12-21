@@ -172,6 +172,13 @@ class ServiceOrchestrator:
         ctx = self._build_context()
         engine = ExecutionEngine(self._registry)
         collector = engine.execute(ctx, resource_types, verbose=verbose)
+        # A type named by --only that this manifest has nothing for was
+        # requested and not produced: an error, not a silent no-op
+        # (decision fail-closed, opensrm-env3).
+        detected = detect_resource_types(self.manifest)
+        for rtype in only or []:
+            if rtype not in detected:
+                collector.record_unproduced(rtype)
         return collector.finalize(time.time() - start)
 
     def _get_filtered_resources(

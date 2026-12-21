@@ -608,7 +608,7 @@ class TestBuildParser:
                 "alerts",
                 "pagerduty",
                 "--only",
-                "dashboards",
+                "dashboard",
                 "--force",
                 "-v",
                 "--push-grafana",
@@ -617,7 +617,7 @@ class TestBuildParser:
         assert args.command == "apply"
         assert args.dry_run is True
         assert args.skip == ["alerts", "pagerduty"]
-        assert args.only == ["dashboards"]
+        assert args.only == ["dashboard"]
         assert args.force is True
         assert args.verbose is True
         assert args.push_grafana is True

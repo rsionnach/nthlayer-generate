@@ -268,29 +268,22 @@ class TestBuildDashboard:
         mock_resolver.discover_for_service.assert_called_once_with("test-api")
         assert "dashboard" in result
 
-    def test_build_handles_discovery_failure(self, api_context, slo_resource):
-        """Build continues when discovery fails."""
-        mock_resolver = MagicMock()
-        mock_resolver.discovery = MagicMock()
-        mock_resolver.discovered_metrics = set()
-        mock_resolver.discover_for_service.side_effect = ConnectionError("Connection refused")
-        mock_resolver.get_resolution_summary.return_value = {
-            "resolved": 0,
-            "fallback": 0,
-            "unresolved": 1,
-        }
+    def test_build_fails_when_discovery_fails(self, api_context, slo_resource):
+        """An unreachable Prometheus fails the build (opensrm-env3).
 
-        with patch("nthlayer_generate.dashboards.builder_sdk.create_resolver", return_value=mock_resolver):
-            builder = DashboardBuilderSDK(
-                service_context=api_context,
-                resources=[slo_resource],
-                prometheus_url="http://prometheus:9090",
-                use_intent_templates=False,  # Use legacy to avoid resolver interaction
-            )
-            result = builder.build()
+        It used to continue, turning every panel into a query-less
+        "needs instrumentation" stat panel. Nothing listens on port 1, so
+        this is a real connection refused through the real resolver.
+        """
+        from nthlayer_generate.discovery.client import MetricDiscoveryError
 
-        # Should still produce a dashboard
-        assert "dashboard" in result
+        builder = DashboardBuilderSDK(
+            service_context=api_context,
+            resources=[slo_resource],
+            prometheus_url="http://127.0.0.1:1",
+        )
+        with pytest.raises(MetricDiscoveryError):
+            builder.build()
 
     def test_build_logs_unresolved_warning(self, api_context, slo_resource):
         """Build logs warning when unresolved intents exist."""

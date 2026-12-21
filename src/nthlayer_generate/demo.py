@@ -465,10 +465,20 @@ def build_parser() -> argparse.ArgumentParser:
     apply_parser.add_argument(
         "--dry-run", action="store_true", help="Preview without writing files"
     )
+    from nthlayer_generate.orchestration.registry import RESOURCE_TYPES
+
     apply_parser.add_argument(
-        "--skip", nargs="+", help="Resource types to skip (e.g., alerts pagerduty)"
+        "--skip",
+        nargs="+",
+        choices=RESOURCE_TYPES,
+        help="Resource types to skip (e.g., alerts pagerduty)",
     )
-    apply_parser.add_argument("--only", nargs="+", help="Only generate specific resource types")
+    apply_parser.add_argument(
+        "--only",
+        nargs="+",
+        choices=RESOURCE_TYPES,
+        help="Only generate these resource types; one this manifest has nothing for is an error",
+    )
     apply_parser.add_argument(
         "--force", action="store_true", help="Force regeneration, ignore cache"
     )

@@ -1,0 +1,165 @@
+"""apply fails when a requested artifact or push did not happen (opensrm-env3).
+
+Decision fail-closed (nthlayer docs/superpowers/decisions/fail-closed.md,
+item 2): one rule for every command. Each case here used to report success
+with the artifact missing, empty or degraded. The faults are real where they
+can be: a path that cannot be written, a template that does not parse, a
+port nothing listens on.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from nthlayer_generate.alerts.loader import AlertTemplateLoader
+from nthlayer_generate.cli.apply import apply_command
+from nthlayer_generate.demo import build_parser
+from nthlayer_generate.orchestration.registry import RESOURCE_TYPES, ResourceRegistry
+from nthlayer_generate.orchestrator import ServiceOrchestrator, detect_resource_types
+
+SERVICES = Path(__file__).resolve().parents[1] / "examples" / "services"
+# SLOs, PagerDuty, a postgresql dependency and observability: every type.
+PAYMENT_API = SERVICES / "payment-api.yaml"
+# Two template SLOs and PagerDuty; no dependencies, so no alerts.
+API_MINIMAL = SERVICES / "api-minimal.yaml"
+# Nothing listens on port 1: a real connection refused.
+UNREACHABLE = "http://127.0.0.1:1"
+
+
+def _apply(service: Path, out: Path, **kwargs):
+    orchestrator = ServiceOrchestrator(service)
+    orchestrator.output_dir = out
+    return orchestrator, orchestrator.apply(**kwargs)
+
+
+def test_a_sloth_spec_that_cannot_be_written_fails_apply(tmp_path: Path) -> None:
+    (tmp_path / "sloth").write_text("a file where the sloth/ directory goes")
+
+    _, result = _apply(PAYMENT_API, tmp_path, only=["slos"])
+
+    assert not result.success
+    assert "slos" not in result.resources_created
+    assert result.errors[0].startswith("Slos generation failed: Sloth spec not written")
+
+
+def test_a_backstage_entity_that_cannot_be_written_fails_apply(tmp_path: Path) -> None:
+    (tmp_path / "backstage.json").mkdir()
+
+    _, result = _apply(PAYMENT_API, tmp_path, only=["backstage"])
+
+    assert not result.success
+    assert "backstage" not in result.resources_created
+    assert result.errors[0].startswith("Backstage entity generation failed: backstage.json")
+
+
+@pytest.mark.parametrize(
+    "templates",
+    [
+        pytest.param({"databases/postgres.yaml": "groups: [\n"}, id="unparseable"),
+        pytest.param(None, id="missing-directory"),
+    ],
+)
+def test_an_unloadable_alert_template_fails_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, templates: dict[str, str] | None
+) -> None:
+    # "missing-directory" is how every wheel before 5.0.17 ran (opensrm-ekx5):
+    # the alerts were counted 0 and apply succeeded.
+    templates_dir = tmp_path / "templates"
+    for name, text in (templates or {}).items():
+        (templates_dir / name).parent.mkdir(parents=True, exist_ok=True)
+        (templates_dir / name).write_text(text)
+    monkeypatch.setattr(
+        "nthlayer_generate.generators.alerts.AlertTemplateLoader",
+        lambda: AlertTemplateLoader(templates_dir),
+    )
+
+    _, result = _apply(PAYMENT_API, tmp_path / "out", only=["alerts"])
+
+    assert not result.success
+    assert "alerts" not in result.resources_created
+    assert "postgresql: its alert template could not be loaded" in result.errors[0]
+
+
+def test_only_a_type_this_manifest_does_not_generate_fails(tmp_path: Path) -> None:
+    orchestrator, result = _apply(API_MINIMAL, tmp_path, only=["slos", "alerts"])
+
+    assert "alerts" not in detect_resource_types(orchestrator.manifest)
+    assert not result.success
+    assert result.resources_created == {"slos": 2}
+    assert result.errors == ["--only alerts: apply generates no alerts for this manifest"]
+
+
+def test_a_type_without_a_handler_fails(tmp_path: Path) -> None:
+    orchestrator = ServiceOrchestrator(API_MINIMAL)
+    orchestrator.output_dir = tmp_path
+    orchestrator._registry = ResourceRegistry()  # no handlers registered
+
+    result = orchestrator.apply(only=["slos"])
+
+    assert not result.success
+    assert result.errors[0] == "Slos generation failed: no handler for 'slos'"
+
+
+@pytest.mark.parametrize("flag", ["--only", "--skip"])
+def test_a_misspelt_resource_type_is_refused(flag: str) -> None:
+    # "alert" was silently ignored: apply ran with nothing filtered, or nothing.
+    with pytest.raises(SystemExit) as exit_info:
+        build_parser().parse_args(["apply", "service.yaml", flag, "alert"])
+    assert exit_info.value.code == 2
+
+
+def test_every_resource_type_has_a_handler() -> None:
+    orchestrator = ServiceOrchestrator(PAYMENT_API)
+    assert all(orchestrator._registry.get(rtype) for rtype in RESOURCE_TYPES)
+
+
+def test_an_unreachable_prometheus_fails_apply(tmp_path: Path) -> None:
+    # It used to write a dashboard of query-less "needs instrumentation"
+    # panels and exit 0.
+    code = apply_command(
+        str(PAYMENT_API), output_dir=str(tmp_path), only=["dashboard"], prometheus_url=UNREACHABLE
+    )
+
+    assert code == 1
+    assert not (tmp_path / "dashboard.json").exists()
+
+
+def test_push_grafana_without_grafana_fails_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NTHLAYER_GRAFANA_URL", raising=False)
+    monkeypatch.delenv("NTHLAYER_GRAFANA_API_KEY", raising=False)
+
+    code = apply_command(
+        str(PAYMENT_API), output_dir=str(tmp_path), only=["dashboard"], push_grafana=True
+    )
+
+    assert code == 1
+    # The dashboard is still written; only the push failed.
+    assert (tmp_path / "dashboard.json").is_file()
+
+
+def test_push_grafana_to_an_unreachable_grafana_fails_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NTHLAYER_GRAFANA_URL", UNREACHABLE)
+    monkeypatch.setenv("NTHLAYER_GRAFANA_API_KEY", "token")
+
+    code = apply_command(
+        str(PAYMENT_API), output_dir=str(tmp_path), only=["dashboard"], push_grafana=True
+    )
+
+    assert code == 1
+
+
+def test_push_ruler_with_no_alerts_fails_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MIMIR_RULER_URL", UNREACHABLE)
+
+    code = apply_command(str(API_MINIMAL), output_dir=str(tmp_path), push_ruler=True)
+
+    assert code == 1
+    assert not (tmp_path / "alerts.yaml").exists()

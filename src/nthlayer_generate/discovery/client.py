@@ -8,11 +8,21 @@ from typing import Dict, List, Optional
 
 import httpx
 import structlog
+from nthlayer_common.errors import ProviderError
 
 from .classifier import MetricClassifier
 from .models import DiscoveredMetric, DiscoveryResult, MetricType, TechnologyGroup
 
 logger = structlog.get_logger()
+
+
+class MetricDiscoveryError(ProviderError):
+    """Prometheus could not be asked which metrics a service has.
+
+    Distinct from an answer with no metrics in it: an unreachable or failing
+    server is not "nothing instrumented", so it fails the command instead of
+    producing panels with no queries (decision fail-closed, opensrm-env3).
+    """
 
 
 class MetricDiscoveryClient:
@@ -117,8 +127,7 @@ class MetricDiscoveryClient:
             data = response.json()
 
             if data.get("status") != "success":
-                logger.error(f"Prometheus API error: {data}")
-                return []
+                raise MetricDiscoveryError(f"Prometheus API error from {url}: {data}")
 
             # Extract unique metric names
             metric_names = set()
@@ -128,9 +137,8 @@ class MetricDiscoveryClient:
 
             return sorted(metric_names)
 
-        except Exception as e:
-            logger.error(f"Error querying Prometheus series: {e}")
-            return []
+        except (httpx.HTTPError, ValueError) as e:
+            raise MetricDiscoveryError(f"Could not query Prometheus series at {url}: {e}") from e
 
     def _discover_metric(self, metric_name: str, selector: str) -> Optional[DiscoveredMetric]:
         """
@@ -253,9 +261,8 @@ class MetricDiscoveryClient:
             logger.info(f"Parsed {len(metric_names)} metrics from /metrics endpoint")
             return sorted(metric_names)
 
-        except Exception as e:
-            logger.error(f"Error parsing /metrics endpoint: {e}")
-            return []
+        except httpx.HTTPError as e:
+            raise MetricDiscoveryError(f"Could not read the /metrics endpoint {url}: {e}") from e
 
     def _extract_service_from_selector(self, selector: str) -> str:
         """Extract service name from selector string."""

@@ -12,9 +12,28 @@ nthlayer apply <service.yaml> [options]
 
 | Option | Description |
 |--------|-------------|
-| `--push` | Push dashboard to Grafana after generation |
 | `--output-dir DIR` | Output directory (default: `generated/<service>`) |
 | `--dry-run` | Show what would be generated without writing |
+| `--only TYPE ...` | Generate only these types: `slos`, `recording-rules`, `backstage`, `alerts`, `dashboard`, `pagerduty` |
+| `--skip TYPE ...` | Generate everything except these types (same names) |
+| `--prometheus-url URL`, `-p` | Prometheus to discover the service's metrics from, for the dashboard |
+| `--push-grafana` | Push the dashboard to Grafana (needs `NTHLAYER_GRAFANA_URL` and `NTHLAYER_GRAFANA_API_KEY`) |
+| `--push-ruler` | Push `alerts.yaml` to a Mimir or Cortex ruler (needs `MIMIR_RULER_URL`) |
+| `--lint` | Check `alerts.yaml` with [pint](https://github.com/cloudflare/pint) |
+| `--output json` | Print the result as JSON on stdout |
+
+## Exit status
+
+`apply` exits 0 only when everything you asked for happened. It exits 1 when:
+
+- a generator fails (for example, a file cannot be written or an alert template cannot be loaded);
+- `--only` names a type this manifest does not generate;
+- `--prometheus-url` is given and Prometheus cannot be queried;
+- `--push-grafana` or `--push-ruler` pushes nothing: not configured, nothing to push, or the push was refused;
+- `--lint` lints nothing (no `alerts.yaml`, or pint is not installed), or pint finds errors.
+
+A misspelt `--only` or `--skip` type is refused before anything runs (exit 2).
+Since 6.0.0; before it, each of these cases printed a warning and exited 0.
 
 ## Examples
 

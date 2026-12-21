@@ -490,25 +490,12 @@ class TestPrintApplySummaryEdgeCases:
 class TestLintGeneratedAlerts:
     """Tests for _lint_generated_alerts function."""
 
-    def test_no_alerts_file(self, tmp_path, capsys):
-        """Test lint when no alerts.yaml exists."""
+    @pytest.mark.parametrize("verbose", [True, False])
+    def test_no_alerts_file_fails(self, tmp_path, verbose):
+        """--lint with no alerts.yaml linted nothing: it fails (opensrm-env3)."""
         from nthlayer_generate.cli.apply import _lint_generated_alerts
 
-        result = _lint_generated_alerts(tmp_path, verbose=True)
-
-        assert result == 0
-        captured = capsys.readouterr()
-        assert "No alerts.yaml" in captured.out
-
-    def test_no_alerts_file_non_verbose(self, tmp_path, capsys):
-        """Test lint when no alerts.yaml exists, non-verbose."""
-        from nthlayer_generate.cli.apply import _lint_generated_alerts
-
-        result = _lint_generated_alerts(tmp_path, verbose=False)
-
-        assert result == 0
-        captured = capsys.readouterr()
-        assert "No alerts.yaml" not in captured.out
+        assert _lint_generated_alerts(tmp_path, verbose=verbose) == 1
 
     @patch("nthlayer_generate.validation.is_pint_available")
     def test_pint_not_available(self, mock_pint_available, tmp_path, capsys):
@@ -521,9 +508,8 @@ class TestLintGeneratedAlerts:
 
         result = _lint_generated_alerts(tmp_path)
 
-        assert result == 0  # Should warn but not fail
-        captured = capsys.readouterr()
-        assert "pint not installed" in captured.out
+        # --lint without pint checked nothing: it fails (opensrm-env3).
+        assert result == 1
 
     @patch("nthlayer_generate.validation.is_pint_available")
     @patch("nthlayer_generate.validation.PintLinter")
@@ -654,25 +640,13 @@ class TestLintGeneratedAlerts:
 class TestPushToMimirRuler:
     """Tests for _push_to_mimir_ruler function."""
 
-    def test_no_alerts_file(self, tmp_path, capsys):
-        """Test push when no alerts.yaml exists."""
+    @pytest.mark.parametrize("verbose", [True, False])
+    def test_no_alerts_file_fails(self, tmp_path, monkeypatch, verbose):
+        """--push-ruler with no alerts.yaml pushed nothing: it fails (opensrm-env3)."""
         from nthlayer_generate.cli.apply import _push_to_mimir_ruler
 
-        result = _push_to_mimir_ruler(tmp_path, "test-service", verbose=True)
-
-        assert result == 0
-        captured = capsys.readouterr()
-        assert "No alerts.yaml" in captured.out
-
-    def test_no_alerts_file_non_verbose(self, tmp_path, capsys):
-        """Test push when no alerts.yaml exists, non-verbose."""
-        from nthlayer_generate.cli.apply import _push_to_mimir_ruler
-
-        result = _push_to_mimir_ruler(tmp_path, "test-service", verbose=False)
-
-        assert result == 0
-        captured = capsys.readouterr()
-        assert "No alerts.yaml" not in captured.out
+        monkeypatch.setenv("MIMIR_RULER_URL", "http://mimir:8080")
+        assert _push_to_mimir_ruler(tmp_path, "test-service", verbose=verbose) == 1
 
     def test_no_ruler_url(self, tmp_path, monkeypatch, capsys):
         """Test push when MIMIR_RULER_URL is not set."""
@@ -686,9 +660,8 @@ class TestPushToMimirRuler:
 
         result = _push_to_mimir_ruler(tmp_path, "test-service")
 
-        assert result == 0  # Warns but doesn't fail
-        captured = capsys.readouterr()
-        assert "MIMIR_RULER_URL not set" in captured.out
+        # A requested push with nowhere to go did not happen (opensrm-env3).
+        assert result == 1
 
     @patch("nthlayer_generate.providers.mimir.MimirRulerProvider")
     def test_push_success(self, mock_provider_class, tmp_path, monkeypatch, capsys):

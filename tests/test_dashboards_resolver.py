@@ -2,6 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from nthlayer_generate.dashboards.resolver import (
     EXPORTER_RECOMMENDATIONS,
     MetricResolver,
@@ -152,16 +154,15 @@ class TestDiscoverForService:
         assert "http_request_duration_seconds" in resolver.discovered_metrics
         mock_client.discover.assert_called_once_with('{service="test-service"}')
 
-    def test_discovery_exception(self):
-        """Test handling of discovery exception."""
-        mock_client = MagicMock()
-        mock_client.discover.side_effect = Exception("Connection error")
+    def test_discovery_error_propagates(self):
+        """A Prometheus that cannot be asked is not an empty one (opensrm-env3)."""
+        from nthlayer_generate.discovery.client import MetricDiscoveryClient, MetricDiscoveryError
 
-        resolver = MetricResolver(discovery_client=mock_client)
+        # Nothing listens on port 1: a real connection refused.
+        resolver = MetricResolver(discovery_client=MetricDiscoveryClient("http://127.0.0.1:1"))
 
-        count = resolver.discover_for_service("test-service")
-
-        assert count == 0
+        with pytest.raises(MetricDiscoveryError):
+            resolver.discover_for_service("test-service")
         assert resolver.discovered_metrics == set()
 
 

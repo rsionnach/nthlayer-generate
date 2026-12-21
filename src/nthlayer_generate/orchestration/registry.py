@@ -8,6 +8,11 @@ from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
 
 from nthlayer_common.manifest import ReliabilityManifest
 
+# The resource types apply can generate: every type detect_resource_types
+# returns, each with a registered handler. --only and --skip accept exactly
+# these, so a misspelt type is refused rather than ignored (opensrm-env3).
+RESOURCE_TYPES = ("slos", "recording-rules", "backstage", "alerts", "dashboard", "pagerduty")
+
 
 @dataclass
 class OrchestratorContext:

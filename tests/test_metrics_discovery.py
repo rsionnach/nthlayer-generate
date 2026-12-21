@@ -104,10 +104,9 @@ class TestDiscoverMetricsWithDetails:
             service_name="test-service",
         )
 
-        # Should return empty result on connection error
-        assert result is not None
-        assert result.total_metrics == 0
-        assert result.metrics == []
+        # Unreachable: None, as the docstring says, not an empty result
+        # (the client stopped answering an error with no metrics, opensrm-env3).
+        assert result is None
 
 
 class TestDiscoverAllMetrics:

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, List
 
 import yaml
+from nthlayer_common.errors import NthLayerError
 from nthlayer_common.manifest import ReliabilityManifest
 
 from nthlayer_generate.alerts import AlertRule, AlertTemplateLoader
@@ -237,9 +238,12 @@ def _load_and_customize_alerts(
                 print(f"   ✓ {dep}: {len(validated)} alerts{fix_info}")
 
         except Exception as e:
+            # A template that cannot be loaded fails generation rather than
+            # counting as 0 alerts: the dependency was declared, so its alerts
+            # were requested (decision fail-closed, opensrm-env3).
             if not quiet:
                 print(f"   ❌ {dep}: Error loading alerts - {e}")
-            stats[dep] = 0
+            raise NthLayerError(f"{dep}: its alert template could not be loaded: {e}") from e
 
     if not all_alerts:
         if not quiet and summary:

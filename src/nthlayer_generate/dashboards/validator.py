@@ -11,6 +11,7 @@ from typing import Any
 
 from nthlayer_generate.dashboards.intents import ALL_INTENTS, get_intents_for_technology
 from nthlayer_generate.dashboards.resolver import ResolutionStatus, create_resolver
+from nthlayer_generate.discovery.client import MetricDiscoveryError
 
 
 @dataclass
@@ -105,7 +106,7 @@ class DashboardValidator:
         if self.prometheus_url:
             try:
                 result.discovery_count = resolver.discover_for_service(service_name)
-            except (ConnectionError, TimeoutError, ValueError, OSError) as e:
+            except (MetricDiscoveryError, ConnectionError, TimeoutError, ValueError, OSError) as e:
                 result.discovery_error = str(e)
 
         # Collect intents to validate

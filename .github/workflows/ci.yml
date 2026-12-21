@@ -127,6 +127,23 @@ jobs:
           # Only validate known-good specs (some examples are intentionally incomplete for demos)
           uv run nthlayer validate-spec examples/services/checkout-service.yaml
 
+      # apply --lint fails without pint (opensrm-env3): it used to pass here
+      # with pint absent, having checked nothing. Pinned and checksum-verified.
+      - name: Install pint
+        env:
+          PINT_VERSION: "0.91.0"
+        run: |
+          base="https://github.com/cloudflare/pint/releases/download/v${PINT_VERSION}"
+          archive="pint-${PINT_VERSION}-linux-amd64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "${base}/${archive}"
+          curl -sSfLO "${base}/checksums.txt"
+          grep " ${archive}\$" checksums.txt | sha256sum -c -
+          tar -xzf "${archive}"
+          mkdir -p "$HOME/.local/bin"
+          install -m 0755 pint-linux-amd64 "$HOME/.local/bin/pint"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Generate artifacts for example service
         run: |
           echo "=== Generating artifacts for checkout-service ==="

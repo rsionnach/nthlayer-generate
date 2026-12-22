@@ -18,7 +18,7 @@ nthlayer apply <service.yaml> [options]
 | `--skip TYPE ...` | Generate everything except these types (same names) |
 | `--prometheus-url URL`, `-p` | Prometheus to discover the service's metrics from, for the dashboard |
 | `--push-grafana` | Push the dashboard to Grafana (needs `NTHLAYER_GRAFANA_URL` and `NTHLAYER_GRAFANA_API_KEY`) |
-| `--push-ruler` | Push `alerts.yaml` to a Mimir or Cortex ruler (needs `MIMIR_RULER_URL`) |
+| `--push-ruler` | Push this run's `recording-rules.yaml` and `alerts.yaml` to a Mimir or Cortex ruler (needs `MIMIR_RULER_URL`; Cortex also `MIMIR_RULES_API_PATH=/api/v1/rules`) |
 | `--lint` | Check `alerts.yaml` with [pint](https://github.com/cloudflare/pint) |
 | `--output json` | Print the result as JSON on stdout |
 

@@ -53,7 +53,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "payment-api-dashboard",
-            "panels": "12+"
+            "panels": 24
           }
         ],
         "pagerduty": [
@@ -146,7 +146,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "payment-api-dashboard",
-          "panels": "12+"
+          "panels": 24
         }
       ],
       "pagerduty": [

@@ -169,6 +169,7 @@ def validate_service_file(
     strict: bool = False,
     validate_filename: bool = True,
     contract_registry: ContractRegistry | None = None,
+    ref_root: str | Path | None = None,
 ) -> ValidationResult:
     """
     Validate service YAML file.
@@ -189,6 +190,8 @@ def validate_service_file(
         environment: Optional environment name (dev, staging, prod)
         strict: If True, treat warnings as errors
         validate_filename: Check if filename matches service name
+        ref_root: The load root every v2 ``$ref`` must stay inside (AUTHORING
+            4.3); None is the manifest's own directory (opensrm-3wy8)
 
     Returns:
         ValidationResult with errors and warnings
@@ -240,7 +243,11 @@ def validate_service_file(
         with stdlib_warnings.catch_warnings():
             stdlib_warnings.simplefilter("ignore", LegacyFormatWarning)
             manifest = load_manifest(
-                file_path, environment=environment, suppress_deprecation_warning=True
+                file_path,
+                environment=environment,
+                suppress_deprecation_warning=True,
+                # "" is the default, as in plan and apply, not Path("") = cwd.
+                ref_root=ref_root or None,
             )
     except (ManifestLoadError, OSError, ValueError) as e:
         # OSError: a missing or unreadable file, or an env overlay that is a

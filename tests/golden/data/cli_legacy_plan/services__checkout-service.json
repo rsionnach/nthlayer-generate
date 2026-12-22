@@ -53,7 +53,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "checkout-service-dashboard",
-            "panels": "12+"
+            "panels": 17
           }
         ],
         "pagerduty": [
@@ -156,7 +156,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "checkout-service-dashboard",
-          "panels": "12+"
+          "panels": 17
         }
       ],
       "pagerduty": [

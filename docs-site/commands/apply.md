@@ -21,6 +21,7 @@ nthlayer apply <service.yaml> [options]
 | `--push-ruler` | Push this run's `recording-rules.yaml` and `alerts.yaml` to a Mimir or Cortex ruler (needs `MIMIR_RULER_URL`; Cortex also `MIMIR_RULES_API_PATH=/api/v1/rules`) |
 | `--lint` | Check `alerts.yaml` with [pint](https://github.com/cloudflare/pint) |
 | `--output json` | Print the result as JSON on stdout |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory). `nthlayer plan` and `nthlayer validate` take it too. |
 
 ## Exit status
 

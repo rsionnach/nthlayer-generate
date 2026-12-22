@@ -45,7 +45,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "notification-service-dashboard",
-            "panels": "12+"
+            "panels": 5
           }
         ],
         "pagerduty": [
@@ -134,7 +134,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "notification-service-dashboard",
-          "panels": "12+"
+          "panels": 5
         }
       ],
       "pagerduty": [

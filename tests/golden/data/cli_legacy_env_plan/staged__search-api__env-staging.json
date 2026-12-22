@@ -53,7 +53,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "search-api-dashboard",
-            "panels": "12+"
+            "panels": 22
           }
         ],
         "pagerduty": [
@@ -150,7 +150,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "search-api-dashboard",
-          "panels": "12+"
+          "panels": 22
         }
       ],
       "pagerduty": [

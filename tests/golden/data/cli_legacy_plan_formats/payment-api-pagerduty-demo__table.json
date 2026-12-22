@@ -19,7 +19,7 @@
     "  └ Unknown (13 alerts)",
     "",
     "  ✓ Dashboard  1 generated",
-    "  └ payment-api-dashboard (12+ panels)",
+    "  └ payment-api-dashboard (23 panels)",
     "",
     "  ✓ Recording  15 rules",
     "  └ payment-api_slo_metrics (11 rules)",

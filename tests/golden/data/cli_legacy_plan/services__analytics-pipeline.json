@@ -45,7 +45,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "analytics-pipeline-dashboard",
-            "panels": "12+"
+            "panels": 6
           }
         ],
         "recording-rules": [
@@ -116,7 +116,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "analytics-pipeline-dashboard",
-          "panels": "12+"
+          "panels": 6
         }
       ],
       "recording-rules": [

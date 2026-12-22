@@ -4,8 +4,9 @@ CLI command for planning (dry-run) service resource generation.
 
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from nthlayer_generate.cli.formatters import (
     CheckResult,
@@ -17,7 +18,16 @@ from nthlayer_generate.cli.ux import console, error, header, warning
 from nthlayer_generate.orchestrator import PlanResult, ServiceOrchestrator
 
 
-def print_plan_summary(plan: PlanResult) -> None:
+def apply_hint_argv(service_yaml: Path | str, ref_root: Optional[str] = None) -> List[str]:
+    """The apply command plan suggests: the same manifest and load root, so a
+    manifest that needs --ref-root loads when the hint is run (opensrm-vuxm)."""
+    argv = ["nthlayer", "apply", str(service_yaml)]
+    if ref_root:
+        argv += ["--ref-root", ref_root]
+    return argv
+
+
+def print_plan_summary(plan: PlanResult, ref_root: Optional[str] = None) -> None:
     """Print beautiful plan summary (table format)."""
     console.print()
     header(f"Plan: {plan.service_name}")
@@ -107,7 +117,7 @@ def print_plan_summary(plan: PlanResult) -> None:
     console.print(f"[bold]Total:[/bold] {plan.total_resources} resources")
     console.print()
     console.print("[muted]To apply these changes, run:[/muted]")
-    console.print(f"  [info]nthlayer apply {plan.service_yaml}[/info]")
+    console.print(f"  [info]{shlex.join(apply_hint_argv(plan.service_yaml, ref_root))}[/info]")
     console.print()
 
 
@@ -216,6 +226,7 @@ def plan_command(
     output_format: str = "table",
     output_file: Optional[str] = None,
     verbose: bool = False,
+    ref_root: Optional[str] = None,
 ) -> int:
     """
     Preview what resources would be generated (dry-run).
@@ -226,16 +237,19 @@ def plan_command(
         output_format: Output format (table, json, sarif, junit, markdown)
         output_file: Optional file path to write output
         verbose: Show detailed information
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
     """
-    orchestrator = ServiceOrchestrator(Path(service_yaml), env=env)
+    orchestrator = ServiceOrchestrator(
+        Path(service_yaml), env=env, ref_root=Path(ref_root) if ref_root else None
+    )
     result = orchestrator.plan()
 
     # Use table format with rich console output
     if output_format == "table" and not output_file:
-        print_plan_summary(result)
+        print_plan_summary(result, ref_root=ref_root)
     else:
         # Convert to report and use formatter
         report = plan_to_report(result)

@@ -33,6 +33,7 @@ def validate_command(
     strict: bool = False,
     registry_dir: str | None = None,
     policies: str | None = None,
+    ref_root: str | None = None,
 ) -> int:
     """
     Validate service definition file.
@@ -43,6 +44,7 @@ def validate_command(
         strict: Treat warnings as errors
         registry_dir: Optional directory to scan for contract registry
         policies: Optional path to policies YAML file
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 = valid, 1 = invalid)
@@ -68,6 +70,7 @@ def validate_command(
         environment=environment,
         strict=strict,
         contract_registry=contract_registry,
+        ref_root=ref_root,
     )
 
     if result.valid:
@@ -89,7 +92,7 @@ def validate_command(
 
         # Run policy evaluation if policies file provided
         if policies:
-            policy_exit = _evaluate_policies(service_file, policies)
+            policy_exit = _evaluate_policies(service_file, policies, ref_root)
             if policy_exit != 0:
                 return policy_exit
 
@@ -110,7 +113,7 @@ def validate_command(
         return 1
 
 
-def _evaluate_policies(service_file: str, policies_path: str) -> int:
+def _evaluate_policies(service_file: str, policies_path: str, ref_root: str | None = None) -> int:
     """Evaluate policy rules against a service manifest.
 
     Returns:
@@ -128,7 +131,10 @@ def _evaluate_policies(service_file: str, policies_path: str) -> int:
         return 1
 
     engine = PolicyEngine.from_yaml(policy_file)
-    manifest = load_manifest(service_file, suppress_deprecation_warning=True)
+    # "" is the default, as in plan and apply, not Path("") = cwd.
+    manifest = load_manifest(
+        service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
+    )
     report = engine.evaluate(manifest)
 
     for v in report.violations:

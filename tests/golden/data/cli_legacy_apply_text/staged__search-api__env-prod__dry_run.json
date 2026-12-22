@@ -22,7 +22,7 @@
     "  └ Unknown (15 alerts)",
     "",
     "  ✓ Dashboard  1 generated",
-    "  └ search-api-dashboard (12+ panels)",
+    "  └ search-api-dashboard (25 panels)",
     "",
     "  ✓ Recording  33 rules",
     "  └ search-api_slo_metrics (29 rules)",

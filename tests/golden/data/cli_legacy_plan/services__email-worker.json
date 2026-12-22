@@ -53,7 +53,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "email-worker-dashboard",
-            "panels": "12+"
+            "panels": 20
           }
         ],
         "pagerduty": [
@@ -145,7 +145,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "email-worker-dashboard",
-          "panels": "12+"
+          "panels": 20
         }
       ],
       "pagerduty": [

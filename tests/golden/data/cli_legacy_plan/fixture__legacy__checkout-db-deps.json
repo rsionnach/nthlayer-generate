@@ -53,7 +53,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "checkout-db-deps-dashboard",
-            "panels": "12+"
+            "panels": 14
           }
         ],
         "recording-rules": [
@@ -122,7 +122,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "checkout-db-deps-dashboard",
-          "panels": "12+"
+          "panels": 14
         }
       ],
       "recording-rules": [

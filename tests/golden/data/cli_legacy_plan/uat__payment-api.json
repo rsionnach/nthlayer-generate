@@ -53,7 +53,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "payment-api-dashboard",
-            "panels": "12+"
+            "panels": 23
           }
         ],
         "recording-rules": [
@@ -127,7 +127,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "payment-api-dashboard",
-          "panels": "12+"
+          "panels": 23
         }
       ],
       "recording-rules": [

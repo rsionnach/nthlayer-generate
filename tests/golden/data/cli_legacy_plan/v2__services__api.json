@@ -45,7 +45,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "checkout-api-dashboard",
-            "panels": "12+"
+            "panels": 5
           }
         ],
         "recording-rules": [
@@ -111,7 +111,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "checkout-api-dashboard",
-          "panels": "12+"
+          "panels": 5
         }
       ],
       "recording-rules": [

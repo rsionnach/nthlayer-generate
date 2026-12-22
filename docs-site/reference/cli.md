@@ -44,7 +44,7 @@ nthlayer apply <service.yaml> [options]
 | Option | Description |
 |--------|-------------|
 | `--push-grafana` | Push dashboard to Grafana |
-| `--push-ruler` | Push alerts to Mimir/Cortex Ruler API |
+| `--push-ruler` | Push recording rules and alerts to the Mimir/Cortex Ruler API |
 | `--output-dir DIR` | Custom output directory |
 | `--dry-run` | Preview without writing |
 | `--only TYPE ...` | Generate only these types (`slos`, `recording-rules`, `backstage`, `alerts`, `dashboard`, `pagerduty`) |
@@ -52,6 +52,7 @@ nthlayer apply <service.yaml> [options]
 | `--prometheus-url URL`, `-p` | Discover the service's metrics from Prometheus for the dashboard |
 | `--lint` | Validate generated alerts with pint (pint must be installed) |
 | `--output {text,json}` | Result format on stdout |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's directory) |
 | `-v`, `--verbose` | Show detailed progress |
 
 `apply` exits 1 when anything requested did not happen: a failed generator, an
@@ -120,7 +121,7 @@ Options for `show`:
 Preview what would be generated.
 
 ```bash
-nthlayer plan <service.yaml> [--format {table,json,sarif,junit,markdown}] [-v]
+nthlayer plan <service.yaml> [--format {table,json,sarif,junit,markdown}] [--ref-root DIR] [-v]
 ```
 
 ### validate
@@ -128,7 +129,7 @@ nthlayer plan <service.yaml> [--format {table,json,sarif,junit,markdown}] [-v]
 Validate service spec.
 
 ```bash
-nthlayer validate <service.yaml>
+nthlayer validate <service.yaml> [--ref-root DIR]
 ```
 
 ### generate-dashboard

@@ -53,7 +53,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "analytics-stream-dashboard",
-            "panels": "12+"
+            "panels": 16
           }
         ],
         "pagerduty": [
@@ -151,7 +151,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "analytics-stream-dashboard",
-          "panels": "12+"
+          "panels": 16
         }
       ],
       "pagerduty": [

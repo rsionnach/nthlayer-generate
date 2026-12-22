@@ -45,7 +45,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "daily-report-generator-dashboard",
-            "panels": "12+"
+            "panels": 5
           }
         ],
         "recording-rules": [
@@ -106,7 +106,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "daily-report-generator-dashboard",
-          "panels": "12+"
+          "panels": 5
         }
       ],
       "recording-rules": [

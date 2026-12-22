@@ -43,10 +43,11 @@ make format
 ```
 
 > **The `nthlayer-common` clone above is required** for local dev — `uv sync`
-> resolves it via an editable sibling path and fails without it. (CI checks the
-> sibling out at the tag the declared floor names, `scripts/common_floor_tag.py`,
-> so it tests the oldest common the range admits.) Requires Python 3.11+ (`uv` will provision it via
-> `uv python install` if needed).
+> resolves it via an editable sibling path and fails without it. (CI checks
+> the sibling out at the tag the declared floor names,
+> `scripts/common_floor_tag.py`, so it tests the oldest common the range
+> admits.) Requires Python 3.11+ (`uv` will provision it via `uv python
+> install` if needed).
 
 A clean clone to a green `make test` should take well under five minutes.
 `make promtool` downloads one binary to `~/.local/bin`, which must be on

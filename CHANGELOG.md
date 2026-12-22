@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.0.2](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.1...v7.0.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* keep orchestrator force kwarg, document --ref-root (opensrm-vuxm) ([b3890d8](https://github.com/rsionnach/nthlayer-generate/commit/b3890d8a25dcd9fbcbc9d214b11e8ef94277fb59))
+* v2 load root, plan panel count, apply errors (opensrm-vuxm) ([3543cb5](https://github.com/rsionnach/nthlayer-generate/commit/3543cb54474abb0722e5a14aa257c10bfc2d16f1))
+
 ## [7.0.1](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.0...v7.0.1) (2026-12-22)
 
 

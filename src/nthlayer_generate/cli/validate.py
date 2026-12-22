@@ -131,7 +131,10 @@ def _evaluate_policies(service_file: str, policies_path: str, ref_root: str | No
         return 1
 
     engine = PolicyEngine.from_yaml(policy_file)
-    manifest = load_manifest(service_file, suppress_deprecation_warning=True, ref_root=ref_root)
+    # "" is the default, as in plan and apply, not Path("") = cwd.
+    manifest = load_manifest(
+        service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
+    )
     report = engine.evaluate(manifest)
 
     for v in report.violations:

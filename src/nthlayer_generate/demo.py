@@ -424,6 +424,15 @@ async def demo_grafana(
             print("ℹ️ Apply skipped")
 
 
+def _ref_root_arg(value: str) -> str:
+    """--ref-root DIR. A blank value (an unset variable in a script) is
+    refused, not read as the current directory or as the default
+    (opensrm-vuxm)."""
+    if not value.strip():
+        raise argparse.ArgumentTypeError("--ref-root needs a directory")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     from rich_argparse import RichHelpFormatter
 
@@ -445,6 +454,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan_parser.add_argument("--env", help="Environment (dev, staging, prod)")
     plan_parser.add_argument(
         "--ref-root",
+        type=_ref_root_arg,
         help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
     )
     plan_parser.add_argument(
@@ -469,6 +479,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_parser.add_argument("--env", help="Environment (dev, staging, prod)")
     apply_parser.add_argument(
         "--ref-root",
+        type=_ref_root_arg,
         help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
     )
     apply_parser.add_argument("--output-dir", help="Output directory for generated files")
@@ -625,6 +636,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("service_file", help="Path to service YAML file")
     validate_parser.add_argument(
         "--ref-root",
+        type=_ref_root_arg,
         help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
     )
     validate_parser.add_argument(

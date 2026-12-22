@@ -246,7 +246,8 @@ def validate_service_file(
                 file_path,
                 environment=environment,
                 suppress_deprecation_warning=True,
-                ref_root=ref_root,
+                # "" is the default, as in plan and apply, not Path("") = cwd.
+                ref_root=ref_root or None,
             )
     except (ManifestLoadError, OSError, ValueError) as e:
         # OSError: a missing or unreadable file, or an env overlay that is a

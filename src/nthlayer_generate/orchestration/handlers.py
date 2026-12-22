@@ -121,6 +121,8 @@ class DashboardHandler:
     def plan(self, ctx: OrchestratorContext) -> List[Dict[str, Any]]:
         # The count of the dashboard generate would write, not a fixed
         # estimate (it said "12+" for a 5-panel dashboard, opensrm-6sz0).
+        # plan takes no --prometheus-url, so this is the count without metric
+        # discovery; apply --prometheus-url may write a different one.
         return [
             {
                 "name": f"{ctx.service_name}-dashboard",

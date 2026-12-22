@@ -245,3 +245,29 @@ def test_plan_suggests_an_apply_with_the_same_load_root(monkeypatch: pytest.Monk
     ]
     # The suggested argv loads: apply_command with the same arguments plans.
     assert _quiet(apply_command, str(AI_GATE), dry_run=True, ref_root=hints[0][-1]) == 0
+
+
+@pytest.mark.parametrize("command", ["validate", "plan", "apply"])
+def test_the_cli_refuses_a_blank_ref_root(command: str) -> None:
+    """An unset variable (--ref-root "") is a usage error, not the cwd."""
+    with pytest.raises(SystemExit) as exit_info, contextlib.redirect_stderr(io.StringIO()):
+        build_parser().parse_args([command, str(AI_GATE), "--ref-root", ""])
+    assert exit_info.value.code == 2
+
+
+def test_an_empty_ref_root_is_the_default_in_validate_plan_and_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Called directly, "" means the manifest's directory in all three: from
+    "/" the cwd would hold the out-of-directory $ref and load it."""
+    from nthlayer_generate.cli.validate import _evaluate_policies
+
+    monkeypatch.chdir("/")
+    result = validate_service_file(AI_GATE, validate_filename=False, ref_root="")
+    assert result.valid is False and result.errors and not result.warnings
+    assert _quiet(plan_command, str(AI_GATE), ref_root="") == 1
+    assert _quiet(apply_command, str(AI_GATE), output_dir=str(tmp_path), ref_root="") == 1
+
+    policies = Path(__file__).resolve().parents[1] / "examples" / "policies.yaml"
+    with pytest.raises(Exception, match="outside"):
+        _quiet(_evaluate_policies, str(AI_GATE), str(policies), "")

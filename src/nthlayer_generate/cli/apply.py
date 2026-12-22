@@ -5,6 +5,7 @@ CLI command for applying (generating) all service resources.
 import contextlib
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
@@ -288,6 +289,26 @@ def _group_names(rules_yaml: str) -> list[str]:
     return [str(g["name"]) for g in groups if isinstance(g, dict) and g.get("name") is not None]
 
 
+@dataclass(frozen=True)
+class RulerPushFailure:
+    """Why a --push-ruler file failed, and what was left unsent (opensrm-pm33)."""
+
+    file: str
+    reason: str
+    # The groups the ruler refused (RulerPushResult.failed_groups); empty
+    # when the whole file failed.
+    refused_groups: tuple[str, ...]
+    # The later files the push stopped before sending.
+    not_pushed: tuple[str, ...]
+
+
+def _report_push_failure(failure: RulerPushFailure) -> None:
+    skipped = f" ({', '.join(failure.not_pushed)} not pushed)" if failure.not_pushed else ""
+    console.print(f"  [red]✗ {failure.file}: {failure.reason}{skipped}[/red]")
+    if failure.refused_groups:
+        console.print(f"    [dim]Refused groups: {', '.join(failure.refused_groups)}[/dim]")
+
+
 def _push_to_mimir_ruler(
     output_dir: Path, service_name: str, rule_files: List[str], verbose: bool = False
 ) -> int:
@@ -364,17 +385,16 @@ def _push_to_mimir_ruler(
     )
 
     for position, (name, text) in enumerate(texts.items()):
-        not_sent = list(texts)[position + 1 :]
-        skipped = f" ({', '.join(not_sent)} not pushed)" if not_sent else ""
+        not_sent = tuple(list(texts)[position + 1 :])
         try:
             result = asyncio.run(provider.push_rules(service_name, text))
         except MimirRulerError as e:
-            console.print(f"  [red]✗ {name}: Mimir error: {e}{skipped}[/red]")
+            _report_push_failure(RulerPushFailure(name, f"Mimir error: {e}", (), not_sent))
             return 1
         if not result.success:
-            refused = ", ".join(result.failed_groups) or "unknown"
-            console.print(f"  [red]✗ {name}: {result.message}{skipped}[/red]")
-            console.print(f"    [dim]Refused groups: {refused}[/dim]")
+            _report_push_failure(
+                RulerPushFailure(name, result.message, tuple(result.failed_groups), not_sent)
+            )
             return 1
         console.print(
             f"  [green]✓ {name}: pushed {result.groups_pushed} rule group(s) "

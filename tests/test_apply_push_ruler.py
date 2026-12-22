@@ -16,7 +16,8 @@ import pytest
 import yaml
 from golden._corpus import V2_EXAMPLES
 
-from nthlayer_generate.cli.apply import apply_command
+from nthlayer_generate.cli import apply as apply_module
+from nthlayer_generate.cli.apply import RulerPushFailure, apply_command
 from nthlayer_generate.providers.mimir import CORTEX_RULES_API_PATH, MIMIR_RULES_API_PATH
 
 # A v2 example with request-ratio SLOs: it yields both recording rules and alerts.
@@ -44,6 +45,20 @@ def ruler(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     monkeypatch.setenv("MIMIR_RULER_URL", "http://mimir.invalid:8080")
     monkeypatch.delenv("MIMIR_RULES_API_PATH", raising=False)
     return state
+
+
+@pytest.fixture
+def failures(monkeypatch: pytest.MonkeyPatch) -> list[RulerPushFailure]:
+    """Record each push failure apply reports, then report it as usual."""
+    seen: list[RulerPushFailure] = []
+    real = apply_module._report_push_failure
+
+    def record(failure: RulerPushFailure) -> None:
+        seen.append(failure)
+        real(failure)
+
+    monkeypatch.setattr(apply_module, "_report_push_failure", record)
+    return seen
 
 
 def _groups(path: Path) -> list[str]:
@@ -102,7 +117,9 @@ def test_a_run_with_no_rule_files_pushes_nothing_and_fails(tmp_path: Path, ruler
     assert ruler["requests"] == []
 
 
-def test_a_refused_recording_group_stops_the_alerts(tmp_path: Path, ruler: dict) -> None:
+def test_a_refused_recording_group_stops_the_alerts(
+    tmp_path: Path, ruler: dict, failures: list[RulerPushFailure]
+) -> None:
     """Alerts are not sent without the recording rules they read."""
     assert _apply(tmp_path, skip=["alerts"]) == 0  # learn the group names
     recording = _groups(tmp_path / "recording-rules.yaml")
@@ -114,6 +131,10 @@ def test_a_refused_recording_group_stops_the_alerts(tmp_path: Path, ruler: dict)
     sent = [name for _, _, name in ruler["requests"]]
     assert sent == recording  # each recording group tried, no alert group
     assert not set(sent) & set(_groups(tmp_path / "alerts.yaml"))
+    # The report names the refused group and the file left unsent.
+    assert [(f.file, f.refused_groups, f.not_pushed) for f in failures] == [
+        ("recording-rules.yaml", (recording[0],), ("alerts.yaml",))
+    ]
 
 
 def test_a_group_name_in_both_files_pushes_nothing(
@@ -141,3 +162,38 @@ def test_a_group_name_in_both_files_pushes_nothing(
     assert recording.count(f"{NAMESPACE}-slo") == 1 and len(set(recording)) == len(recording)
     assert f"{NAMESPACE}-slo" in _groups(tmp_path / "alerts.yaml")
     assert ruler["requests"] == []
+
+
+def test_a_rules_file_that_is_not_yaml_fails_without_a_traceback(
+    tmp_path: Path, ruler: dict, failures: list[RulerPushFailure]
+) -> None:
+    """The name check skips an unreadable file; the client refuses it."""
+    (tmp_path / "recording-rules.yaml").write_text("groups: [unclosed\n", encoding="utf-8")
+    (tmp_path / "alerts.yaml").write_text("groups: []\n", encoding="utf-8")
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        code = apply_module._push_to_mimir_ruler(
+            tmp_path, NAMESPACE, ["recording-rules.yaml", "alerts.yaml"]
+        )
+
+    assert code == 1
+    assert ruler["requests"] == []
+    assert [(f.file, f.refused_groups, f.not_pushed) for f in failures] == [
+        ("recording-rules.yaml", (), ("alerts.yaml",))
+    ]
+
+
+def test_a_push_failure_report_names_the_refused_groups_and_unsent_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bead note (c): a partial push shows RulerPushResult.failed_groups."""
+    printed: list[str] = []
+    monkeypatch.setattr(apply_module.console, "print", lambda *a, **k: printed.extend(map(str, a)))
+
+    apply_module._report_push_failure(
+        RulerPushFailure("recording-rules.yaml", "refused", ("g-one", "g-two"), ("alerts.yaml",))
+    )
+
+    # Membership of the structured names, not the wording around them.
+    for name in ("recording-rules.yaml", "g-one", "g-two", "alerts.yaml"):
+        assert any(name in line for line in printed), name

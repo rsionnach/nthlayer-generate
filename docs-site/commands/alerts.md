@@ -21,7 +21,7 @@ The `alerts` command family provides an intelligent alerts pipeline that combine
 
 | Subcommand | Description |
 |------------|-------------|
-| `evaluate` | Full pipeline evaluation against live or simulated budget data |
+| `evaluate` | Full pipeline evaluation against measured budget data |
 | `show` | Display effective alert rules (explicit + auto-generated) |
 | `test` | Simulate budget burn and show what alerts would fire |
 
@@ -31,13 +31,21 @@ The `alerts` command family provides an intelligent alerts pipeline that combine
 |------|----------|---------|
 | 0 | Healthy | No alerts triggered |
 | 1 | Warning | Warning-level alerts triggered |
-| 2 | Critical | Critical alerts triggered |
+| 2 | Critical or not evaluated | Critical alerts triggered, or a service could not be evaluated |
+
+"Not evaluated" is never reported as healthy: a run with no budget data, or
+with no manifest to evaluate, exits 2.
 
 ## Subcommand Reference
 
 ### alerts evaluate
 
 Run the full alert pipeline against a service or directory of manifests.
+
+generate is a compiler and reads no live error budgets, so from the command
+line `evaluate` reports every service as `not evaluated: no SLI measurements
+were given` and exits 2. Live evaluation belongs to nthlayer-workers; to see
+what a given burn would fire, use [`alerts test`](#alerts-test).
 
 Only classical SLOs with a rule family (availability, latency, error rate,
 and the other request kinds) get an error budget. Judgment SLOs and custom,
@@ -48,35 +56,13 @@ is not evaluated, so the SLO count can be lower than the manifest's.
 
 | Option | Description |
 |--------|-------------|
-| `--prometheus-url URL`, `-p URL` | Prometheus URL (or set `NTHLAYER_PROMETHEUS_URL`) |
-| `--dry-run` | Evaluate without sending notifications |
-| `--no-notify` | Suppress notification delivery |
 | `--format FORMAT` | Output format: `table` (default), `json` |
 | `--path DIR` | Evaluate all manifests in a directory |
-
-**Example:**
-
-```bash
-nthlayer alerts evaluate services/payment-api.yaml \
-  --prometheus-url http://prometheus:9090
-```
-
-Output:
-```
-Alert Evaluation Results
-
-┏━━━━━━━━━━━━━┳━━━━━━┳━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━┓
-┃ Service     ┃ SLOs ┃ Rules ┃ Alerts ┃ Notifications ┃ Status   ┃
-┡━━━━━━━━━━━━━╇━━━━━━╇━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━┩
-│ payment-api │    2 │     6 │      1 │             0 │ WARNING  │
-└─────────────┴──────┴───────┴────────┴───────────────┴──────────┘
-```
 
 **Evaluate a directory:**
 
 ```bash
-nthlayer alerts evaluate --path services/ \
-  --prometheus-url http://prometheus:9090
+nthlayer alerts evaluate --path services/
 ```
 
 YAML files that are not manifests are skipped. Files whose kind cannot be told (unreadable, or YAML that does not decode or parse but names an OpenSRM format) are listed in one `Warning: could not tell: N files` line on stderr, so `--format json` output stays parseable.
@@ -150,9 +136,9 @@ Simulate budget burn at a specified level and show which alerts would fire.
 
 | Option | Description |
 |--------|-------------|
-| `--prometheus-url URL`, `-p URL` | Prometheus URL (or set `NTHLAYER_PROMETHEUS_URL`) |
 | `--simulate-burn PCT` | Percentage of budget consumed to simulate (default: 80) |
-| `--no-notify` | Suppress sending notifications to configured channels |
+
+Nothing is sent: notification dispatch belongs to nthlayer-workers.
 
 **Example:**
 
@@ -180,40 +166,17 @@ Explanations:
 
 ### GitHub Actions
 
+Check what a heavy burn would fire before a manifest change merges:
+
 ```yaml
 jobs:
   alert-check:
     steps:
-      - name: Evaluate Alerts
+      - name: Simulate a 90% burn
         run: |
-          nthlayer alerts evaluate services/payment-api.yaml \
-            --prometheus-url ${{ secrets.PROMETHEUS_URL }} \
-            --dry-run \
-            --format json > alerts.json
-
-          # Fail on critical
-          if [ $? -eq 2 ]; then
-            echo "::error::Critical alerts detected"
-            exit 1
-          fi
+          nthlayer alerts test services/payment-api.yaml --simulate-burn 90
+          # exit 2: a critical alert would fire
 ```
-
-### Directory-Wide Evaluation
-
-```yaml
-- name: Check All Services
-  run: |
-    nthlayer alerts evaluate \
-      --path services/ \
-      --prometheus-url ${{ secrets.PROMETHEUS_URL }} \
-      --dry-run
-```
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `NTHLAYER_PROMETHEUS_URL` | Default Prometheus URL |
 
 ## See Also
 

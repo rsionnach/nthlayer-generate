@@ -4,8 +4,8 @@
     "all_valid": true,
     "results": [
       {
-        "all_found": true,
-        "error": "No metrics found in query",
+        "all_found": false,
+        "error": "No query to check",
         "found_metrics": [],
         "metrics": [],
         "missing_metrics": [],

@@ -110,11 +110,9 @@ def validate(path: Path, env: Env) -> Any:
 
 
 def alerts_evaluate(path: Path, env: Env) -> Any:
-    # no_notify is a no-op today: ``AlertPipeline.__init__`` hard-codes
-    # notify=False. It is passed anyway so a notifier can never be hit.
-    table = alerts_evaluate_command(str(path), no_notify=True)
+    table = alerts_evaluate_command(str(path))
     env.discard_output()  # drop the table so stdout holds only the JSON below
-    as_json = alerts_evaluate_command(str(path), no_notify=True, output_format="json")
+    as_json = alerts_evaluate_command(str(path), output_format="json")
     return {"table_exit": table, "json_exit": as_json, "json": env.stdout_json()}
 
 
@@ -126,7 +124,7 @@ def alerts_show(path: Path, env: Env) -> Any:
 
 
 def alerts_test(path: Path, env: Env) -> Any:
-    return {"exit": alerts_test_command(str(path), no_notify=True)}
+    return {"exit": alerts_test_command(str(path))}
 
 
 def docs(path: Path, env: Env) -> Any:

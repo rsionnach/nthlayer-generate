@@ -162,10 +162,10 @@ def test_an_unreadable_spec_in_a_directory_is_warned_about(tmp_path, monkeypatch
     (tmp_path / "broken.yaml").write_bytes(b"service:\n  name: \xff\xfe\nresources: []\n")
     warned: list[str] = []
     monkeypatch.setattr(validate_spec, "warning", warned.append)
-    assert validate_spec.validate_spec_command(str(tmp_path)) == 0
-    skipped, none_found = warned
+    # The only file was skipped, so nothing was checked: exit 2 (opensrm-0rnn).
+    assert validate_spec.validate_spec_command(str(tmp_path)) == 2
+    (skipped,) = warned
     assert skipped.startswith(f"Skipping {tmp_path / 'broken.yaml'}: cannot read it (")
-    assert none_found == "No service spec files found"
 
 
 def test_a_failure_that_is_not_a_read_error_still_propagates(tmp_path, monkeypatch) -> None:

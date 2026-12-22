@@ -134,6 +134,10 @@ PROMQL_FUNCTIONS = {
 }
 
 
+# The error of an SLO that carries no query, so has nothing to check.
+NO_QUERY = "No query to check"
+
+
 @dataclass
 class SLOValidationResult:
     """Result of validating a single SLO's metrics."""
@@ -245,7 +249,7 @@ def create_demo_slo_results() -> list[SLOValidationResult]:
 async def validate_metric_exists(
     prometheus_url: str,
     metric: str,
-) -> bool:
+) -> bool | None:
     """
     Check if a metric exists in Prometheus.
 
@@ -254,7 +258,9 @@ async def validate_metric_exists(
         metric: Metric name to check
 
     Returns:
-        True if metric exists
+        True if the metric has series, False if it has none, and None when
+        Prometheus could not be asked (opensrm-zpc2: an unreachable server
+        used to count every metric as found).
     """
     import httpx
 
@@ -274,8 +280,8 @@ async def validate_metric_exists(
             return len(result) > 0
 
     except Exception:
-        # Fall back to assuming metric exists if we can't check
-        return True
+        # Could not ask: unknown, never "found" (decision fail-closed).
+        return None
 
 
 def _validation_query(slo: SLODefinition) -> str:
@@ -322,28 +328,46 @@ async def validate_slo_metrics(
     """
     metrics = list(extract_metric_names(query))
 
+    # Each early return below is an SLO that was not checked, so none is
+    # all_found (opensrm-zpc2: each used to count as valid).
+    if not query:
+        return SLOValidationResult(
+            slo_name=slo_name, query=query, metrics=[], all_found=False, error=NO_QUERY
+        )
     if not metrics:
         return SLOValidationResult(
             slo_name=slo_name,
             query=query,
             metrics=[],
-            all_found=True,
+            all_found=False,
             error="No metrics found in query",
+        )
+    if not prometheus_url:
+        return SLOValidationResult(
+            slo_name=slo_name,
+            query=query,
+            metrics=metrics,
+            all_found=False,
+            error="No Prometheus URL: metrics not checked",
         )
 
     found: list[str] = []
     missing: list[str] = []
 
-    if prometheus_url:
-        for metric in metrics:
-            exists = await validate_metric_exists(prometheus_url, metric)
-            if exists:
-                found.append(metric)
-            else:
-                missing.append(metric)
-    else:
-        # Without Prometheus, we can only report extracted metrics
-        found = metrics
+    for metric in metrics:
+        exists = await validate_metric_exists(prometheus_url, metric)
+        if exists is None:
+            return SLOValidationResult(
+                slo_name=slo_name,
+                query=query,
+                metrics=metrics,
+                all_found=False,
+                error=f"Could not query Prometheus at {prometheus_url}",
+            )
+        if exists:
+            found.append(metric)
+        else:
+            missing.append(metric)
 
     return SLOValidationResult(
         slo_name=slo_name,
@@ -396,13 +420,15 @@ def validate_slo_command(
         service_name = manifest.name
 
         if not manifest.slos:
-            console.print()
-            console.print(f"[yellow]No SLOs found in {service_file}[/yellow]")
-            console.print()
-            return 0
+            # Nothing to check is not a pass (opensrm-zpc2).
+            error(f"No SLOs found in {service_file}")
+            return 2
 
         # Get Prometheus URL
         prom_url = prometheus_url or os.environ.get("PROMETHEUS_URL")
+        if not prom_url:
+            error("No Prometheus URL: pass --prometheus-url or set PROMETHEUS_URL")
+            return 2
 
         # Validate each SLO
         results = []
@@ -421,21 +447,25 @@ def validate_slo_command(
             data={
                 "service": service_name,
                 "results": [r.to_dict() for r in results],
-                "all_valid": all(r.all_found for r in results),
+                "all_valid": _exit_code(results) == 0,
             }
         )
     else:
         _print_validation_table(service_name, results)
 
-    # Return appropriate exit code
-    all_valid = all(r.all_found for r in results)
-    some_missing = any(not r.all_found for r in results)
+    return _exit_code(results)
 
-    if all_valid:
-        return 0
-    elif some_missing:
+
+def _exit_code(results: list[SLOValidationResult]) -> int:
+    """0 when every SLO with a query was checked and found, 1 when a metric
+    is missing, 2 when an SLO with a query could not be checked or no SLO had
+    one (opensrm-zpc2). An SLO with no query is reported, never counted."""
+    with_query = [r for r in results if r.error != NO_QUERY]
+    if not with_query or any(r.error for r in with_query):
+        return 2
+    if any(r.missing_metrics for r in with_query):
         return 1
-    return 2
+    return 0
 
 
 def _print_validation_table(service_name: str, results: list[SLOValidationResult]) -> None:

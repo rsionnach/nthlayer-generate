@@ -178,9 +178,7 @@ def test_alerts_evaluate_reports_them_on_stderr_and_keeps_json_clean(
 ) -> None:
     _consumer(registry_dir)
     paths = [_does_not_parse(registry_dir), _not_utf8(registry_dir)]
-    alerts_evaluate_command(
-        "", dry_run=True, no_notify=True, output_format="json", path=str(registry_dir)
-    )
+    alerts_evaluate_command("", output_format="json", path=str(registry_dir))
     out, err = capsys.readouterr()
     assert [r["service"] for r in json.loads(out)] == ["payment-api"]
     assert err == f"Warning: {could_not_tell_line(paths)}\n"
@@ -189,9 +187,7 @@ def test_alerts_evaluate_reports_them_on_stderr_and_keeps_json_clean(
 def test_alerts_evaluate_skips_a_directory_named_like_yaml(registry_dir: Path, capsys) -> None:
     _consumer(registry_dir)
     (registry_dir / "charts.yaml").mkdir()
-    alerts_evaluate_command(
-        "", dry_run=True, no_notify=True, output_format="json", path=str(registry_dir)
-    )
+    alerts_evaluate_command("", output_format="json", path=str(registry_dir))
     assert capsys.readouterr().err == ""
 
 
@@ -200,9 +196,7 @@ def test_alerts_evaluate_skips_yaml_that_is_not_a_manifest(registry_dir: Path, c
     _consumer(registry_dir)
     (registry_dir / "chart-values.yaml").write_text(BROKEN_YAML, encoding="utf-8")
     (registry_dir / "values.yaml").write_text("replicas: 3\n", encoding="utf-8")
-    alerts_evaluate_command(
-        "", dry_run=True, no_notify=True, output_format="json", path=str(registry_dir)
-    )
+    alerts_evaluate_command("", output_format="json", path=str(registry_dir))
     out, err = capsys.readouterr()
     assert [r["service"] for r in json.loads(out)] == ["payment-api"]
     assert err == ""
@@ -212,7 +206,5 @@ def test_alerts_evaluate_says_nothing_when_every_file_is_classified(
     registry_dir: Path, capsys
 ) -> None:
     _consumer(registry_dir)
-    alerts_evaluate_command(
-        "", dry_run=True, no_notify=True, output_format="json", path=str(registry_dir)
-    )
+    alerts_evaluate_command("", output_format="json", path=str(registry_dir))
     assert capsys.readouterr().err == ""

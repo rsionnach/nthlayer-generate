@@ -206,7 +206,7 @@ class TestValidateSLOCommand:
         assert exit_code == 2
 
     def test_service_file_without_slos(self, tmp_path):
-        """A service with no SLOs exits 0 without validating anything."""
+        """A service with no SLOs exits 2: nothing was validated."""
         service_file = tmp_path / "service.yaml"
         service_file.write_text("""
 service:
@@ -224,7 +224,8 @@ resources: []
                 demo=False,
             )
 
-        assert exit_code == 0
+        # Nothing to check is not a pass (opensrm-zpc2).
+        assert exit_code == 2
         validate.assert_not_called()
 
 
@@ -410,8 +411,15 @@ class TestRatioShapedSLOs:
     """An SLO that carries its query as a ratio is validated, not skipped."""
 
     @pytest.fixture(autouse=True)
-    def _offline(self, monkeypatch):
-        monkeypatch.delenv("PROMETHEUS_URL", raising=False)
+    def _every_metric_exists(self, monkeypatch):
+        """A stub Prometheus in which every metric exists: with no URL,
+        validate-slo checks nothing and exits 2 (opensrm-zpc2)."""
+
+        async def exists(_url, _metric):
+            return True
+
+        monkeypatch.setenv("PROMETHEUS_URL", "http://prometheus.invalid")
+        monkeypatch.setattr("nthlayer_generate.cli.validate_slo.validate_metric_exists", exists)
 
     def test_shipped_ratio_slos_are_listed(self):
         """Guard the parametrize list: an empty one collects nothing."""

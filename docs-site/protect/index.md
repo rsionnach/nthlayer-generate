@@ -189,12 +189,11 @@ NthLayer automates the [Error Budget Policy](https://sre.google/sre-book/embraci
 
 ## Intelligent Alerts
 
-Evaluate alert rules and get context-aware explanations:
+Show the rules in force and simulate a burn:
 
 ```bash
-# Evaluate alerts against live data
-nthlayer alerts evaluate services/payment-api.yaml \
-  --prometheus-url http://prometheus:9090
+# Effective alert rules (explicit + tier defaults)
+nthlayer alerts show services/payment-api.yaml
 
 # Simulate burn and see what would fire
 nthlayer alerts test services/payment-api.yaml --simulate-burn 90

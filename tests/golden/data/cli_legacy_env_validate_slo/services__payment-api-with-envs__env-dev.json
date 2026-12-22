@@ -1,11 +1,11 @@
 {
-  "exit": 0,
+  "exit": 2,
   "json": {
-    "all_valid": true,
+    "all_valid": false,
     "results": [
       {
-        "all_found": true,
-        "error": "No metrics found in query",
+        "all_found": false,
+        "error": "No query to check",
         "found_metrics": [],
         "metrics": [],
         "missing_metrics": [],
@@ -13,8 +13,8 @@
         "slo_name": "payment-api-availability"
       },
       {
-        "all_found": true,
-        "error": "No metrics found in query",
+        "all_found": false,
+        "error": "No query to check",
         "found_metrics": [],
         "metrics": [],
         "missing_metrics": [],

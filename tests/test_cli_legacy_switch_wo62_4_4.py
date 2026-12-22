@@ -47,7 +47,11 @@ def test_validate_slo_checks_each_slos_indicator_query():
         return SLOValidationResult(slo_name=slo_name, query=query, metrics=[])
 
     with patch("nthlayer_generate.cli.validate_slo.validate_slo_metrics", side_effect=record):
-        validate_slo_command(str(EXAMPLES / "services" / "payment-api.yaml"), output_format="json")
+        validate_slo_command(
+            str(EXAMPLES / "services" / "payment-api.yaml"),
+            output_format="json",
+            prometheus_url="http://prometheus.invalid",
+        )
 
     assert set(seen) == {
         "payment-api-availability",

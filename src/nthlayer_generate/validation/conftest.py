@@ -16,6 +16,7 @@ import json
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +51,7 @@ class ConftestValidator:
 
         Args:
             policy_dir: Directory containing .rego policy files.
-                       Defaults to 'policies/' in project root.
+                       Defaults to the policies shipped in the package.
         """
         self._conftest_path = shutil.which("conftest")
         self.policy_dir = Path(policy_dir) if policy_dir else self._find_policy_dir()
@@ -61,17 +62,13 @@ class ConftestValidator:
         return self._conftest_path is not None
 
     def _find_policy_dir(self) -> Path:
-        """Find the policies directory."""
-        # Check common locations
-        candidates = [
-            Path("policies"),
-            Path(__file__).parent.parent.parent.parent / "policies",
-            Path.cwd() / "policies",
-        ]
-        for candidate in candidates:
-            if candidate.exists() and candidate.is_dir():
-                return candidate
-        return Path("policies")
+        """The policies shipped in the package (opensrm-p7in).
+
+        They used to be looked up relative to the current directory, so from
+        an installed package validate-spec found none and fell back to the
+        native checks without saying so.
+        """
+        return Path(str(files("nthlayer_generate.validation") / "policies"))
 
     def validate_file(self, file_path: Path | str) -> ValidationResult:
         """
@@ -154,6 +151,20 @@ class ConftestValidator:
                 except json.JSONDecodeError:
                     # Fall back to parsing text output
                     result.issues.extend(self._parse_text_output(proc.stdout + proc.stderr))
+
+            if proc.returncode != 0 and not result.error_count:
+                # conftest failed without reporting a rule failure (it could
+                # not parse the file, or read the policies): that is not a
+                # pass (opensrm-qcoj, decision fail-closed).
+                detail = (proc.stderr or proc.stdout).strip()[-500:]
+                result.issues.append(
+                    ValidationIssue(
+                        severity=Severity.ERROR,
+                        rule_name="",
+                        validator="conftest",
+                        message=f"conftest exited {proc.returncode}: {detail or 'no output'}",
+                    )
+                )
 
             result.rules_checked = 1  # At least one file checked
 

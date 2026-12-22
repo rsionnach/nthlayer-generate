@@ -21,7 +21,7 @@ The `validate-spec` command checks service YAML files against policy rules. This
 
 | Option | Description |
 |--------|-------------|
-| `--policy-dir PATH` | Custom policy directory (default: `policies/`) |
+| `--policy-dir PATH` | Custom policy directory (default: the policies shipped with NthLayer); a directory that does not exist is an error |
 | `--verbose, -v` | Show detailed policy evaluation |
 
 ## Exit Codes
@@ -30,7 +30,11 @@ The `validate-spec` command checks service YAML files against policy rules. This
 |------|---------|
 | `0` | All checks passed |
 | `1` | Warnings found (non-blocking) |
-| `2` | Errors found (blocking) |
+| `2` | Errors found (blocking), or nothing was checked |
+
+validate-spec checks the legacy spec shape (top-level `service:` and
+`resources:`). A path with no such file, including a directory of OpenSRM
+manifests, exits 2 rather than passing; check those with `nthlayer validate`.
 
 ## Examples
 
@@ -88,7 +92,7 @@ Policy: dependencies.rego
 
 ## Built-in Policies
 
-NthLayer includes default policies in `policies/`:
+NthLayer ships default policies in the package; they are used whatever the current directory:
 
 ### service.rego
 
@@ -117,7 +121,7 @@ NthLayer includes default policies in `policies/`:
 
 ## Custom Policies
 
-Add custom Rego policies to your `policies/` directory:
+Put custom Rego policies in a directory of your own and pass it with `--policy-dir`:
 
 ```rego
 # policies/custom.rego

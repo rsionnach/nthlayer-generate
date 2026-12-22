@@ -6,10 +6,6 @@ on:
   pull_request:
     branches: [main, develop]
 
-env:
-  # Resolve nthlayer-common from PyPI, not the local path in [tool.uv.sources]
-  UV_NO_SOURCES: "1"
-
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -36,6 +32,30 @@ jobs:
       - name: Place opensrm beside this repo
         run: mv opensrm-spec ../opensrm
 
+      # nthlayer-common at the tag the floor declares, not floating main or the
+      # newest PyPI release, so a common release changes nothing here until the
+      # floor moves; common-main-canary.yml tests main [opensrm-nzs2.6; nthlayer
+      # docs/superpowers/decisions/dependency-pinning-and-release-cadence.md].
+      # Assigned first, so a refused floor fails the step under bash -e;
+      # `echo "ref=$(...)"` would swallow the exit code and check out main.
+      - name: Read the nthlayer-common floor
+        id: floor
+        run: |
+          ref="$(python3 scripts/common_floor_tag.py pyproject.toml)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      # [tool.uv.sources] points at ../nthlayer-common, so it lands beside
+      # this repo, as in the local workspace.
+      - name: Checkout nthlayer-common (sibling, at the floor tag)
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/nthlayer-common
+          path: nthlayer-common
+          ref: ${{ steps.floor.outputs.ref }}
+
+      - name: Place nthlayer-common beside this repo
+        run: mv nthlayer-common ../nthlayer-common
+
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
@@ -46,18 +66,7 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --no-sources --extra dev
-
-      # Required CI tests the nthlayer-common this package DECLARES, its
-      # floor, not what the lock or PyPI resolves (opensrm-nzs2.6; decision:
-      # nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md).
-      # A floor that is not on PyPI fails here. UV_NO_SYNC keeps the later
-      # `uv run` steps from syncing the lock's version back in.
-      - name: Pin nthlayer-common to the declared floor
-        run: |
-          floor="$(uv run --with packaging python scripts/common_floor.py)"
-          uv pip install "nthlayer-common==${floor}"
-          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+        run: uv sync --extra dev
 
       - name: Run linting
         run: uv run ruff check src/ tests/
@@ -85,6 +94,30 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # nthlayer-common at the tag the floor declares, not floating main or the
+      # newest PyPI release, so a common release changes nothing here until the
+      # floor moves; common-main-canary.yml tests main [opensrm-nzs2.6; nthlayer
+      # docs/superpowers/decisions/dependency-pinning-and-release-cadence.md].
+      # Assigned first, so a refused floor fails the step under bash -e;
+      # `echo "ref=$(...)"` would swallow the exit code and check out main.
+      - name: Read the nthlayer-common floor
+        id: floor
+        run: |
+          ref="$(python3 scripts/common_floor_tag.py pyproject.toml)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      # [tool.uv.sources] points at ../nthlayer-common, so it lands beside
+      # this repo, as in the local workspace.
+      - name: Checkout nthlayer-common (sibling, at the floor tag)
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/nthlayer-common
+          path: nthlayer-common
+          ref: ${{ steps.floor.outputs.ref }}
+
+      - name: Place nthlayer-common beside this repo
+        run: mv nthlayer-common ../nthlayer-common
+
       - name: Install uv
         uses: astral-sh/setup-uv@v7
 
@@ -92,7 +125,7 @@ jobs:
         run: uv python install 3.11
 
       - name: Install dependencies
-        run: uv sync --no-sources --extra dev
+        run: uv sync --extra dev
 
       - name: Run ruff
         run: uv run ruff check src/ tests/
@@ -102,6 +135,30 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # nthlayer-common at the tag the floor declares, not floating main or the
+      # newest PyPI release, so a common release changes nothing here until the
+      # floor moves; common-main-canary.yml tests main [opensrm-nzs2.6; nthlayer
+      # docs/superpowers/decisions/dependency-pinning-and-release-cadence.md].
+      # Assigned first, so a refused floor fails the step under bash -e;
+      # `echo "ref=$(...)"` would swallow the exit code and check out main.
+      - name: Read the nthlayer-common floor
+        id: floor
+        run: |
+          ref="$(python3 scripts/common_floor_tag.py pyproject.toml)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      # [tool.uv.sources] points at ../nthlayer-common, so it lands beside
+      # this repo, as in the local workspace.
+      - name: Checkout nthlayer-common (sibling, at the floor tag)
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/nthlayer-common
+          path: nthlayer-common
+          ref: ${{ steps.floor.outputs.ref }}
+
+      - name: Place nthlayer-common beside this repo
+        run: mv nthlayer-common ../nthlayer-common
+
       - name: Install uv
         uses: astral-sh/setup-uv@v7
 
@@ -109,7 +166,7 @@ jobs:
         run: uv python install 3.11
 
       - name: Install dependencies
-        run: uv sync --no-sources --extra dev
+        run: uv sync --extra dev
 
       - name: Run pip-audit
         run: |
@@ -123,6 +180,30 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # nthlayer-common at the tag the floor declares, not floating main or the
+      # newest PyPI release, so a common release changes nothing here until the
+      # floor moves; common-main-canary.yml tests main [opensrm-nzs2.6; nthlayer
+      # docs/superpowers/decisions/dependency-pinning-and-release-cadence.md].
+      # Assigned first, so a refused floor fails the step under bash -e;
+      # `echo "ref=$(...)"` would swallow the exit code and check out main.
+      - name: Read the nthlayer-common floor
+        id: floor
+        run: |
+          ref="$(python3 scripts/common_floor_tag.py pyproject.toml)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      # [tool.uv.sources] points at ../nthlayer-common, so it lands beside
+      # this repo, as in the local workspace.
+      - name: Checkout nthlayer-common (sibling, at the floor tag)
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/nthlayer-common
+          path: nthlayer-common
+          ref: ${{ steps.floor.outputs.ref }}
+
+      - name: Place nthlayer-common beside this repo
+        run: mv nthlayer-common ../nthlayer-common
+
       - name: Install uv
         uses: astral-sh/setup-uv@v7
 
@@ -130,18 +211,7 @@ jobs:
         run: uv python install 3.11
 
       - name: Install NthLayer
-        run: uv sync --no-sources
-
-      # Required CI tests the nthlayer-common this package DECLARES, its
-      # floor, not what the lock or PyPI resolves (opensrm-nzs2.6; decision:
-      # nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md).
-      # A floor that is not on PyPI fails here. UV_NO_SYNC keeps the later
-      # `uv run` steps from syncing the lock's version back in.
-      - name: Pin nthlayer-common to the declared floor
-        run: |
-          floor="$(uv run --with packaging python scripts/common_floor.py)"
-          uv pip install "nthlayer-common==${floor}"
-          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+        run: uv sync
 
       - name: Validate example service specs
         run: |

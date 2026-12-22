@@ -1,0 +1,76 @@
+# Canary: generate against nthlayer-common's main [opensrm-nzs2.6].
+#
+# Required CI (ci.yml) tests the common tag generate's floor declares, so a
+# common release never turns generate red. This job keeps the early warning:
+# it runs the suite against common main, so a seam break shows up before
+# generate raises its floor onto it. It is not a required check and never runs
+# on a pull request; a red run means file a bead or raise the floor. The front
+# door's canary-watch.yml reads this workflow by name. Decisions: nthlayer
+# docs/superpowers/decisions/dependency-pinning-and-release-cadence.md and
+# canary-alerting-and-floor-script.md.
+#
+# The one test deselected is the floor-equality guard: against main it fails
+# by design whenever common has released past the floor. Every other test,
+# the declared-range guard included, is the signal.
+name: common-main canary
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Checkout nthlayer-common (sibling, main)
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/nthlayer-common
+          path: nthlayer-common
+          ref: main
+
+      - name: Check out the opensrm spec
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/opensrm
+          path: opensrm-spec
+
+      # [tool.uv.sources] points at ../nthlayer-common, and the tests find
+      # ../opensrm from the repository's own location.
+      - name: Place the siblings beside this repo
+        run: |
+          mv nthlayer-common ../nthlayer-common
+          mv opensrm-spec ../opensrm
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --extra dev --python ${{ matrix.python-version }}
+
+      # A signature or type change in common may not reach a test.
+      - name: Type-check against common main
+        run: uv run mypy src/
+
+      - name: Install promtool
+        run: |
+          uv run python scripts/install_promtool.py --dest "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run tests against common main
+        run: >-
+          uv run pytest tests/ --ignore=tests/integration/ --tb=short
+          --deselect tests/test_dependency_declarations.py::test_declared_floor_is_the_version_under_test

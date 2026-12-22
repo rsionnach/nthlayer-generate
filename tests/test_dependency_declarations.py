@@ -161,21 +161,15 @@ def test_declared_floor_is_the_version_under_test(name):
     relax it to a major-or-minor comparison: `>=2.1.0` while 2.1.2 is tested is
     the same hole as `>=1.5.0`, one coordinate smaller.
 
-    When this goes red differs between here and CI, and this repo is the
-    unusual one. `.github/workflows/ci.yml` sets `UV_NO_SOURCES: "1"` and runs
-    `uv sync --no-sources`, so CI resolves nthlayer-common from PyPI rather than
-    checking out the sibling, then installs exactly the declared floor
-    (scripts/common_floor.py, opensrm-nzs2.6). Consequences:
-
-      locally  red when the sibling CHECKOUT advances past the declared floor
-      in CI    holds by construction; red only if a workflow edit stops
-               pinning the floor (tests/test_ci_common_floor.py catches
-               that edit before it merges)
-
-    The scheduled common-canary.yml runs everything but this test against
-    common's main. The companion guard in tests/release-smoke/ is kept because
-    the release container is still the only place the BUILT artifact's own
-    metadata is what resolves.
+    When this goes red: locally, when the sibling CHECKOUT advances past the
+    declared floor. In CI it holds by construction: `.github/workflows/ci.yml`
+    checks nthlayer-common out at the floor's tag (scripts/common_floor_tag.py,
+    opensrm-nzs2.6), so it goes red only if a workflow edit stops doing that,
+    and tests/test_common_floor_tag.py and tests/test_ci_common_floor.py catch
+    that edit before it merges. The scheduled common-main-canary.yml runs
+    everything but this test against common's main. The companion guard in
+    tests/release-smoke/ is kept because the release container is still the
+    only place the BUILT artifact's own metadata is what resolves.
     """
     specifier = _siblings()[name].specifier
     installed = version(name)

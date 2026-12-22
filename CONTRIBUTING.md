@@ -43,9 +43,9 @@ make format
 ```
 
 > **The `nthlayer-common` clone above is required** for local dev — `uv sync`
-> resolves it via an editable sibling path and fails without it. (CI instead
-> uses `uv sync --no-sources --extra dev` to pull it from PyPI; you don't need
-> that variant locally.) Requires Python 3.11+ (`uv` will provision it via
+> resolves it via an editable sibling path and fails without it. (CI checks the
+> sibling out at the tag the declared floor names, `scripts/common_floor_tag.py`,
+> so it tests the oldest common the range admits.) Requires Python 3.11+ (`uv` will provision it via
 > `uv python install` if needed).
 
 A clean clone to a green `make test` should take well under five minutes.

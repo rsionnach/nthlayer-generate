@@ -1,15 +1,22 @@
-"""CI tests the nthlayer-common floor; a canary tests common main (opensrm-nzs2.6).
+"""generate's CI tests the nthlayer-common floor tag; the canary tests main.
 
-Decision: nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md.
-Rules 1 and 2: the required jobs install the version pyproject declares as its
-floor, and a non-required, scheduled canary runs the suite against common's
-main. test_declared_floor_is_the_version_under_test enforces rule 1 only once
-CI runs; these tests catch a workflow edit that stops pinning before it merges.
+What core's verbatim tests/test_common_floor_tag.py does not cover, because
+this repo's CI differs from core's (opensrm-nzs2.6). Decisions: nthlayer
+docs/superpowers/decisions/dependency-pinning-and-release-cadence.md and
+canary-alerting-and-floor-script.md.
+
+- Every job that installs the package runs against the floor tag, not only
+  core's two (test, lint): security audits it, self-check runs `nthlayer apply`.
+- Sources stay on. This repo used to set UV_NO_SOURCES and take common from
+  PyPI; with it, the checked-out tag would be ignored and the lock's version
+  installed instead.
+- The canary keeps sources on too, and runs mypy, promtool and the opensrm
+  sibling as the required test job does.
 """
 
 from __future__ import annotations
 
-import importlib.util
+import ast
 from pathlib import Path
 
 import pytest
@@ -17,139 +24,74 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
-CANARY = ROOT / ".github" / "workflows" / "common-canary.yml"
-SCRIPT = ROOT / "scripts" / "common_floor.py"
+CANARY = ROOT / ".github" / "workflows" / "common-main-canary.yml"
 FLOOR_GUARD = "tests/test_dependency_declarations.py::test_declared_floor_is_the_version_under_test"
+COMMON = "rsionnach/nthlayer-common"
 
-# The jobs that run the package against nthlayer-common: test runs the suite,
-# self-check runs `nthlayer apply`. lint and security install it but never
-# import it at runtime.
-PINNED_JOBS = ("test", "self-check")
-
-
-def _load_script():
-    spec = importlib.util.spec_from_file_location("common_floor", SCRIPT)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+# Jobs core's test does not check; test and lint are checked there.
+EXTRA_JOBS = ("security", "self-check")
 
 
-def _steps(workflow: Path, job: str) -> list[dict]:
-    return yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"][job]["steps"]
+def _workflow(path: Path) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def _runs(step: dict) -> str:
     return step.get("run", "")
 
 
-def _triggers(workflow: Path) -> dict:
-    data = yaml.safe_load(workflow.read_text(encoding="utf-8"))
-    # PyYAML (YAML 1.1) reads the bare key `on` as the boolean True.
-    return data.get("on", data.get(True))
+def _no_sources_anywhere(workflow: dict) -> list[str]:
+    """Every place a workflow could turn uv sources off."""
+    hits = [f"workflow env {k}" for k in workflow.get("env", {}) if k == "UV_NO_SOURCES"]
+    for name, job in workflow["jobs"].items():
+        hits += [f"{name} env {k}" for k in job.get("env", {}) if k == "UV_NO_SOURCES"]
+        for step in job["steps"]:
+            if "UV_NO_SOURCES" in step.get("env", {}):
+                hits.append(f"{name} step env")
+            if "--no-sources" in _runs(step) or "UV_NO_SOURCES" in _runs(step):
+                hits.append(f"{name} run: {_runs(step).strip()[:60]}")
+    return hits
 
 
-def test_the_script_prints_the_floor_pyproject_declares(tmp_path: Path) -> None:
-    pyproject = tmp_path / "pyproject.toml"
-    pyproject.write_text(
-        '[project]\ndependencies = ["PyYAML>=6", "nthlayer_common>=6.3.0,<7.0.0"]\n',
-        encoding="utf-8",
-    )
-    assert _load_script().declared_floor(pyproject) == "6.3.0"
-
-
-@pytest.mark.parametrize(
-    "deps",
-    [
-        '["PyYAML>=6"]',
-        '["nthlayer-common>=6.3.0,<7", "nthlayer-common>=6.4.0,<7"]',
-        '["nthlayer-common<7.0.0"]',
-        '["nthlayer-common>=6.3.0,>=6.4.0,<7"]',
-    ],
-)
-def test_the_script_refuses_a_declaration_with_no_single_floor(tmp_path: Path, deps: str) -> None:
-    pyproject = tmp_path / "pyproject.toml"
-    pyproject.write_text(f"[project]\ndependencies = {deps}\n", encoding="utf-8")
-    with pytest.raises(ValueError):
-        _load_script().declared_floor(pyproject)
-
-
-def test_the_script_reads_this_repos_pyproject() -> None:
-    import tomllib
-
-    from packaging.requirements import Requirement
-    from packaging.utils import canonicalize_name
-
-    deps = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
-    reqs = map(Requirement, deps)
-    (req,) = [r for r in reqs if canonicalize_name(r.name) == "nthlayer-common"]
-    (floor,) = [s.version for s in req.specifier if s.operator == ">="]
-    assert _load_script().declared_floor() == floor
-
-
-def test_the_script_exits_1_on_a_declaration_with_no_single_floor(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """CI's `floor="$(...)"` fails the step only on a non-zero exit."""
-    script = _load_script()
-    pyproject = tmp_path / "pyproject.toml"
-    pyproject.write_text('[project]\ndependencies = ["nthlayer-common<7"]\n', encoding="utf-8")
-    monkeypatch.setattr(script, "PYPROJECT", pyproject)
-    assert script.main() == 1
-    assert capsys.readouterr().out == ""
-
-
-def test_the_script_prints_only_the_floor_and_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
-    script = _load_script()
-    assert script.main() == 0
-    assert capsys.readouterr().out == script.declared_floor() + "\n"
-
-
-@pytest.mark.parametrize("job", PINNED_JOBS)
-def test_required_jobs_install_the_floor_before_anything_runs(job: str) -> None:
-    steps = _steps(CI, job)
+@pytest.mark.parametrize("job_name", EXTRA_JOBS)
+def test_every_installing_job_checks_out_common_at_the_floor_tag(job_name: str) -> None:
+    steps = _workflow(CI)["jobs"][job_name]["steps"]
+    floor = next(i for i, s in enumerate(steps) if s.get("id") == "floor")
+    (checkout,) = [i for i, s in enumerate(steps) if s.get("with", {}).get("repository") == COMMON]
     sync = next(i for i, s in enumerate(steps) if "uv sync" in _runs(s))
-    pin = next(i for i, s in enumerate(steps) if "scripts/common_floor.py" in _runs(s))
-    assert 'uv pip install "nthlayer-common==${floor}"' in _runs(steps[pin])
-    assert 'echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"' in _runs(steps[pin])
-    # After the sync (which would install the lock's version) and before the
-    # first step that runs anything else under uv.
-    assert sync < pin
-    assert all("uv run" not in _runs(s) for s in steps[sync + 1 : pin])
-    # Nothing after the pin installs common again: UV_NO_SYNC stops `uv run`
-    # from syncing, not an explicit sync or install.
-    for later in steps[pin + 1 :]:
-        assert "uv sync" not in _runs(later)
-        assert "uv pip install" not in _runs(later)
+    assert 'ref="$(python3 scripts/common_floor_tag.py' in _runs(steps[floor])
+    assert steps[checkout]["with"]["ref"] == "${{ steps.floor.outputs.ref }}"
+    assert floor < checkout < sync
 
 
-def test_the_canary_tests_common_main_and_is_not_a_pr_check() -> None:
-    triggers = _triggers(CANARY)
-    assert set(triggers) == {"schedule", "workflow_dispatch"}
-    steps = _steps(CANARY, "canary")
-    (common,) = [
-        s for s in steps if s.get("with", {}).get("repository") == "rsionnach/nthlayer-common"
-    ]
-    assert "ref" not in common["with"]  # the default branch, main
-    assert any("../nthlayer-common" in _runs(s) for s in steps)
-    workflow = yaml.safe_load(CANARY.read_text(encoding="utf-8"))
-    env = {**workflow.get("env", {}), **workflow["jobs"]["canary"].get("env", {})}
-    assert "UV_NO_SOURCES" not in env  # sources on: the sibling at main
-    for step in steps:
-        assert "UV_NO_SOURCES" not in step.get("env", {})
-        assert "--no-sources" not in _runs(step)
-        assert "UV_NO_SOURCES" not in _runs(step)
-    assert any("uv sync" in _runs(s) for s in steps)
-    pytest_runs = [_runs(s) for s in steps if "pytest" in _runs(s)]
-    assert len(pytest_runs) == 1
-    assert f"--deselect {FLOOR_GUARD}" in pytest_runs[0]
-    assert pytest_runs[0].count("--deselect") == 1
+@pytest.mark.parametrize("job_name", ("test", *EXTRA_JOBS, "lint"))
+def test_the_tag_lands_where_the_uv_source_points_before_the_sync(job_name: str) -> None:
+    steps = _workflow(CI)["jobs"][job_name]["steps"]
+    (checkout,) = [i for i, s in enumerate(steps) if s.get("with", {}).get("repository") == COMMON]
+    path = steps[checkout]["with"]["path"]
+    place = next(i for i, s in enumerate(steps) if f"mv {path} ../nthlayer-common" in _runs(s))
+    sync = next(i for i, s in enumerate(steps) if "uv sync" in _runs(s))
+    assert checkout < place < sync
+
+
+def test_ci_keeps_uv_sources_on() -> None:
+    assert _no_sources_anywhere(_workflow(CI)) == []
+
+
+def test_the_canary_keeps_sources_on_and_checks_what_ci_checks() -> None:
+    canary = _workflow(CANARY)
+    assert _no_sources_anywhere(canary) == []
+    (job,) = canary["jobs"].values()
+    runs = [_runs(s) for s in job["steps"]]
+    assert any("mv nthlayer-common ../nthlayer-common" in r for r in runs)
+    assert any("mv opensrm-spec ../opensrm" in r for r in runs)
+    assert any("uv sync" in r for r in runs)
+    assert any("mypy src/" in r for r in runs)
+    assert any("install_promtool.py" in r for r in runs)
 
 
 def test_the_floor_guard_still_exists_under_the_id_the_canary_deselects() -> None:
     """A rename would make the canary's --deselect a silent no-op and the canary red."""
-    import ast
-
     path, name = FLOOR_GUARD.split("::")
     tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
     assert name in {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}

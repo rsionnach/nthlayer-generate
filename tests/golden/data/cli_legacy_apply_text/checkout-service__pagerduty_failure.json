@@ -10,7 +10,7 @@
     "",
     "Applied 56 resources with errors in <duration>",
     "",
-    "Warnings:",
+    "Errors:",
     "  • Pagerduty generation failed: PagerDuty API returned 401 Unauthorized for POST...",
     ""
   ]

@@ -45,7 +45,7 @@
           {
             "description": "Auto-generated monitoring dashboard",
             "name": "order-events-enricher-dashboard",
-            "panels": "12+"
+            "panels": 4
           }
         ],
         "recording-rules": [
@@ -100,7 +100,7 @@
         {
           "description": "Auto-generated monitoring dashboard",
           "name": "order-events-enricher-dashboard",
-          "panels": "12+"
+          "panels": 4
         }
       ],
       "recording-rules": [

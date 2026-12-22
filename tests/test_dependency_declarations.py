@@ -88,6 +88,9 @@ def _siblings() -> dict[str, Requirement]:
 # Evaluated at collection time. If it is ever empty the parametrised tests below
 # skip rather than fail, which test_at_least_one_sibling_is_guarded prevents.
 SIBLINGS = sorted(_siblings())
+# Module scope, so an empty roster fails collection instead of skipping every
+# parametrised test below (r5_provenance_checks' guard rule).
+assert SIBLINGS, "no ecosystem sibling found in project.dependencies"
 
 
 def test_at_least_one_sibling_is_guarded():

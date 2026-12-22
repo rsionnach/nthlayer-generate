@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.0.1](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.0...v7.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* apply --push-ruler pushes recording rules too (opensrm-pm33) ([5f406b2](https://github.com/rsionnach/nthlayer-generate/commit/5f406b200e9b026a35a198759ecf1aaedf193c4b))
+
 ## [7.0.0](https://github.com/rsionnach/nthlayer-generate/compare/v6.0.2...v7.0.0) (2026-12-22)
 
 

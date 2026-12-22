@@ -370,11 +370,10 @@ class TestApplyIntegration:
             output_format="json",
         )
 
-        # Second apply (force to bypass cache)
+        # Second apply over the first's output
         result2 = apply_command(
             service_yaml=sample_service_yaml,
             output_dir=str(output_dir),
-            force=True,
             output_format="json",
         )
 

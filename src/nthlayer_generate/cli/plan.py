@@ -216,6 +216,7 @@ def plan_command(
     output_format: str = "table",
     output_file: Optional[str] = None,
     verbose: bool = False,
+    ref_root: Optional[str] = None,
 ) -> int:
     """
     Preview what resources would be generated (dry-run).
@@ -226,11 +227,14 @@ def plan_command(
         output_format: Output format (table, json, sarif, junit, markdown)
         output_file: Optional file path to write output
         verbose: Show detailed information
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
     """
-    orchestrator = ServiceOrchestrator(Path(service_yaml), env=env)
+    orchestrator = ServiceOrchestrator(
+        Path(service_yaml), env=env, ref_root=Path(ref_root) if ref_root else None
+    )
     result = orchestrator.plan()
 
     # Use table format with rich console output

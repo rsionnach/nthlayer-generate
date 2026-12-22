@@ -75,8 +75,11 @@ class ServiceOrchestrator:
         env: Optional[str] = None,
         push_to_grafana: bool = False,
         prometheus_url: Optional[str] = None,
+        ref_root: Optional[Path] = None,
     ):
         self.service_yaml = service_yaml
+        # The load root for v2 $refs; None is the manifest's directory (opensrm-3wy8).
+        self.ref_root = ref_root
         self.env = env
         self.push_to_grafana = push_to_grafana
         self.prometheus_url = prometheus_url
@@ -92,7 +95,10 @@ class ServiceOrchestrator:
             return  # Already loaded
 
         self.manifest = load_manifest(
-            self.service_yaml, environment=self.env, suppress_deprecation_warning=True
+            self.service_yaml,
+            environment=self.env,
+            suppress_deprecation_warning=True,
+            ref_root=self.ref_root,
         )
         self.service_name = self.manifest.name
 
@@ -140,7 +146,6 @@ class ServiceOrchestrator:
         self,
         skip: Optional[List[str]] = None,
         only: Optional[List[str]] = None,
-        force: bool = False,
         verbose: bool = False,
     ) -> ApplyResult:
         """Generate all resources for the service."""

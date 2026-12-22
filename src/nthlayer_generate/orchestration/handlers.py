@@ -95,6 +95,18 @@ class AlertHandler:
         return len(alerts)
 
 
+def _visual_panel_count(built: Dict[str, Any]) -> int:
+    """The panels a reader sees: rows are headings, not panels, and a
+    collapsed row carries its panels inside it."""
+    count = 0
+    for panel in built["dashboard"].get("panels", []):
+        if panel.get("type") == "row":
+            count += len(panel.get("panels", []))
+        else:
+            count += 1
+    return count
+
+
 class DashboardHandler:
     """Handles dashboard generation and optional Grafana push."""
 
@@ -107,22 +119,28 @@ class DashboardHandler:
         return "dashboard"
 
     def plan(self, ctx: OrchestratorContext) -> List[Dict[str, Any]]:
+        # The count of the dashboard generate would write, not a fixed
+        # estimate (it said "12+" for a 5-panel dashboard, opensrm-6sz0).
         return [
             {
                 "name": f"{ctx.service_name}-dashboard",
-                "panels": "12+",
+                "panels": _visual_panel_count(self._build(ctx)),
                 "description": "Auto-generated monitoring dashboard",
             }
         ]
 
-    def generate(self, ctx: OrchestratorContext) -> int:
+    @staticmethod
+    def _build(ctx: OrchestratorContext) -> Dict[str, Any]:
         from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
 
-        # As generate-dashboard writes it (cli/dashboard.py): overview panels,
-        # JSON with sorted keys.
-        dashboard = build_dashboard_from_manifest(
+        # As generate-dashboard writes it (cli/dashboard.py): overview panels.
+        return build_dashboard_from_manifest(
             ctx.manifest, full_panels=False, prometheus_url=ctx.prometheus_url
         )
+
+    def generate(self, ctx: OrchestratorContext) -> int:
+        # JSON with sorted keys, as generate-dashboard writes it.
+        dashboard = self._build(ctx)
         output_file = ctx.output_dir / "dashboard.json"
         output_file.write_text(json.dumps(dashboard, indent=2, sort_keys=True), encoding="utf-8")
         # --push-grafana is not part of generation: Orchestrator.apply pushes

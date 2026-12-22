@@ -81,7 +81,8 @@ An `opensrm/v1` manifest can point at OpenSLO files
   the reference will resolve differently from there.
 - **A reference that climbs out of the output's directory** (`../...`) is
   written, with a warning, because a default load refuses it. Move the file
-  under the output's directory, or write the output beside the file.
+  under the output's directory, write the output beside the file, or give
+  `validate`, `plan` and `apply` a wider `--ref-root` that holds both.
 
 ## Exit codes
 

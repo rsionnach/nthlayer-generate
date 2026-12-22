@@ -5,6 +5,7 @@ CLI command for applying (generating) all service resources.
 import contextlib
 import json
 import sys
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
@@ -14,6 +15,9 @@ import yaml
 from nthlayer_generate.cli.plan import plan_command
 from nthlayer_generate.cli.ux import console
 from nthlayer_generate.orchestrator import ApplyResult, ServiceOrchestrator
+
+# The heading over apply's error list.
+ERRORS_HEADING = "Errors:"
 
 
 def print_apply_summary(result: ApplyResult, verbose: bool = False) -> None:
@@ -60,10 +64,12 @@ def print_apply_summary(result: ApplyResult, verbose: bool = False) -> None:
             f"with errors{duration}[/bold yellow]"
         )
 
-    # Show warnings/errors at end (grouped)
+    # Show the errors at the end (grouped). Each one failed the run
+    # (ApplyResult.success is "no errors"), so they are not warnings
+    # (opensrm-6sz0).
     if result.errors:
         console.print()
-        console.print("[yellow]Warnings:[/yellow]")
+        console.print(f"[red]{ERRORS_HEADING}[/red]")
         for err in result.errors:
             # Truncate long errors in non-verbose mode
             if not verbose and len(err) > 80:
@@ -125,6 +131,7 @@ def apply_command(
     push_ruler: bool = False,
     lint: bool = False,
     prometheus_url: Optional[str] = None,
+    ref_root: Optional[str] = None,
 ) -> int:
     """
     Generate all resources for a service.
@@ -136,7 +143,8 @@ def apply_command(
         dry_run: Preview without writing files (same as plan)
         skip: Resource types to skip (e.g., ['alerts', 'pagerduty'])
         only: Only generate specific resource types
-        force: Force regeneration, ignore cache
+        force: Has no effect (apply keeps no cache); accepted for old scripts
+            with a FutureWarning (opensrm-6sz0)
         verbose: Show detailed progress
         output_format: Output format (text, json)
         push_grafana: Push dashboard to Grafana Cloud
@@ -144,19 +152,37 @@ def apply_command(
             Mimir/Cortex Ruler API
         lint: Validate generated alerts with pint
         prometheus_url: Prometheus URL for metric discovery
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
     """
+    if force:
+        warnings.warn(
+            "apply --force has no effect (apply keeps no cache) and will be removed",
+            FutureWarning,
+            stacklevel=2,
+        )
+
     # Dry-run delegates to plan command. apply's --output json maps to plan's
     # --format json; text maps to plan's default table (opensrm-wlt1).
     if dry_run:
         plan_format = "json" if output_format == "json" else "table"
-        return plan_command(service_yaml, env=env, output_format=plan_format, verbose=verbose)
+        return plan_command(
+            service_yaml,
+            env=env,
+            output_format=plan_format,
+            verbose=verbose,
+            ref_root=ref_root,
+        )
 
     # Create orchestrator
     orchestrator = ServiceOrchestrator(
-        Path(service_yaml), env=env, push_to_grafana=push_grafana, prometheus_url=prometheus_url
+        Path(service_yaml),
+        env=env,
+        push_to_grafana=push_grafana,
+        prometheus_url=prometheus_url,
+        ref_root=Path(ref_root) if ref_root else None,
     )
 
     # Override output directory if specified
@@ -173,7 +199,7 @@ def apply_command(
         else contextlib.nullcontext()
     )
     with stdout_guard:
-        result = orchestrator.apply(skip=skip, only=only, force=force, verbose=verbose)
+        result = orchestrator.apply(skip=skip, only=only, verbose=verbose)
 
     # Print result
     if output_format == "json":

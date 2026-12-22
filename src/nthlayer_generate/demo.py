@@ -444,6 +444,10 @@ def build_parser() -> argparse.ArgumentParser:
     plan_parser.add_argument("service_yaml", help="Path to service YAML file")
     plan_parser.add_argument("--env", help="Environment (dev, staging, prod)")
     plan_parser.add_argument(
+        "--ref-root",
+        help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
+    )
+    plan_parser.add_argument(
         "--format",
         "-f",
         choices=["table", "json", "sarif", "junit", "markdown"],
@@ -463,6 +467,10 @@ def build_parser() -> argparse.ArgumentParser:
     apply_parser = subparsers.add_parser("apply", help="Generate all resources for a service")
     apply_parser.add_argument("service_yaml", help="Path to service YAML file")
     apply_parser.add_argument("--env", help="Environment (dev, staging, prod)")
+    apply_parser.add_argument(
+        "--ref-root",
+        help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
+    )
     apply_parser.add_argument("--output-dir", help="Output directory for generated files")
     apply_parser.add_argument(
         "--dry-run", action="store_true", help="Preview without writing files"
@@ -482,7 +490,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Only generate these resource types; one this manifest has nothing for is an error",
     )
     apply_parser.add_argument(
-        "--force", action="store_true", help="Force regeneration, ignore cache"
+        # No effect: apply has no cache to bypass. Accepted, hidden and warned
+        # about so existing scripts keep running (opensrm-6sz0).
+        "--force",
+        action="store_true",
+        help=argparse.SUPPRESS,
     )
     apply_parser.add_argument("-v", "--verbose", action="store_true", help="Show detailed progress")
     apply_parser.add_argument(
@@ -611,6 +623,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate_parser = subparsers.add_parser("validate", help="Validate service definition")
     validate_parser.add_argument("service_file", help="Path to service YAML file")
+    validate_parser.add_argument(
+        "--ref-root",
+        help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
+    )
     validate_parser.add_argument(
         "--env", "--environment", dest="environment", help="Environment name (dev, staging, prod)"
     )
@@ -924,6 +940,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 output_format=args.format,
                 output_file=args.output,
                 verbose=args.verbose,
+                ref_root=args.ref_root,
             )
         )
 
@@ -948,6 +965,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 push_ruler=getattr(args, "push_ruler", False),
                 lint=args.lint,
                 prometheus_url=prom_url,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1045,6 +1063,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 strict=args.strict,
                 registry_dir=getattr(args, "registry_dir", None),
                 policies=getattr(args, "policies", None),
+                ref_root=args.ref_root,
             )
         )
 

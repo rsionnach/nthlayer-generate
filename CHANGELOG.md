@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.0.0](https://github.com/rsionnach/nthlayer-generate/compare/v6.0.2...v7.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* validate-spec, validate-slo, alerts evaluate, slo collect, slo list and lint now exit nonzero when they checked nothing (no legacy spec, no measurements, no Prometheus URL, no data, no rule files). alerts evaluate drops --prometheus-url, --dry-run and --no-notify; alerts test drops --prometheus-url and --no-notify.
+
+### Bug Fixes
+
+* check commands fail when they checked nothing (opensrm-qcoj) ([316c515](https://github.com/rsionnach/nthlayer-generate/commit/316c515d8c8a1ff7cbb1e2a7b4c667e5e8593557))
+
 ## [6.0.2](https://github.com/rsionnach/nthlayer-generate/compare/v6.0.1...v6.0.2) (2026-12-21)
 
 

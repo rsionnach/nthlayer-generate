@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.0.3](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.2...v7.0.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* adopt core's floor-tag script and canary (opensrm-nzs2.6) ([9027952](https://github.com/rsionnach/nthlayer-generate/commit/9027952ef75dbc8f00e1525fd4b12d4067fc6cfd))
+* canary type-checks common main, names its steps (opensrm-nzs2.6) ([a93827f](https://github.com/rsionnach/nthlayer-generate/commit/a93827ff38c2cee23f7c0fb34b7fc9e212be6d9a))
+* CI tests the declared common floor, add canary (opensrm-nzs2.6) ([2317f53](https://github.com/rsionnach/nthlayer-generate/commit/2317f53cfabcb849bdfebd8d7eae4dded10b91d4))
+
+
+### Documentation
+
+* drop the last PyPI-resolution notes (opensrm-nzs2.6) ([ef172d0](https://github.com/rsionnach/nthlayer-generate/commit/ef172d0bcc364a3734dd3e90b124d792d9ea579e))
+
 ## [7.0.2](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.1...v7.0.2) (2026-12-22)
 
 

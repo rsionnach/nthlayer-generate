@@ -19,7 +19,7 @@
   "links": {
     "alertsYaml": "generated/payment-api/alerts.yaml",
     "grafanaDashboard": null,
-    "runbook": null,
+    "runbook": "https://wiki.example.com/payment-api-runbook",
     "serviceManifest": "<opensrm>/spec/v2/examples/migration/api-full-v2.yaml",
     "slothSpec": "generated/payment-api/sloth/payment-api.yaml"
   },

@@ -221,3 +221,27 @@ def test_validate_policies_load_the_manifest_under_the_same_root(
 def test_apply_dry_run_plans_under_the_root() -> None:
     assert _quiet(apply_command, str(AI_GATE), dry_run=True) == 1
     assert _quiet(apply_command, str(AI_GATE), dry_run=True, ref_root=str(V2_EXAMPLES)) == 0
+
+
+def test_plan_suggests_an_apply_with_the_same_load_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Running plan's hint loads the manifest plan loaded."""
+    from nthlayer_generate.cli import plan as plan_module
+
+    hints: list[list[str]] = []
+    real = plan_module.apply_hint_argv
+
+    def record(service_yaml: Any, ref_root: Any = None) -> list[str]:
+        argv = real(service_yaml, ref_root)
+        hints.append(argv)
+        return argv
+
+    monkeypatch.setattr(plan_module, "apply_hint_argv", record)
+    assert _quiet(plan_command, str(AI_GATE), ref_root=str(V2_EXAMPLES)) == 0
+    assert _quiet(plan_command, str(API)) == 0
+
+    assert hints == [
+        ["nthlayer", "apply", str(AI_GATE), "--ref-root", str(V2_EXAMPLES)],
+        ["nthlayer", "apply", str(API)],
+    ]
+    # The suggested argv loads: apply_command with the same arguments plans.
+    assert _quiet(apply_command, str(AI_GATE), dry_run=True, ref_root=hints[0][-1]) == 0

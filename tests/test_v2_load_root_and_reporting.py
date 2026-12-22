@@ -268,3 +268,12 @@ def test_an_empty_ref_root_is_the_default_in_validate_plan_and_apply(
     policies = Path(__file__).resolve().parents[1] / "examples" / "policies.yaml"
     with pytest.raises(Exception, match="outside"):
         _quiet(_evaluate_policies, str(AI_GATE), str(policies), "")
+
+
+def test_the_orchestrator_still_accepts_force_for_python_callers(tmp_path: Path) -> None:
+    """ServiceOrchestrator is public (__all__): force= stays accepted until opensrm-h9jf."""
+    orchestrator = ServiceOrchestrator(API)
+    orchestrator.output_dir = tmp_path
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = orchestrator.apply(force=True)
+    assert result.success is True

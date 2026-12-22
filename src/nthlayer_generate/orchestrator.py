@@ -146,9 +146,15 @@ class ServiceOrchestrator:
         self,
         skip: Optional[List[str]] = None,
         only: Optional[List[str]] = None,
+        force: bool = False,
         verbose: bool = False,
     ) -> ApplyResult:
-        """Generate all resources for the service."""
+        """Generate all resources for the service.
+
+        ``force`` is accepted and ignored: there is no cache to bypass. It is
+        kept for Python callers, as the CLI keeps ``--force``, until
+        opensrm-h9jf removes both (opensrm-6sz0).
+        """
         start = time.time()
 
         try:

@@ -1,17 +1,23 @@
-"""An opensrm.nthlayer.io/v2 dependency in the dashboard builder (opensrm-ip9r).
+"""An opensrm.nthlayer.io/v2 dependency in the dashboard builder (opensrm-ip9r, opensrm-fyo4.2).
 
-opensrm/spec/v2/AUTHORING.md 7.5, "Dependencies lose `critical` and `type`": a
-v2 dependency has no type, so nthlayer-common loads it as an api dependency
-and the builder's technology skip rule never sees it. The input is the spec's
-committed migration example, found through the corpus's V2_EXAMPLES like
-every other spec file these tests read.
+opensrm/spec/v2/AUTHORING.md 7.5, "Dependencies lose `critical` and `type`":
+"the entity ref kind carries it". nthlayer-common loads a v2 dependency with no
+type as ``api``, so the builder reads the kind from the ``service`` ref: a
+``resource:`` dependency (a database, cache or queue) is not an API and gets no
+service panels. v2 has no key naming its technology, so it gets no technology
+panels either, and is reported as skipped. The input is the spec's committed
+migration example, found through the corpus's V2_EXAMPLES like every other
+spec file these tests read.
 """
 
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
+from typing import Any
 
 import structlog
+import yaml
 from nthlayer_common.manifest import load_manifest
 
 from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
@@ -21,21 +27,60 @@ from ._corpus import V2_EXAMPLES
 API_FULL_V2 = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
 
 
-def test_v2_dependencies_are_not_technology_dependencies() -> None:
-    """The example names a dependency postgresql. It is listed as a service,
-    not a database, and nothing is reported as skipped."""
-    assert API_FULL_V2.is_file(), "the spec's migration example moved: this must not skip"
+def _dependencies_and_skips(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        manifest = load_manifest(API_FULL_V2)
-    assert "postgresql" in {d.name for d in manifest.dependencies}
-    assert {d.type for d in manifest.dependencies} == {"api"}
-
+        manifest = load_manifest(path)
     builder = ManifestDashboardBuilder(manifest=manifest)
     with structlog.testing.capture_logs() as logs:
         resources = builder._manifest_to_resources(builder._manifest_to_context())
     spec = next(r.spec for r in resources if r.kind == "Dependencies")
+    return spec, [e for e in logs if e["event"] == "dashboard_dependency_skipped"]
 
-    assert spec["databases"] == []
-    assert "postgresql" in {d["name"] for d in spec["services"]}
-    assert [e for e in logs if e["event"] == "dashboard_dependency_skipped"] == []
+
+def test_the_example_has_both_ref_kinds_and_no_type() -> None:
+    """What the tests below rely on, read from the example itself."""
+    assert API_FULL_V2.is_file(), "the spec's migration example moved: this must not skip"
+    deps = yaml.safe_load(API_FULL_V2.read_text())["spec"]["dependencies"]
+    assert {d["service"] for d in deps} >= {
+        "resource:default/postgresql",
+        "resource:default/redis",
+        "component:default/user-service",
+        "component:external/stripe-api",
+    }
+    assert not any("type" in d for d in deps)
+
+
+def test_resource_dependencies_are_not_apis() -> None:
+    """postgresql and redis are resources: skipped, not listed as services.
+    The two component refs, internal and external, stay services."""
+    spec, skipped = _dependencies_and_skips(API_FULL_V2)
+
+    assert [d["name"] for d in spec["services"]] == ["user-service", "stripe-api"]
+    assert spec["databases"] == spec["caches"] == spec["queues"] == []
+    assert {(e["dependency"], e["reason"], e["service_ref"]) for e in skipped} == {
+        ("postgresql", "resource_not_an_api", "resource:default/postgresql"),
+        ("redis", "resource_not_an_api", "resource:default/redis"),
+    }
+
+
+def test_a_leftover_type_still_wins_until_common_refuses_it(tmp_path: Path) -> None:
+    """A v2 file that still declares ``type: database`` on a resource keeps its
+    database panels while the key is deprecated (opensrm-fyo4.1, fyo4.3)."""
+    data = yaml.safe_load(API_FULL_V2.read_text())
+    (postgres,) = [
+        d for d in data["spec"]["dependencies"] if d["service"] == "resource:default/postgresql"
+    ]
+    postgres["type"] = "database"
+    path = tmp_path / "api-full-v2-typed.yaml"
+    path.write_text(yaml.safe_dump(data))
+
+    spec, skipped = _dependencies_and_skips(path)
+
+    # No technology key in v2, so the database itself is skipped as untyped
+    # technology, the pre-fyo4.2 rule, not as a resource.
+    assert {(e["dependency"], e["reason"]) for e in skipped} == {
+        ("postgresql", "no_technology_declared"),
+        ("redis", "resource_not_an_api"),
+    }
+    assert [d["name"] for d in spec["services"]] == ["user-service", "stripe-api"]

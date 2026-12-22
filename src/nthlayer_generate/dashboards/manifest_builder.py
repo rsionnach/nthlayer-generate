@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 import structlog
-from nthlayer_common.manifest import ReliabilityManifest, SourceFormat
+from nthlayer_common.manifest import Dependency, ReliabilityManifest, SourceFormat
 
 from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.dashboards.builder_sdk import DashboardBuilderSDK
@@ -36,7 +36,8 @@ _TECHNOLOGY_SPEC_KEYS = {"database": "databases", "cache": "caches", "queue": "q
 # The legacy loader takes it from the entry's ``type:`` (parser/loader.py),
 # the srm/v1 parser from ``database_type`` (parser/v1.py). The v2 format has
 # no type key on a dependency (opensrm spec/v2 AUTHORING.md 7.5), so it loads
-# as an api dependency; a leftover ``type: database`` is still read, and has
+# as an api dependency, and the builder reads the kind from its ref instead
+# (_is_untyped_resource); a leftover ``type: database`` is still read, and has
 # no key for its technology, hence no v2 entry. The legacy key fits an entry
 # under ``databases:``; one under the flat ``services:`` list has no such key.
 _TECHNOLOGY_KEYS = {
@@ -48,6 +49,27 @@ _TECHNOLOGY_KEYS = {
 # of a value that yields panels and not a second skip. It is an example: the
 # value to set is the database's own technology.
 _EXAMPLE_TECHNOLOGY = "postgresql"
+
+# The entity kind of a v2 dependency's ``service`` ref that names a database,
+# cache or queue rather than a service (opensrm spec/v2 AUTHORING.md 7.5: "the
+# entity ref kind carries it"). nthlayer-common's v2 parser accepts only the
+# kinds ``component`` and ``resource``, spelled exactly so.
+_RESOURCE_REF_KIND = "resource"
+
+
+def _is_untyped_resource(dep: Dependency) -> bool:
+    """A v2 dependency on a ``resource:`` entity that declares no type.
+
+    nthlayer-common loads a v2 dependency with no ``type`` key as ``api``, so
+    without this check a database named by its ref would get API panels
+    (opensrm-fyo4.2). A leftover ``type: database`` on it is still honoured
+    until common refuses the key (opensrm-fyo4.3). Only the v2 parser sets
+    ``service_ref``, so legacy and srm/v1 dependencies never match.
+    """
+    if dep.type != "api" or not dep.service_ref:
+        return False
+    kind, _, _ = dep.service_ref.partition(":")
+    return kind == _RESOURCE_REF_KIND
 
 
 class ManifestDashboardBuilder:
@@ -164,6 +186,18 @@ class ManifestDashboardBuilder:
                 "queues": [],
             }
             for dep in self.manifest.dependencies:
+                if _is_untyped_resource(dep):
+                    # Not an API, and v2 has no key naming its technology, so
+                    # there is no template to draw panels from (opensrm-fyo4.2).
+                    logger.warning(
+                        "dashboard_dependency_skipped",
+                        dependency=dep.name,
+                        dependency_type=None,
+                        technology=None,
+                        reason="resource_not_an_api",
+                        service_ref=dep.service_ref,
+                    )
+                    continue
                 if dep.type in _TECHNOLOGY_SPEC_KEYS:
                     # One rule set with alerts and loki (wo62.4 D5,
                     # specs.helpers.dependency_technology): the declared

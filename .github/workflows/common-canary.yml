@@ -17,13 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check out nthlayer-common main and the opensrm spec as siblings
+      - name: Check out nthlayer-common main
         uses: actions/checkout@v7
         with:
           repository: rsionnach/nthlayer-common
           path: common-main
 
-      - uses: actions/checkout@v7
+      - name: Check out the opensrm spec
+        uses: actions/checkout@v7
         with:
           repository: rsionnach/opensrm
           path: opensrm-spec
@@ -44,6 +45,10 @@ jobs:
       # With sources (no UV_NO_SOURCES): the sibling at main, editable.
       - name: Install dependencies
         run: uv sync --extra dev
+
+      # A signature or type change in common may not reach a test.
+      - name: Type-check against common main
+        run: uv run mypy src/
 
       - name: Install promtool
         run: |

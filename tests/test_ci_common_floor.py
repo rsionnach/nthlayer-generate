@@ -64,7 +64,7 @@ def test_every_installing_job_checks_out_common_at_the_floor_tag(job_name: str) 
     assert floor < checkout < sync
 
 
-@pytest.mark.parametrize("job_name", ("test", *EXTRA_JOBS, "lint"))
+@pytest.mark.parametrize("job_name", ("test", "lint", "security", "self-check"))
 def test_the_tag_lands_where_the_uv_source_points_before_the_sync(job_name: str) -> None:
     steps = _workflow(CI)["jobs"][job_name]["steps"]
     (checkout,) = [i for i, s in enumerate(steps) if s.get("with", {}).get("repository") == COMMON]

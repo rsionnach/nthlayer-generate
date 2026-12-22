@@ -43,7 +43,7 @@ class TestMimirRulerProvider:
     @pytest.mark.asyncio
     async def test_init_basic(self) -> None:
         request = await _sent_request(ruler_url="https://mimir:8080")
-        assert str(request.url) == "https://mimir:8080/api/v1/rules"
+        assert str(request.url) == "https://mimir:8080/prometheus/config/v1/rules"
         assert "X-Scope-OrgID" not in request.headers
         assert "Authorization" not in request.headers
 
@@ -60,7 +60,7 @@ class TestMimirRulerProvider:
     @pytest.mark.asyncio
     async def test_init_strips_trailing_slash(self) -> None:
         request = await _sent_request(ruler_url="https://mimir:8080/")
-        assert str(request.url) == "https://mimir:8080/api/v1/rules"
+        assert str(request.url) == "https://mimir:8080/prometheus/config/v1/rules"
 
     def test_is_base_http_client(self) -> None:
         provider = MimirRulerProvider(ruler_url="https://mimir:8080")
@@ -107,7 +107,9 @@ class TestPushRules:
         with patch.object(provider, "_request", new_callable=AsyncMock) as mock_req:
             mock_req.side_effect = RetryableHTTPError("Connection refused")
             with pytest.raises(MimirRulerError, match="failed"):
-                await provider.push_rules("test-service", "rules: []")
+                await provider.push_rules(
+                    "test-service", "groups:\n  - name: test-service\n    rules: []\n"
+                )
 
 
 class TestRulerPushResult:

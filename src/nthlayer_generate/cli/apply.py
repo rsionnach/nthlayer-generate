@@ -5,8 +5,11 @@ CLI command for applying (generating) all service resources.
 import contextlib
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
+
+import yaml
 
 from nthlayer_generate.cli.plan import plan_command
 from nthlayer_generate.cli.ux import console
@@ -74,7 +77,7 @@ def print_apply_summary(result: ApplyResult, verbose: bool = False) -> None:
         for file in sorted(result.output_dir.iterdir()):
             if file.is_file():
                 size = file.stat().st_size
-                size_str = f"{size:,}B" if size < 1024 else f"{size/1024:.1f}KB"
+                size_str = f"{size:,}B" if size < 1024 else f"{size / 1024:.1f}KB"
                 console.print(f"  [dim]•[/dim] {file.name} [dim]({size_str})[/dim]")
 
     console.print()
@@ -137,7 +140,8 @@ def apply_command(
         verbose: Show detailed progress
         output_format: Output format (text, json)
         push_grafana: Push dashboard to Grafana Cloud
-        push_ruler: Push alerts to Mimir/Cortex Ruler API
+        push_ruler: Push this run's recording rules and alerts to the
+            Mimir/Cortex Ruler API
         lint: Validate generated alerts with pint
         prometheus_url: Prometheus URL for metric discovery
 
@@ -177,14 +181,24 @@ def apply_command(
     else:  # text (default)
         print_apply_summary(result, verbose=verbose)
 
-    # --lint and --push-ruler act on this run's alerts. An alerts.yaml in the
+    # --lint and --push-ruler act on this run's files only. A file in the
     # output directory from an earlier run is not this run's: with none
-    # generated now (no alerts step, or one that produced 0 alerts and so
-    # wrote no file), nothing is linted or pushed, which fails (opensrm-env3).
-    if (lint or push_ruler) and result.success and not result.resources_created.get("alerts"):
-        flags = " and ".join(f for f, on in (("--lint", lint), ("--push-ruler", push_ruler)) if on)
+    # generated now (no step for it, or one that produced nothing), nothing
+    # is linted or pushed, which fails (opensrm-env3).
+    if lint and result.success and not result.resources_created.get("alerts"):
         console.print()
-        console.print(f"  [red]✗ {flags}: this run generated no alerts, so nothing was done[/red]")
+        console.print("  [red]✗ --lint: this run generated no alerts, so nothing was linted[/red]")
+        return 1
+
+    # Recording rules first: the alerts read the slo:* series they record
+    # (opensrm-pm33).
+    rule_files = [name for kind, name in _RULER_FILES if result.resources_created.get(kind)]
+    if push_ruler and result.success and not rule_files:
+        console.print()
+        console.print(
+            "  [red]✗ --push-ruler: this run generated no recording rules or alerts, "
+            "so nothing was pushed[/red]"
+        )
         return 1
 
     # Lint generated alerts if requested
@@ -196,7 +210,7 @@ def apply_command(
     # Push alerts to Mimir/Cortex Ruler if requested
     if push_ruler and result.success:
         ruler_exit_code = _push_to_mimir_ruler(
-            result.output_dir, result.service_name, verbose=verbose
+            result.output_dir, result.service_name, rule_files, verbose=verbose
         )
         if ruler_exit_code != 0:
             return ruler_exit_code
@@ -254,22 +268,74 @@ def _lint_generated_alerts(output_dir: Path, verbose: bool = False) -> int:
     return 0
 
 
-def _push_to_mimir_ruler(output_dir: Path, service_name: str, verbose: bool = False) -> int:
-    """Push generated alerts to Mimir/Cortex Ruler API.
+# The rule files --push-ruler sends, by the resource that writes them, in
+# push order (opensrm-pm33).
+_RULER_FILES = (("recording-rules", "recording-rules.yaml"), ("alerts", "alerts.yaml"))
 
-    A requested push that did not happen fails: no alerts.yaml, or no
-    MIMIR_RULER_URL (decision fail-closed, opensrm-env3).
+
+def _group_names(rules_yaml: str) -> list[str]:
+    """The group names of a rules file, for the cross-file name check.
+
+    A file this cannot read yields none: the push refuses it with the
+    ruler client's own message before any request.
+    """
+    try:
+        document = yaml.safe_load(rules_yaml)
+    except yaml.YAMLError:
+        return []
+    groups = document.get("groups") if isinstance(document, dict) else None
+    if not isinstance(groups, list):
+        return []
+    return [str(g["name"]) for g in groups if isinstance(g, dict) and g.get("name") is not None]
+
+
+@dataclass(frozen=True)
+class RulerPushFailure:
+    """Why a --push-ruler file failed, and what was left unsent (opensrm-pm33)."""
+
+    file: str
+    reason: str
+    # The groups the ruler refused (RulerPushResult.failed_groups); empty
+    # when the whole file failed.
+    refused_groups: tuple[str, ...]
+    # The later files the push stopped before sending.
+    not_pushed: tuple[str, ...]
+
+
+def _report_push_failure(failure: RulerPushFailure) -> None:
+    skipped = f" ({', '.join(failure.not_pushed)} not pushed)" if failure.not_pushed else ""
+    console.print(f"  [red]✗ {failure.file}: {failure.reason}{skipped}[/red]")
+    if failure.refused_groups:
+        console.print(f"    [dim]Refused groups: {', '.join(failure.refused_groups)}[/dim]")
+
+
+def _push_to_mimir_ruler(
+    output_dir: Path, service_name: str, rule_files: List[str], verbose: bool = False
+) -> int:
+    """Push this run's rule files to the Mimir/Cortex Ruler API, in order.
+
+    Every group goes to one namespace, the service's. A requested push that
+    did not happen fails: a missing file, no MIMIR_RULER_URL (decision
+    fail-closed, opensrm-env3), two files naming the same group (the second
+    would replace the first on the ruler), or a refused group (opensrm-pm33).
+    A file that fails stops the push, so alerts are never sent without the
+    recording rules they read.
     """
     import asyncio
     import os
 
-    from nthlayer_generate.providers.mimir import MimirRulerError, MimirRulerProvider
+    from nthlayer_generate.providers.mimir import (
+        MIMIR_RULES_API_PATH,
+        MimirRulerError,
+        MimirRulerProvider,
+    )
 
-    alerts_file = output_dir / "alerts.yaml"
-    if not alerts_file.exists():
+    missing = [name for name in rule_files if not (output_dir / name).exists()]
+    if missing:
         console.print()
         console.print(
-            "  [red]✗ --push-ruler: no alerts.yaml was generated, so nothing was pushed[/red]"
+            f"  [red]✗ --push-ruler: {', '.join(missing)} was not generated, "
+            "so nothing was pushed[/red]"
         )
         return 1
 
@@ -287,38 +353,51 @@ def _push_to_mimir_ruler(output_dir: Path, service_name: str, verbose: bool = Fa
     api_key = os.environ.get("MIMIR_API_KEY")
     username = os.environ.get("MIMIR_USERNAME")
     password = os.environ.get("MIMIR_PASSWORD")
+    # Cortex serves the ruler API at /api/v1/rules (opensrm-nn35).
+    rules_api_path = os.environ.get("MIMIR_RULES_API_PATH") or MIMIR_RULES_API_PATH
+
+    texts = {name: (output_dir / name).read_text(encoding="utf-8") for name in rule_files}
+    owner: dict[str, str] = {}
+    for name, text in texts.items():
+        for group in _group_names(text):
+            if group in owner and owner[group] != name:
+                console.print()
+                console.print(
+                    f"  [red]✗ --push-ruler: rule group '{group}' is in both "
+                    f"{owner[group]} and {name}, so nothing was pushed[/red]"
+                )
+                return 1
+            owner.setdefault(group, name)
 
     console.print()
-    console.print("[bold]Pushing alerts to Mimir Ruler...[/bold]")
-    console.print(f"  [dim]URL: {ruler_url}[/dim]")
+    console.print("[bold]Pushing rules to Mimir Ruler...[/bold]")
+    console.print(f"  [dim]URL: {ruler_url}{rules_api_path}[/dim]")
     if tenant_id:
         console.print(f"  [dim]Tenant: {tenant_id}[/dim]")
 
-    # Read alerts YAML
-    rules_yaml = alerts_file.read_text(encoding="utf-8")
-
-    # Create provider and push
     provider = MimirRulerProvider(
         ruler_url=ruler_url,
         tenant_id=tenant_id,
         api_key=api_key,
         username=username,
         password=password,
+        rules_api_path=rules_api_path,
     )
 
-    try:
-        result = asyncio.run(provider.push_rules(service_name, rules_yaml))
-
-        if result.success:
-            console.print(
-                f"  [green]✓ Pushed {result.groups_pushed} rule group(s) "
-                f"to namespace '{result.namespace}'[/green]"
-            )
-            return 0
-        else:
-            console.print(f"  [red]✗ {result.message}[/red]")
+    for position, (name, text) in enumerate(texts.items()):
+        not_sent = tuple(list(texts)[position + 1 :])
+        try:
+            result = asyncio.run(provider.push_rules(service_name, text))
+        except MimirRulerError as e:
+            _report_push_failure(RulerPushFailure(name, f"Mimir error: {e}", (), not_sent))
             return 1
-
-    except MimirRulerError as e:
-        console.print(f"  [red]✗ Mimir error: {e}[/red]")
-        return 1
+        if not result.success:
+            _report_push_failure(
+                RulerPushFailure(name, result.message, tuple(result.failed_groups), not_sent)
+            )
+            return 1
+        console.print(
+            f"  [green]✓ {name}: pushed {result.groups_pushed} rule group(s) "
+            f"to namespace '{result.namespace}'[/green]"
+        )
+    return 0

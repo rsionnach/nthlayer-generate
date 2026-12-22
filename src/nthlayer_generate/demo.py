@@ -496,7 +496,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_parser.add_argument(
         "--push-ruler",
         action="store_true",
-        help="Push alerts to Mimir/Cortex Ruler API (requires MIMIR_RULER_URL)",
+        help="Push recording rules and alerts to Mimir/Cortex Ruler API (requires MIMIR_RULER_URL)",
     )
     apply_parser.add_argument(
         "--lint",

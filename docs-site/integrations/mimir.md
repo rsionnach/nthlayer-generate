@@ -1,12 +1,12 @@
 # Mimir/Cortex Integration
 
-Push alert rules directly to Grafana Mimir or Cortex via the Ruler API.
+Push recording rules and alert rules directly to Grafana Mimir or Cortex via the Ruler API.
 
 ## Overview
 
-NthLayer can push generated alert rules directly to Mimir or Cortex, eliminating the need for manual file deployment. This is ideal for GitOps workflows where you want to:
+NthLayer can push the recording rules and alert rules it generates directly to Mimir or Cortex, eliminating the need for manual file deployment. This is ideal for GitOps workflows where you want to:
 
-1. Generate alerts from `service.yaml`
+1. Generate recording rules and alerts from `service.yaml`
 2. Push directly to Mimir/Cortex Ruler API
 3. Rules become active immediately
 
@@ -21,6 +21,9 @@ export MIMIR_RULER_URL=https://your-mimir:8080
 # Optional: Multi-tenant setups
 export MIMIR_TENANT_ID=your-tenant
 
+# Optional: the ruler API path (default /prometheus/config/v1/rules, Mimir's)
+export MIMIR_RULES_API_PATH=/api/v1/rules  # Cortex
+
 # Optional: Authentication
 export MIMIR_API_KEY=your-api-key          # Bearer token
 # OR
@@ -30,7 +33,7 @@ export MIMIR_PASSWORD=your-password
 
 ## Usage
 
-### Push Alerts to Mimir
+### Push Rules to Mimir
 
 ```bash
 nthlayer apply service.yaml --push-ruler
@@ -40,11 +43,26 @@ Output:
 ```
 Applied 4 resources in 0.3s → generated/payment-api/
 
-Pushing alerts to Mimir Ruler...
-  URL: https://mimir:8080
+Pushing rules to Mimir Ruler...
+  URL: https://mimir:8080/prometheus/config/v1/rules
   Tenant: my-tenant
-  ✓ Pushed 2 rule group(s) to namespace 'payment-api'
+  ✓ recording-rules.yaml: pushed 2 rule group(s) to namespace 'payment-api'
+  ✓ alerts.yaml: pushed 1 rule group(s) to namespace 'payment-api'
 ```
+
+`--push-ruler` pushes the files this run generated, recording rules first,
+because the alerts read the `slo:*` series they record. A file left in the
+output directory by an earlier run is not pushed. Each rule group is sent in
+its own request.
+
+The push fails (exit 1) and sends nothing when:
+
+- this run generated neither file, or `MIMIR_RULER_URL` is not set;
+- the two files have a rule group of the same name: both go to the service's
+  namespace, so the second would replace the first.
+
+If the ruler refuses a group, the run exits 1 and names the refused groups.
+When that happens to the recording rules, the alerts are not pushed.
 
 ### Combined with Grafana Push
 
@@ -55,14 +73,15 @@ nthlayer apply service.yaml --push-grafana --push-ruler
 
 ## API Details
 
-NthLayer uses the Mimir Ruler API:
+NthLayer uses the ruler API under `MIMIR_RULES_API_PATH`
+(default `/prometheus/config/v1/rules`; Cortex uses `/api/v1/rules`):
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/v1/rules/{namespace}` | POST | Create/update rule groups |
-| `/api/v1/rules/{namespace}` | DELETE | Delete all rules in namespace |
-| `/api/v1/rules/{namespace}/{groupName}` | DELETE | Delete specific group |
-| `/api/v1/rules` | GET | List all rules |
+| `<path>/{namespace}` | POST | Create/update one rule group |
+| `<path>/{namespace}` | DELETE | Delete all rules in namespace |
+| `<path>/{namespace}/{groupName}` | DELETE | Delete specific group |
+| `<path>` | GET | List all rules |
 
 The namespace is set to the service name from `service.yaml`.
 
@@ -138,7 +157,7 @@ This sets the `X-Scope-OrgID` header on all API requests.
 
 ## Cortex Compatibility
 
-The Ruler API is compatible with both Grafana Mimir and Cortex. The same configuration works for either:
+Mimir and Cortex take the same rule groups at different paths. Set the path for Cortex:
 
 ```bash
 # Mimir
@@ -146,6 +165,7 @@ export MIMIR_RULER_URL=https://mimir.example.com:8080
 
 # Cortex
 export MIMIR_RULER_URL=https://cortex.example.com:9009
+export MIMIR_RULES_API_PATH=/api/v1/rules
 ```
 
 ## Troubleshooting
@@ -153,7 +173,7 @@ export MIMIR_RULER_URL=https://cortex.example.com:9009
 ### Connection Refused
 
 ```
-✗ Mimir error: Failed to connect to Mimir at https://mimir:8080/api/v1/rules/payment-api
+✗ recording-rules.yaml: Mimir error: Mimir push failed for https://mimir:8080: ...
 ```
 
 - Verify `MIMIR_RULER_URL` is correct

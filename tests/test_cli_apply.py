@@ -646,7 +646,7 @@ class TestPushToMimirRuler:
         from nthlayer_generate.cli.apply import _push_to_mimir_ruler
 
         monkeypatch.setenv("MIMIR_RULER_URL", "http://mimir:8080")
-        assert _push_to_mimir_ruler(tmp_path, "test-service", verbose=verbose) == 1
+        assert _push_to_mimir_ruler(tmp_path, "test-service", ["alerts.yaml"], verbose=verbose) == 1
 
     def test_no_ruler_url(self, tmp_path, monkeypatch, capsys):
         """Test push when MIMIR_RULER_URL is not set."""
@@ -658,7 +658,7 @@ class TestPushToMimirRuler:
         alerts_file = tmp_path / "alerts.yaml"
         alerts_file.write_text("groups: []")
 
-        result = _push_to_mimir_ruler(tmp_path, "test-service")
+        result = _push_to_mimir_ruler(tmp_path, "test-service", ["alerts.yaml"])
 
         # A requested push with nowhere to go did not happen (opensrm-env3).
         assert result == 1
@@ -685,11 +685,11 @@ class TestPushToMimirRuler:
 
         # Mock asyncio.run
         with patch("asyncio.run", return_value=mock_result):
-            result = _push_to_mimir_ruler(tmp_path, "test-service")
+            result = _push_to_mimir_ruler(tmp_path, "test-service", ["alerts.yaml"])
 
         assert result == 0
         captured = capsys.readouterr()
-        assert "Pushed 2 rule group(s)" in captured.out
+        assert "pushed 2 rule group(s)" in captured.out
 
     @patch("nthlayer_generate.providers.mimir.MimirRulerProvider")
     def test_push_failure(self, mock_provider_class, tmp_path, monkeypatch, capsys):
@@ -710,7 +710,7 @@ class TestPushToMimirRuler:
         alerts_file.write_text("groups: []")
 
         with patch("asyncio.run", return_value=mock_result):
-            result = _push_to_mimir_ruler(tmp_path, "test-service")
+            result = _push_to_mimir_ruler(tmp_path, "test-service", ["alerts.yaml"])
 
         assert result == 1
         captured = capsys.readouterr()
@@ -730,7 +730,7 @@ class TestPushToMimirRuler:
         alerts_file.write_text("groups: []")
 
         with patch("asyncio.run", side_effect=MimirRulerError("Connection refused")):
-            result = _push_to_mimir_ruler(tmp_path, "test-service")
+            result = _push_to_mimir_ruler(tmp_path, "test-service", ["alerts.yaml"])
 
         assert result == 1
         captured = capsys.readouterr()
@@ -756,7 +756,7 @@ class TestPushToMimirRuler:
         alerts_file.write_text("groups: []")
 
         with patch("asyncio.run", return_value=mock_result):
-            result = _push_to_mimir_ruler(tmp_path, "test-service")
+            result = _push_to_mimir_ruler(tmp_path, "test-service", ["alerts.yaml"])
 
         assert result == 0
         # Verify provider was created with auth options

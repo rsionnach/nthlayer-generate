@@ -318,9 +318,17 @@ def test_a_stale_alerts_file_is_not_pushed_or_linted(
 
     code = apply_command(str(API_MINIMAL), output_dir=str(tmp_path), **{flag: True})
 
-    assert code == 1
-    assert _RecordingRuler.pushes == []
     assert linted == []
+    if flag == "lint":
+        assert code == 1
+        assert _RecordingRuler.pushes == []
+    else:
+        # This run's recording rules are pushed (opensrm-pm33); the stale
+        # alerts.yaml is not.
+        assert code == 0
+        assert _RecordingRuler.pushes == [
+            (tmp_path / "recording-rules.yaml").read_text(encoding="utf-8")
+        ]
 
 
 def test_an_invalid_prometheus_url_is_a_discovery_error() -> None:

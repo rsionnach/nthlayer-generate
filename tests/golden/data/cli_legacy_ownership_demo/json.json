@@ -51,7 +51,7 @@
       {
         "confidence": 0.75,
         "metadata": {
-          "label": "team=payments",
+          "attribute": "team=payments",
           "namespace": "default"
         },
         "owner": "payments",

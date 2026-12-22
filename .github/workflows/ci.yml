@@ -48,6 +48,17 @@ jobs:
       - name: Install dependencies
         run: uv sync --no-sources --extra dev
 
+      # Required CI tests the nthlayer-common this package DECLARES, its
+      # floor, not what the lock or PyPI resolves (opensrm-nzs2.6; decision:
+      # nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md).
+      # A floor that is not on PyPI fails here. UV_NO_SYNC keeps the later
+      # `uv run` steps from syncing the lock's version back in.
+      - name: Pin nthlayer-common to the declared floor
+        run: |
+          floor="$(uv run --with packaging python scripts/common_floor.py)"
+          uv pip install "nthlayer-common==${floor}"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+
       - name: Run linting
         run: uv run ruff check src/ tests/
 
@@ -120,6 +131,17 @@ jobs:
 
       - name: Install NthLayer
         run: uv sync --no-sources
+
+      # Required CI tests the nthlayer-common this package DECLARES, its
+      # floor, not what the lock or PyPI resolves (opensrm-nzs2.6; decision:
+      # nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md).
+      # A floor that is not on PyPI fails here. UV_NO_SYNC keeps the later
+      # `uv run` steps from syncing the lock's version back in.
+      - name: Pin nthlayer-common to the declared floor
+        run: |
+          floor="$(uv run --with packaging python scripts/common_floor.py)"
+          uv pip install "nthlayer-common==${floor}"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
 
       - name: Validate example service specs
         run: |

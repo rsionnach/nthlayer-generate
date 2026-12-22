@@ -133,9 +133,14 @@ See `docs/golden-principles.md` for the full list with rationale.
 
     Note this repo resolves differently from its siblings:
     `.github/workflows/ci.yml` sets `UV_NO_SOURCES: "1"`, so CI takes
-    nthlayer-common from PyPI rather than checking out the sibling. The floor
-    guard therefore reddens on a common RELEASE here, and on a sibling checkout
-    advancing locally [opensrm-z7gn].
+    nthlayer-common from PyPI rather than checking out the sibling, and the
+    required jobs then install exactly the declared floor
+    (`scripts/common_floor.py`), so a common release no longer turns CI red;
+    the guard still reddens locally when the sibling checkout advances
+    [opensrm-z7gn, opensrm-nzs2.6]. The non-required, scheduled
+    `common-canary.yml` runs the suite against common's main, and a red
+    canary is a bead or a floor bump, not a red `main` (decision:
+    `nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md`).
 
     A commit that only raises the floor (and relocks) is typed `chore(deps):`,
     not `fix:`. `chore` is hidden in `release-please-config.json`, so the bump

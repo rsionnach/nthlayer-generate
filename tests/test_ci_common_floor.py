@@ -17,6 +17,7 @@ canary-alerting-and-floor-script.md.
 from __future__ import annotations
 
 import ast
+import shlex
 from pathlib import Path
 
 import pytest
@@ -83,11 +84,29 @@ def test_the_canary_keeps_sources_on_and_checks_what_ci_checks() -> None:
     assert _no_sources_anywhere(canary) == []
     (job,) = canary["jobs"].values()
     runs = [_runs(s) for s in job["steps"]]
-    assert any("mv nthlayer-common ../nthlayer-common" in r for r in runs)
-    assert any("mv opensrm-spec ../opensrm" in r for r in runs)
-    assert any("uv sync" in r for r in runs)
+    place = next(i for i, r in enumerate(runs) if "mv nthlayer-common ../nthlayer-common" in r)
+    assert "mv opensrm-spec ../opensrm" in runs[place]
+    sync = next(i for i, r in enumerate(runs) if "uv sync" in r)
+    assert place < sync  # [tool.uv.sources] must resolve when uv syncs
     assert any("mypy src/" in r for r in runs)
     assert any("install_promtool.py" in r for r in runs)
+
+
+def test_the_canary_runs_the_whole_suite_but_the_floor_guard() -> None:
+    """The canary says "the suite passes on common main": it must run all of it.
+
+    The same selection as ci.yml's test job (tests/, integration excluded),
+    less the one guard that fails by design against main.
+    """
+    (job,) = _workflow(CANARY)["jobs"].values()
+    (run,) = [_runs(s) for s in job["steps"] if "pytest" in _runs(s)]
+    argv = shlex.split(run)
+    args = argv[argv.index("pytest") + 1 :]
+    targets = [a for a in args if not a.startswith("-")]
+    options = [a for a in args if a.startswith("-")]
+    assert targets == ["tests/", FLOOR_GUARD]
+    assert args[args.index(FLOOR_GUARD) - 1] == "--deselect"
+    assert sorted(options) == ["--deselect", "--ignore=tests/integration/", "--tb=short"]
 
 
 def test_the_floor_guard_still_exists_under_the_id_the_canary_deselects() -> None:

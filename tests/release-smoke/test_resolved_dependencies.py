@@ -15,8 +15,8 @@ rule.
 
 An expected-floor constant here would close the gap and was rejected: it would
 need updating on every nthlayer-common release, going stale between them, to
-cover a case the local guard already catches in CI — where ci.yml sets
-UV_NO_SOURCES, so that guard runs against a registry-resolved install.
+cover a case the local guard already catches in CI — where ci.yml checks the
+sibling out at the floor's tag, so that guard runs against exactly the floor.
 
 Reads installed metadata rather than pyproject.toml because that metadata is
 what consumers actually get — true in both environments. Its sibling

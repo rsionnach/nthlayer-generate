@@ -85,9 +85,12 @@ def _siblings() -> dict[str, Requirement]:
     }
 
 
-# Evaluated at collection time. If it is ever empty the parametrised tests below
-# skip rather than fail, which test_at_least_one_sibling_is_guarded prevents.
+# Evaluated at collection time. An empty roster would make every parametrised
+# test below skip rather than fail; this module-scope assert fails collection
+# instead (r5_provenance_checks' guard rule), and
+# test_at_least_one_sibling_is_guarded keeps the same rule visible as a test.
 SIBLINGS = sorted(_siblings())
+assert SIBLINGS, "no ecosystem sibling found in project.dependencies"
 
 
 def test_at_least_one_sibling_is_guarded():
@@ -158,20 +161,15 @@ def test_declared_floor_is_the_version_under_test(name):
     relax it to a major-or-minor comparison: `>=2.1.0` while 2.1.2 is tested is
     the same hole as `>=1.5.0`, one coordinate smaller.
 
-    When this goes red differs between here and CI, and this repo is the
-    unusual one. `.github/workflows/ci.yml` sets `UV_NO_SOURCES: "1"` and runs
-    `uv sync --no-sources`, so CI resolves nthlayer-common from PyPI rather than
-    checking out the sibling — the other members of the ecosystem check the
-    sibling out at its floating main instead. Consequences:
-
-      locally  red when the sibling CHECKOUT advances past the declared floor
-      in CI    red when a new nthlayer-common is PUBLISHED to PyPI
-
-    so a release, not a commit, is the trigger here. That also means CI already
-    exercises the published range, which is why the companion guard in
-    tests/release-smoke/ matters less in this repo than in the others — it is kept for
-    symmetry and because the release container is still the only place the
-    BUILT artifact's own metadata is what resolves.
+    When this goes red: locally, when the sibling CHECKOUT advances past the
+    declared floor. In CI it holds by construction: `.github/workflows/ci.yml`
+    checks nthlayer-common out at the floor's tag (scripts/common_floor_tag.py,
+    opensrm-nzs2.6), so it goes red only if a workflow edit stops doing that,
+    and tests/test_common_floor_tag.py and tests/test_ci_common_floor.py catch
+    that edit before it merges. The scheduled common-main-canary.yml runs
+    everything but this test against common's main. The companion guard in
+    tests/release-smoke/ is kept because the release container is still the
+    only place the BUILT artifact's own metadata is what resolves.
     """
     specifier = _siblings()[name].specifier
     installed = version(name)

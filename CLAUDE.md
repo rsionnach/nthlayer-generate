@@ -24,8 +24,8 @@ roadmap + conventions).
 Short form for quick reference:
 
 - Local dev install: `uv sync --extra dev`.
-- CI install (resolves nthlayer-common from PyPI):
-  `uv sync --no-sources --extra dev`.
+- CI install: `uv sync --extra dev`, with nthlayer-common checked out
+  beside the repo at its floor tag (`scripts/common_floor_tag.py`).
 - Tests: `make test`. Smoke: `make smoke` (CLI smoke, ~40s offline).
   Smoke + Synology: `make smoke-full`.
 - Lint: `make lint` + `./scripts/lint/run-all.sh` (custom
@@ -131,11 +131,16 @@ See `docs/golden-principles.md` for the full list with rationale.
     metadata in the release container. Do not derive the expected major from
     the declared range — that makes the test agree with a wrong range.
 
-    Note this repo resolves differently from its siblings:
-    `.github/workflows/ci.yml` sets `UV_NO_SOURCES: "1"`, so CI takes
-    nthlayer-common from PyPI rather than checking out the sibling. The floor
-    guard therefore reddens on a common RELEASE here, and on a sibling checkout
-    advancing locally [opensrm-z7gn].
+    CI checks nthlayer-common out at the tag the floor declares
+    (`scripts/common_floor_tag.py`, a verbatim copy of core's) as the
+    `../nthlayer-common` sibling, so a common release no longer turns CI red;
+    the guard still reddens locally when the sibling checkout advances. This
+    repo used to set `UV_NO_SOURCES` and take common from PyPI; it now matches
+    core [opensrm-z7gn, opensrm-nzs2.6]. The non-required, scheduled
+    `common-main-canary.yml` runs the suite against common's main, and a red
+    canary is a bead or a floor bump, not a red `main` (decisions:
+    `nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md`,
+    `canary-alerting-and-floor-script.md`).
 
     A commit that only raises the floor (and relocks) is typed `chore(deps):`,
     not `fix:`. `chore` is hidden in `release-please-config.json`, so the bump

@@ -33,9 +33,10 @@ dependencies = [
     # nthlayer-common/docs/upgrading-3.0.md.
     #
     # WHY A FLOOR AND CEILING ARE DECLARED AT ALL — standing policy, applies to
-    # whatever the current bound happens to be. CI resolves this from PyPI via
-    # `uv sync --no-sources`, so an unsatisfiable floor fails at resolution with
-    # a clear message instead of at import with a confusing ImportError. The
+    # whatever the current bound happens to be. CI checks nthlayer-common out at
+    # the floor's tag (scripts/common_floor_tag.py), so a floor with no release
+    # fails at checkout with a clear message instead of at import with a
+    # confusing ImportError. The
     # floor is the version this repo is built and tested against, NOT the oldest
     # one that happens to import. The ceiling is mandatory — without one, every
     # future major is declared compatible untested, and this package becomes the

@@ -44,7 +44,8 @@ def run_nthlayer(*args: str, timeout: int = 30) -> CLIResult:
 
     ``--frozen``: without it uv re-locks when a path-source sibling's
     requirements have moved, rewriting the tracked uv.lock mid-test. uv
-    refuses it beside ``--no-sources``, which CI sets (UV_NO_SOURCES), and
+    refuses it beside ``--no-sources``, so a run with UV_NO_SOURCES set (a
+    local opt-in; CI keeps sources on since opensrm-nzs2.6) drops it, and
     with no path sources there is nothing to re-lock against.
     """
     no_sources = os.environ.get("UV_NO_SOURCES", "").strip().lower() in {"1", "true", "yes", "on"}

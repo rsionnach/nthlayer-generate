@@ -22,7 +22,8 @@ PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 NAME = "nthlayer-common"
 
 
-def declared_floor(pyproject: Path = PYPROJECT) -> str:
+def declared_floor(pyproject: Path | None = None) -> str:
+    pyproject = pyproject or PYPROJECT
     deps = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["dependencies"]
     reqs = [r for r in map(Requirement, deps) if canonicalize_name(r.name) == NAME]
     if len(reqs) != 1:

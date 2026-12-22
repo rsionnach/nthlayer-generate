@@ -147,16 +147,12 @@ def test_a_collapsed_row_counts_the_panels_inside_it() -> None:
 def test_a_load_error_is_listed_under_the_errors_heading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The spec's tier enum is critical/standard/low (schema.json); "bogus" is
-    # not one, and common refuses it at load.
-    manifest = tmp_path / "checkout-api.yaml"
-    manifest.write_text(
-        API.read_text(encoding="utf-8").replace("tier: critical", "tier: bogus"), encoding="utf-8"
-    )
+    # A load error the spec defines: ai-gate.yaml's $ref leaves the default
+    # load root, the manifest's directory (AUTHORING 4.3).
     printed: list[str] = []
     monkeypatch.setattr(apply_module.console, "print", lambda *a, **k: printed.extend(map(str, a)))
 
-    assert apply_command(str(manifest), output_dir=str(tmp_path / "out")) == 1
+    assert apply_command(str(AI_GATE), output_dir=str(tmp_path / "out")) == 1
 
     headings = [line for line in printed if line.endswith(":[/red]") or line.endswith(":[/yellow]")]
     assert headings == [f"[red]{ERRORS_HEADING}[/red]"]
@@ -247,11 +243,12 @@ def test_plan_suggests_an_apply_with_the_same_load_root(monkeypatch: pytest.Monk
     assert _quiet(apply_command, str(AI_GATE), dry_run=True, ref_root=hints[0][-1]) == 0
 
 
+@pytest.mark.parametrize("blank", ["", "  "])
 @pytest.mark.parametrize("command", ["validate", "plan", "apply"])
-def test_the_cli_refuses_a_blank_ref_root(command: str) -> None:
+def test_the_cli_refuses_a_blank_ref_root(command: str, blank: str) -> None:
     """An unset variable (--ref-root "") is a usage error, not the cwd."""
     with pytest.raises(SystemExit) as exit_info, contextlib.redirect_stderr(io.StringIO()):
-        build_parser().parse_args([command, str(AI_GATE), "--ref-root", ""])
+        build_parser().parse_args([command, str(AI_GATE), "--ref-root", blank])
     assert exit_info.value.code == 2
 
 

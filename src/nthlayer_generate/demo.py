@@ -743,7 +743,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="Print dashboard JSON without writing file"
     )
     dashboard_parser.add_argument(
-        "--full", action="store_true", help="Include all template panels (default: overview only)"
+        # No effect: every dashboard already has all template panels. Accepted,
+        # hidden and warned about so existing scripts keep running
+        # (opensrm-l0xo, as apply --force in opensrm-6sz0).
+        "--full",
+        action="store_true",
+        help=argparse.SUPPRESS,
     )
     dashboard_parser.add_argument(
         "--prometheus-url",

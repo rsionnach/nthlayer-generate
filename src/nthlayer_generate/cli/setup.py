@@ -707,7 +707,7 @@ def _print_next_steps() -> None:
     console.print("[bold]Next steps:[/bold]")
     console.print("  [cyan]1.[/cyan] nthlayer plan services/<service>.yaml")
     console.print("  [cyan]2.[/cyan] nthlayer apply services/<service>.yaml")
-    console.print("  [cyan]3.[/cyan] nthlayer portfolio")
+    console.print("  [cyan]3.[/cyan] nthlayer slo collect <service> --file services/<service>.yaml")
     console.print()
     console.print("[bold]Useful commands:[/bold]")
     console.print("  nthlayer config show    [muted]# View current configuration[/muted]")

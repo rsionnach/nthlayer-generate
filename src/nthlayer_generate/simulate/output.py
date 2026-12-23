@@ -12,13 +12,20 @@ from nthlayer_generate.simulate.models import SimulationResult
 def _percent(fraction: float) -> str:
     """A target as a percentage with the digits it needs: 0.9995 is 99.95,
     not 100.0 (opensrm-pjs8)."""
-    return f"{fraction * 100:.3f}".rstrip("0").rstrip(".")
+    return f"{fraction * 100:.6f}".rstrip("0").rstrip(".")
 
 
 def _budget_left(fraction: float) -> str:
-    """Remaining error budget for display; below zero the budget is overspent."""
-    text = f"{fraction:.0%}"
-    return f"{text} (overspent)" if fraction < 0 else text
+    """Remaining error budget for display; below zero the budget is overspent.
+
+    The engine clamps a run's remaining budget at -1 (spent twice over), so
+    -100% reads as at least that; an overspend under 1% still shows as -1%.
+    """
+    if fraction >= 0:
+        return f"{fraction:.0%}"
+    if fraction <= -1:
+        return "-100% or more (overspent)"
+    return f"{min(fraction, -0.01):.0%} (overspent)"
 
 
 def print_simulation_table(result: SimulationResult) -> None:

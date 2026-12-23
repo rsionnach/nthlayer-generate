@@ -83,11 +83,12 @@ def test_simulate_cli_passes_the_manifest_on_the_command_line(
 
 
 def test_target_percent_keeps_its_digits() -> None:
-    assert [_percent(t) for t in (0.9995, 0.999, 0.99, 0.99995)] == [
+    assert [_percent(t) for t in (0.9995, 0.999, 0.99, 0.99995, 0.999999)] == [
         "99.95",
         "99.9",
         "99",
         "99.995",
+        "99.9999",
     ]
 
 
@@ -95,6 +96,39 @@ def test_budget_left_marks_an_overspent_budget() -> None:
     assert _budget_left(0.28) == "28%"
     assert _budget_left(-0.5).endswith("(overspent)")
     assert not _budget_left(0.0).endswith("(overspent)")
+    assert _budget_left(-0.004).startswith("-1%")
+    assert _budget_left(-1.0).startswith("-100% or more")
+
+
+def test_a_same_named_manifest_in_the_directory_does_not_replace_the_target(
+    ai_gate: Path, tmp_path: Path
+) -> None:
+    """The named manifest's SLA is simulated, not a directory copy's."""
+    named = load_manifest(ai_gate)
+    others = tmp_path / "others"
+    others.mkdir()
+    data = yaml.safe_load(ai_gate.read_text(encoding="utf-8"))
+    data["spec"]["slo"][0]["spec"]["objectives"][0]["target"] = 0.9
+    for sub in ("judgment-slos", "slos", "judgment-thresholds"):
+        if (tmp_path / sub).is_dir():
+            shutil.copytree(tmp_path / sub, others / sub)
+    (others / "copy.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    assert load_manifest(others / "copy.yaml").name == named.name
+
+    seen = []
+    real = simulate_cli.run_simulation
+
+    def spy(**kwargs):
+        seen.append([s for s in kwargs["services"] if s.name == named.name])
+        return real(**kwargs)
+
+    with patch.object(simulate_cli, "run_simulation", side_effect=spy):
+        simulate_cli.simulate_command(
+            str(ai_gate), manifests_dir=str(others), num_runs=10, seed=1, output_format="json"
+        )
+
+    (models,) = seen
+    assert len(models) == 1 and models[0].availability_target > 0.9
 
 
 # recommend-metrics -----------------------------------------------------------
@@ -181,6 +215,18 @@ def test_config_set_secret_stores_the_value_and_keeps_its_path(tmp_path: Path) -
     resolver.set_secret.assert_called_once_with("grafana/prod/api_key", "s3cr3t-value")
     saved = yaml.safe_load((tmp_path / ".nthlayer" / "config.yaml").read_text(encoding="utf-8"))
     assert saved["grafana"]["profiles"]["prod"]["api_key_secret"] == "grafana/prod/api_key"
+
+
+def test_config_set_secret_refuses_an_empty_secret(tmp_path: Path) -> None:
+    resolver = MagicMock()
+    with (
+        patch.object(Path, "home", return_value=tmp_path),
+        patch("nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver),
+        patch("nthlayer_generate.config.cli.getpass.getpass", return_value=""),
+    ):
+        assert config_set_command("alerting.pagerduty.api_key", None, secret=True) == 1
+    resolver.set_secret.assert_not_called()
+    assert not (tmp_path / ".nthlayer" / "config.yaml").exists()
 
 
 def test_config_set_secret_refuses_a_key_that_holds_no_secret(tmp_path: Path) -> None:

@@ -320,6 +320,9 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
             return 1
         if value is None:
             value = getpass.getpass(f"Enter value for {key}: ")
+        if not value:
+            print(f"No value given for the secret {key}; nothing was stored")
+            return 1
 
     # strict: falling back to the defaults for a file that could not be read
     # would save the defaults over it
@@ -335,6 +338,7 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
         # stored (warn, go on); any other filesystem failure is reported, and
         # the configuration is left unchanged.
         try:
+            # value is non-empty here: an empty one was refused above
             stored = get_secret_resolver().set_secret(secret_path, value or "")
         except SecretModeError as e:
             print(

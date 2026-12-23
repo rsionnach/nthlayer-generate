@@ -76,7 +76,10 @@ def simulate_command(
     # Load additional manifests from directory
     if manifests_dir:
         dir_manifests = _load_manifests_from_dir(manifests_dir, exclude=manifest_file)
-        manifests.extend(dir_manifests)
+        # A directory manifest with the target's name is another copy of the
+        # target (or the same file by another path): the named one wins, or its
+        # SLA was replaced by the copy's (opensrm-gxgo edge-cases).
+        manifests.extend(m for m in dir_manifests if m.name != target)
 
     # Build simulation models
     try:

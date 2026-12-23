@@ -238,15 +238,23 @@ class TestConfigSetCommand:
         monkeypatch.chdir(tmp_path)
         config = IntegrationConfig.default()
 
+        resolver = MagicMock()
+        resolver.set_secret.return_value = True
         with patch("nthlayer_generate.config.cli.load_config", return_value=config):
             with patch("nthlayer_generate.config.cli.save_config"):
-                with patch("nthlayer_generate.config.cli.getpass.getpass", return_value="secret-value"):
-                    result = config_set_command(
-                        "grafana.profiles.default.api_key", None, secret=True
-                    )
+                with patch("nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver):
+                    with patch(
+                        "nthlayer_generate.config.cli.getpass.getpass", return_value="secret-value"
+                    ):
+                        result = config_set_command(
+                            "grafana.profiles.default.api_key", None, secret=True
+                        )
 
         assert result == 0
-        assert config.grafana.profiles["default"].api_key_secret == "secret-value"
+        # the prompted value is stored as a secret; the profile keeps its path
+        # (opensrm-pjs8: the secret itself was saved as the path)
+        resolver.set_secret.assert_called_once_with("grafana/default/api_key", "secret-value")
+        assert config.grafana.profiles["default"].api_key_secret == "grafana/default/api_key"
 
 
 class TestSetPrometheusConfig:

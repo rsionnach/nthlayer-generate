@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml as yaml_mod
+from nthlayer_common.manifest import SourceFormat, load_manifest
 from service_name_cases import SERVICE_NAME_CASES
 
 from nthlayer_generate.cli.setup import (
@@ -700,9 +701,9 @@ class TestCreateFirstService:
                 # Verify file was created
                 service_file = Path(tmpdir) / "services" / "my-service.yaml"
                 assert service_file.exists()
-                content = service_file.read_text()
-                assert "name: my-service" in content
-                assert "team: platform" in content
+                manifest = load_manifest(service_file)
+                assert manifest.source_format == SourceFormat.OPENSRM_V2
+                assert (manifest.name, manifest.team) == ("my-service", "platform")
             finally:
                 os.chdir(original_dir)
 
@@ -1185,18 +1186,15 @@ class TestTeamIsGatedAtTheWizardBoundary:
         result = validate_service_file(written)
         assert result.valid, result.errors
 
-    def test_a_colon_in_team_is_accepted_not_rejected(self, tmp_path, monkeypatch):
-        """A colon is ordinary in a team name; quoting handles it.
-
-        The gate rejects control characters only. Rejecting a colon would be
-        the overcorrection opensrm-t4rd warned about.
-        """
-
-        written = self._run_wizard(tmp_path, monkeypatch, "payment-api", "Platform: Core")
-
-        assert written.exists()
-        loaded = yaml_mod.safe_load(written.read_text(encoding="utf-8"))
-        assert loaded["service"]["team"] == "Platform: Core"
+    @pytest.mark.parametrize("team", ["Platform: Core", "caf\u00e9", "~ops", "ops "])
+    def test_a_team_that_cannot_be_an_owner_ref_writes_no_manifest(
+        self, team, tmp_path, monkeypatch
+    ):
+        """Since opensrm-uoue the team becomes the v2 owner group:default/<team>,
+        whose name part is [A-Za-z0-9][A-Za-z0-9._-]* (spec/v2 schema.json
+        EntityRef), as in init (opensrm-hzc3). A colon was accepted before."""
+        written = self._run_wizard(tmp_path, monkeypatch, "payment-api", team)
+        assert not written.exists()
 
 
 class TestWizardNameIsNotImplicitlyRetyped:
@@ -1496,7 +1494,7 @@ class TestWizardOverwriteBranch:
 
         after = second.read_text(encoding="utf-8")
         assert after != before, "the overwrite was accepted but nothing changed"
-        assert yaml_mod.safe_load(after)["service"]["team"] == "other-team"
+        assert load_manifest(second).team == "other-team"
 
     def test_a_refused_overwrite_preserves_the_manifest(self, tmp_path, monkeypatch):
         first = TestTeamIsGatedAtTheWizardBoundary._drive(
@@ -1793,3 +1791,95 @@ class TestWizardExitCodeIsHonest:
 
         assert rc == 1, "a failed service creation still exited 0"
         assert not next_steps.called, "'Setup Complete!' next-steps were printed after a failure"
+
+
+class TestWizardWritesV2:
+    """setup writes an opensrm.nthlayer.io/v2 manifest (opensrm-uoue)."""
+
+    def _written(self, tmp_path, monkeypatch, tier_choice="standard"):
+        monkeypatch.chdir(tmp_path)
+        tier = next(c for c in TIER_CHOICES if c.startswith(tier_choice))
+        with (
+            patch("nthlayer_generate.cli.setup._prompt", side_effect=["payment-api", "payments"]),
+            patch(
+                "nthlayer_generate.cli.setup.select",
+                side_effect=["api - HTTP/REST API service", tier],
+            ),
+            patch("nthlayer_generate.cli.setup._confirm", return_value=False),
+        ):
+            assert _create_first_service() == 0
+        return tmp_path / "services" / "payment-api.yaml"
+
+    def test_the_manifest_loads_as_v2_with_its_tier_and_owner(self, tmp_path, monkeypatch):
+        manifest = load_manifest(self._written(tmp_path, monkeypatch, "critical"))
+        assert manifest.source_format == SourceFormat.OPENSRM_V2
+        assert (manifest.name, manifest.team, manifest.tier, manifest.type) == (
+            "payment-api",
+            "payments",
+            "critical",
+            "api",
+        )
+
+    def test_availability_keeps_its_good_and_total_queries(self, tmp_path, monkeypatch):
+        """A good/total pair, so the SLO keeps an error budget in v2: a single
+        precomputed ratio gets none (opensrm-kr8h)."""
+        slos = {s.name: s for s in load_manifest(self._written(tmp_path, monkeypatch)).slos}
+        availability = slos["availability"]
+        assert availability.good_query == (
+            'sum(rate(http_requests_total{service="payment-api",status!~"5.."}[5m]))'
+        )
+        assert (
+            availability.total_query == 'sum(rate(http_requests_total{service="payment-api"}[5m]))'
+        )
+
+    @pytest.mark.parametrize(
+        ("tier_choice", "index"), [("critical", 1), ("standard", 2), ("low", 3)]
+    )
+    def test_the_latency_slo_keeps_its_objective_and_the_tiers_bound(
+        self, tier_choice, index, tmp_path, monkeypatch
+    ):
+        slos = {
+            s.name: s for s in load_manifest(self._written(tmp_path, monkeypatch, tier_choice)).slos
+        }
+        latency = slos["latency-p99"]
+        expected = TIER_CONFIGS_BY_INDEX[index]["latency_ms"]
+        assert (latency.slo_type, latency.target, latency.threshold_ms) == (
+            "latency",
+            99.0,
+            expected,
+        )
+
+    def test_what_v2_cannot_carry_is_in_the_header_and_no_temp_file_is_left(
+        self, tmp_path, monkeypatch
+    ):
+        written = self._written(tmp_path, monkeypatch)
+        header = [
+            line
+            for line in written.read_text(encoding="utf-8").splitlines()
+            if line.startswith("#")
+        ]
+        assert (
+            "# Not carried into v2: the PagerDuty resource (v2 has no on-call integration field)"
+            in header
+        )
+        leftovers = [
+            p.name for p in (tmp_path / "services").iterdir() if p.name != "payment-api.yaml"
+        ]
+        assert leftovers == []
+
+    def test_a_conversion_failure_writes_nothing(self, tmp_path, monkeypatch):
+        with patch(
+            "nthlayer_generate.cli.setup.legacy_text_to_v2", side_effect=ValueError("no v2")
+        ):
+            monkeypatch.chdir(tmp_path)
+            with (
+                patch(
+                    "nthlayer_generate.cli.setup._prompt", side_effect=["payment-api", "payments"]
+                ),
+                patch(
+                    "nthlayer_generate.cli.setup.select",
+                    side_effect=["api - HTTP/REST API service", TIER_CHOICES[1]],
+                ),
+            ):
+                assert _create_first_service() == 1
+        assert not (tmp_path / "services" / "payment-api.yaml").exists()

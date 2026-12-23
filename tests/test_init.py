@@ -26,9 +26,9 @@ from nthlayer_generate.cli.init import (
     _generate_service_yaml,
     _generate_service_yaml_v2,
     _is_valid_service_name,
-    _legacy_to_v2_manifest,
-    _render_v2,
     init_command,
+    legacy_text_to_v2,
+    render_v2_manifest,
 )
 from nthlayer_generate.specs.names import is_valid_service_name
 from nthlayer_generate.specs.template_loader import TemplateFieldError, TemplateLoader
@@ -1985,7 +1985,7 @@ class TestV2Output:
             "nthlayer_generate.cli.init.load_manifest", side_effect=ManifestLoadError("refused")
         ):
             with pytest.raises(ManifestLoadError):
-                _legacy_to_v2_manifest(content, tmp_path)
+                legacy_text_to_v2(content, tmp_path)
         assert self._leftovers(tmp_path) == []
 
     def test_a_conversion_init_cannot_make_writes_nothing(self, tmp_path, monkeypatch):
@@ -1996,11 +1996,11 @@ class TestV2Output:
         assert self._leftovers(tmp_path) == []
 
     def test_a_line_break_in_a_header_item_cannot_end_the_comment(self, tmp_path):
-        migration = _legacy_to_v2_manifest(
+        migration = legacy_text_to_v2(
             _generate_service_yaml_v2("svc", "ops", "standard", "api", []), tmp_path
         )
         hostile = migration._replace(lost=["one\nspec: {}\n  two"], notes=["three\r\nmetadata: {}"])
-        rendered = _render_v2("svc", hostile)
+        rendered = render_v2_manifest("svc", hostile)
         assert yaml.safe_load(rendered) == migration.document
         path = tmp_path / "svc.yaml"
         path.write_text(rendered, encoding="utf-8")

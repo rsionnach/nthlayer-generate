@@ -232,11 +232,11 @@ def init_command(
         service_name, team, tier, service_type, dependencies, template_obj
     )
     try:
-        migration = _legacy_to_v2_manifest(legacy_content, service_file.parent)
+        migration = legacy_text_to_v2(legacy_content, service_file.parent)
     except (ManifestLoadError, ValueError, OSError) as e:
         error(f"Could not build the v2 manifest: {e}")
         return 1
-    service_content = _render_v2(service_name, migration)
+    service_content = render_v2_manifest(service_name, migration)
 
     # Mode "x" makes create-or-fail one atomic step (opensrm-may6). The
     # `exists()` guard above is only the early, friendly path: a file that
@@ -327,7 +327,7 @@ def init_command(
     return 0
 
 
-def _legacy_to_v2_manifest(legacy_content: str, directory: Path) -> V2Migration:
+def legacy_text_to_v2(legacy_content: str, directory: Path) -> V2Migration:
     """Load *legacy_content* as common's legacy loader would load it from
     *directory*, then convert it to v2.
 
@@ -353,7 +353,7 @@ def _comment_line(*parts: str) -> str:
     return "# " + " ".join(" ".join(part.split()) for part in parts)
 
 
-def _render_v2(service_name: str, migration: V2Migration) -> str:
+def render_v2_manifest(service_name: str, migration: V2Migration) -> str:
     """The manifest file: a header, then the v2 document.
 
     What v2 cannot carry from the composed service (a template's

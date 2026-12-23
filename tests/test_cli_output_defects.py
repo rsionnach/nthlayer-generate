@@ -21,10 +21,15 @@ import nthlayer_generate.cli.recommend_metrics as recommend_metrics
 import nthlayer_generate.cli.simulate as simulate_cli
 from nthlayer_generate.cli.alerts import alerts_show_command
 from nthlayer_generate.cli.slo import _indicator_label, slo_list_command
-from nthlayer_generate.config.cli import config_set_command
+from nthlayer_generate.config.cli import _resolve_set_key, config_set_command
 from nthlayer_generate.demo import build_parser
+from nthlayer_generate.simulate import output as simulate_output
 from nthlayer_generate.simulate.engine import run_simulation
-from nthlayer_generate.simulate.models import DependencyModel, ServiceFailureModel
+from nthlayer_generate.simulate.models import (
+    DependencyModel,
+    PercentileResult,
+    ServiceFailureModel,
+)
 from nthlayer_generate.simulate.output import _budget_left, _percent
 from nthlayer_generate.slos.pipeline import AlertPipeline
 
@@ -80,6 +85,60 @@ def test_simulate_cli_passes_the_manifest_on_the_command_line(
         )
 
     assert seen == [load_manifest(ai_gate).name]
+
+
+def test_simulate_unknown_target_falls_back_to_the_most_downstream() -> None:
+    upstream = ServiceFailureModel("db", 0.9995, mtbf_hours=500.0, mttr_hours=1.0)
+    downstream = ServiceFailureModel("api", 0.99, mtbf_hours=200.0, mttr_hours=1.0)
+    deps = [DependencyModel(from_service="api", to_service="db", critical=True)]
+    result = run_simulation([upstream, downstream], deps, num_runs=10, seed=1, target="nope")
+    assert result.target_service == "api"
+
+
+def test_what_if_runs_simulate_the_named_manifest_too(ai_gate: Path, tmp_path: Path) -> None:
+    assert API_FULL_V2.is_file()
+    others = tmp_path / "others"
+    others.mkdir()
+    shutil.copy(API_FULL_V2, others / "payment-api.yaml")
+    targets: list[str | None] = []
+    real = simulate_cli.run_simulation
+
+    def spy(**kwargs):
+        targets.append(kwargs.get("target"))
+        return real(**kwargs)
+
+    with patch.object(simulate_cli, "run_simulation", side_effect=spy):
+        simulate_cli.simulate_command(
+            str(ai_gate),
+            manifests_dir=str(others),
+            num_runs=10,
+            seed=1,
+            what_if=[f"redundant:{load_manifest(API_FULL_V2).name}"],
+            output_format="json",
+        )
+
+    assert len(targets) == 2 and set(targets) == {load_manifest(ai_gate).name}
+
+
+def test_the_table_prints_the_target_and_forecast_it_was_given() -> None:
+    """print_simulation_table, through a console that records each print."""
+    svc = ServiceFailureModel("api", 0.99995, mtbf_hours=500.0, mttr_hours=1.0)
+    result = run_simulation([svc], [], num_runs=10, seed=1)
+    result.error_budget_forecast = PercentileResult(p50=0.28, p75=0.5, p95=0.9)
+    printed: list[object] = []
+    recorder = MagicMock()
+    recorder.print.side_effect = lambda *args, **kw: printed.extend(args)
+
+    with patch.object(simulate_output, "console", recorder):
+        simulate_output.print_simulation_table(result)
+
+    lines = [p for p in printed if isinstance(p, str)]
+    assert any(line.endswith("99.995% availability") for line in lines)
+    assert any(line.endswith(f"Median run:             {_budget_left(0.28)}") for line in lines)
+    assert any(line.endswith(f"{_budget_left(0.5)} / {_budget_left(0.9)}") for line in lines)
+    (table,) = [p for p in printed if hasattr(p, "columns")]
+    target_column = next(c for c in table.columns if c.header == "Target")
+    assert list(target_column._cells) == ["99.995%"]
 
 
 def test_target_percent_keeps_its_digits() -> None:
@@ -147,9 +206,26 @@ def test_recommend_metrics_machine_output_is_the_whole_stdout(
 
 def test_show_code_without_check_does_not_report_metrics_present() -> None:
     assert API_FULL_V2.is_file()
-    with patch.object(recommend_metrics, "success") as success:
+    shown: list[str] = []
+    real = recommend_metrics._generate_python_snippet
+
+    def spy(defn):
+        shown.append(defn.name)
+        return real(defn)
+
+    with (
+        patch.object(recommend_metrics, "success") as success,
+        patch.object(recommend_metrics, "_generate_python_snippet", side_effect=spy),
+    ):
         recommend_metrics.recommend_metrics_command(str(API_FULL_V2), show_code=True)
     assert success.call_count == 0
+    # the required metrics' examples, at most three (unchecked: none known present)
+    manifest = load_manifest(API_FULL_V2)
+    required = [
+        m.definition.name
+        for m in recommend_metrics.recommend_metrics_from_manifest(manifest, None).required
+    ]
+    assert required and shown == required[:3]
 
 
 # alerts show -----------------------------------------------------------------
@@ -217,6 +293,17 @@ def test_config_set_secret_stores_the_value_and_keeps_its_path(tmp_path: Path) -
     assert saved["grafana"]["profiles"]["prod"]["api_key_secret"] == "grafana/prod/api_key"
 
 
+def test_config_set_secret_reports_a_backend_that_cannot_write(tmp_path: Path) -> None:
+    resolver = MagicMock()
+    resolver.set_secret.return_value = False
+    with (
+        patch.object(Path, "home", return_value=tmp_path),
+        patch("nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver),
+    ):
+        assert config_set_command("alerting.pagerduty.api_key", "k", secret=True) == 1
+    assert not (tmp_path / ".nthlayer" / "config.yaml").exists()
+
+
 def test_config_set_secret_refuses_an_empty_secret(tmp_path: Path) -> None:
     resolver = MagicMock()
     with (
@@ -273,11 +360,8 @@ def test_config_set_help_example_is_a_settable_key() -> None:
     config_set = next(a for a in sub._actions if a.dest == "config_command").choices["set"]
     help_text = next(a for a in config_set._actions if a.dest == "key").help
     example = help_text.split("e.g., ")[1].rstrip(")")
-    with patch("nthlayer_generate.config.cli._resolve_set_key") as resolve:
-        resolve.side_effect = lambda key: (_ for _ in ()).throw(AssertionError("stop"))
-        with pytest.raises(AssertionError):
-            config_set_command(example, "x")
-    resolve.assert_called_once_with(example)
+    # the real resolver: it raises for a key nothing sets (grafana.url did)
+    assert callable(_resolve_set_key(example))
 
 
 # environments ----------------------------------------------------------------

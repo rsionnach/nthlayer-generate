@@ -3,7 +3,7 @@
 import json
 import warnings
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import structlog
 import yaml
@@ -15,6 +15,18 @@ from nthlayer_generate.core.dashboard_uid import dashboard_uid
 logger = structlog.get_logger()
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
 from nthlayer_generate.discovery.client import MetricDiscoveryError
+
+
+def _panel_count(dashboard: dict[str, Any]) -> int:
+    """Panels on the dashboard: row headers are not panels, and a collapsed
+    row holds its panels inside it (opensrm-l0xo)."""
+    count = 0
+    for panel in dashboard.get("panels", []):
+        if panel.get("type") == "row":
+            count += len(panel.get("panels", []))
+        else:
+            count += 1
+    return count
 
 
 def generate_dashboard_command(
@@ -89,23 +101,22 @@ def generate_dashboard_command(
         log("Building dashboard...")
         if prometheus_url:
             log(f"   Discovery: {prometheus_url}")
-        dashboard = build_dashboard_from_manifest(
+        # Grafana's import wrapper; the dashboard is its "dashboard" key
+        # (opensrm-l0xo: reading the wrapper reported 0 panels).
+        wrapper = build_dashboard_from_manifest(
             manifest, full_panels=full_panels, prometheus_url=prometheus_url
         )
-
-        # The builder returns Grafana's import wrapper; the dashboard is its
-        # "dashboard" key (opensrm-l0xo: reading the wrapper reported 0 panels).
-        built = dashboard["dashboard"]
-        title = built.get("title", manifest.name)
-        uid = built.get("uid", dashboard_uid(manifest.name))
-        panel_count = len(built.get("panels", []))
+        dashboard = wrapper["dashboard"]
+        title = dashboard.get("title", manifest.name)
+        uid = dashboard.get("uid", dashboard_uid(manifest.name))
+        panel_count = _panel_count(dashboard)
 
         log(f"   Title: {title}")
         log(f"   UID: {uid}")
         log(f"   Panels: {panel_count}")
         log("")
 
-        json_str = json.dumps(dashboard, indent=2, sort_keys=True)
+        json_str = json.dumps(wrapper, indent=2, sort_keys=True)
 
         if dry_run:
             # Print JSON to stdout (always print for dry run)

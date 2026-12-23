@@ -433,7 +433,7 @@
     "Building dashboard...",
     "  Title: notification-worker - Service Dashboard",
     "  UID: notification-worker-overview",
-    "  Panels: 16",
+    "  Panels: 13",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

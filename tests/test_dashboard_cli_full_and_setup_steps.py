@@ -70,3 +70,21 @@ def test_every_suggested_command_is_registered(monkeypatch: pytest.MonkeyPatch) 
         if argv == ["--help"]:
             continue
         parser.parse_args(argv)  # SystemExit(2) on an unknown command
+
+
+def test_the_report_counts_panels_not_row_headers() -> None:
+    """Grafana's dashboard JSON model: a row is a ``type: row`` entry in
+    ``panels``; an expanded row's panels follow it at the top level, and a
+    collapsed row holds its own in a ``panels`` list."""
+    from nthlayer_generate.cli.dashboard import _panel_count
+
+    dashboard = {
+        "panels": [
+            {"type": "row", "collapsed": False, "panels": []},
+            {"type": "timeseries"},
+            {"type": "stat"},
+            {"type": "row", "collapsed": True, "panels": [{"type": "gauge"}, {"type": "table"}]},
+        ]
+    }
+    assert _panel_count(dashboard) == 4
+    assert _panel_count({}) == 0

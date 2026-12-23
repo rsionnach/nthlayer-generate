@@ -511,7 +511,7 @@
     "Building dashboard...",
     "  Title: analytics-stream - Service Dashboard",
     "  UID: analytics-stream-overview",
-    "  Panels: 19",
+    "  Panels: 16",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

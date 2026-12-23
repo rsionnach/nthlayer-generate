@@ -259,7 +259,7 @@
     "Building dashboard...",
     "  Title: fraud-detector - Service Dashboard",
     "  UID: fraud-detector-overview",
-    "  Panels: 9",
+    "  Panels: 7",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

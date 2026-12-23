@@ -464,7 +464,7 @@
     "Building dashboard...",
     "  Title: checkout-db-deps - Service Dashboard",
     "  UID: checkout-db-deps-overview",
-    "  Panels: 17",
+    "  Panels: 14",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

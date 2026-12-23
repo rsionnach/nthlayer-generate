@@ -752,7 +752,7 @@
     "Building dashboard...",
     "  Title: search-api - Service Dashboard",
     "  UID: search-api-overview",
-    "  Panels: 28",
+    "  Panels: 25",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

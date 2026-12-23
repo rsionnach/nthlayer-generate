@@ -233,7 +233,7 @@
     "Building dashboard...",
     "  Title: analytics-pipeline - Service Dashboard",
     "  UID: analytics-pipeline-overview",
-    "  Panels: 8",
+    "  Panels: 6",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

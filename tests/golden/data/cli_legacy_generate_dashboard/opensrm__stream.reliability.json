@@ -324,7 +324,7 @@
     "Building dashboard...",
     "  Title: order-events-processor - Service Dashboard",
     "  UID: order-events-processor-overview",
-    "  Panels: 12",
+    "  Panels: 9",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

@@ -207,7 +207,7 @@
     "Building dashboard...",
     "  Title: invoice-reconciler - Service Dashboard",
     "  UID: invoice-reconciler-overview",
-    "  Panels: 7",
+    "  Panels: 5",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

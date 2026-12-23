@@ -209,7 +209,7 @@
     "Building dashboard...",
     "  Title: payment-api - Service Dashboard",
     "  UID: payment-api-overview",
-    "  Panels: 7",
+    "  Panels: 5",
     "",
     "Writing dashboard to <tmp>/out/dashboard.json...",
     "",

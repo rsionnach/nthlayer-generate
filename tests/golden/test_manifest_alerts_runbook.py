@@ -61,13 +61,8 @@ def test_slo_not_evaluable_alerts_pass_strict_on_the_runbook(
 
 
 def test_no_declared_runbook_adds_no_runbook_url(
-    manifest: ReliabilityManifest, tmp_path: Path
+    manifest: ReliabilityManifest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    manifest.ownership.runbook = None
-    try:
-        alerts = generate_alerts_from_manifest(manifest, quiet=True)
-    finally:
-        manifest.ownership.runbook = yaml.safe_load(API_FULL_V2.read_text())["metadata"][
-            "annotations"
-        ][RUNBOOK_KEY]
+    monkeypatch.setattr(manifest.ownership, "runbook", None)
+    alerts = generate_alerts_from_manifest(manifest, quiet=True)
     assert [a for a in alerts if "runbook_url" in a.annotations] == []

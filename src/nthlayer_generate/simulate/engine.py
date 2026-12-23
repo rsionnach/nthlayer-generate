@@ -417,6 +417,7 @@ def _compute_budget_forecast(
 def _aggregate_results(
     services: Sequence[ServiceFailureModel],
     all_run_results: list[dict[str, float]],
+    target_service: str,
     target_sla: float,
     horizon_hours: float,
     num_runs: int,
@@ -427,6 +428,7 @@ def _aggregate_results(
     Args:
         services: Service models.
         all_run_results: List of per-run availability dicts.
+        target_service: Name of the primary service.
         target_sla: Target availability fraction for the primary service.
         horizon_hours: Simulation window in hours.
         num_runs: Number of runs.
@@ -448,13 +450,6 @@ def _aggregate_results(
         name: [(1.0 - avail) * horizon_hours for avail in per_service_avails[name]]
         for name in service_names
     }
-
-    # Identify the target service (last in topological order = most dependent)
-    # Use the first service with the lowest mean availability, or first service.
-    target_service = services[0].name if services else ""
-    if len(services) > 1:
-        # Prefer the service explicitly listed last (most downstream)
-        target_service = services[-1].name
 
     target_service_avails = per_service_avails.get(target_service, [1.0])
     target_sla_val = target_sla
@@ -530,6 +525,7 @@ def run_simulation(
     num_runs: int = 10000,
     horizon_days: int = 90,
     seed: int | None = None,
+    target: str | None = None,
 ) -> SimulationResult:
     """Run N Monte Carlo iterations and return aggregated simulation results.
 
@@ -539,6 +535,9 @@ def run_simulation(
         num_runs: Number of Monte Carlo iterations to perform (default 10000).
         horizon_days: Simulation time window in days (default 90).
         seed: Optional random seed for reproducibility.
+        target: Name of the service whose SLA is simulated. ``None``, or a
+            name no service has, takes the last service in topological
+            order (the most downstream one).
 
     Returns:
         SimulationResult with per-service statistics, weakest link, and
@@ -558,9 +557,9 @@ def run_simulation(
     if not services:
         raise ValueError("At least one service is required for simulation.")
 
-    # Use topological sort to identify a reasonable target service
     sorted_svcs = _topological_sort(list(services), list(dependencies))
-    target_sla = sorted_svcs[-1].availability_target
+    by_name = {s.name: s for s in sorted_svcs}
+    target_svc = by_name.get(target, sorted_svcs[-1]) if target else sorted_svcs[-1]
 
     all_run_results: list[dict[str, float]] = []
     for _ in range(num_runs):
@@ -570,7 +569,8 @@ def run_simulation(
     return _aggregate_results(
         sorted_svcs,
         all_run_results,
-        target_sla,
+        target_svc.name,
+        target_svc.availability_target,
         horizon_hours,
         num_runs,
         horizon_days,

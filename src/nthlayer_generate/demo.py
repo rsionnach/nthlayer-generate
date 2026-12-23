@@ -794,9 +794,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     config_set_parser = config_subparsers.add_parser("set", help="Set a configuration value")
-    config_set_parser.add_argument("key", help="Configuration key (e.g., grafana.url)")
+    config_set_parser.add_argument(
+        "key", help="Configuration key (e.g., grafana.profiles.prod.url)"
+    )
     config_set_parser.add_argument("value", nargs="?", help="Value to set")
-    config_set_parser.add_argument("--secret", action="store_true", help="Prompt for secret value")
+    config_set_parser.add_argument(
+        "--secret",
+        action="store_true",
+        help="Store the value (prompted if not given) as a secret; the key keeps its path",
+    )
 
     config_subparsers.add_parser("init", help="Interactive configuration wizard")
 

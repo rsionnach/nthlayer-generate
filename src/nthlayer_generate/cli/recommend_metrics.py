@@ -60,8 +60,12 @@ def recommend_metrics_command(
     Returns:
         Exit code (0, 1, or 2)
     """
-    header("Metric Recommendations")
-    console.print()
+    # json and yaml are the whole of stdout, so nothing else is printed
+    # around them (opensrm-pjs8: a banner came first and broke the JSON).
+    human = output_format == "table"
+    if human:
+        header("Metric Recommendations")
+        console.print()
 
     # Parse service file
     try:
@@ -77,13 +81,13 @@ def recommend_metrics_command(
     service_tier = manifest.tier
     service_runtime = manifest.language
 
-    # Show service info
-    console.print(f"[muted]Service:[/muted] {service_name}")
-    console.print(f"[muted]Type:[/muted] {service_type}")
-    console.print(f"[muted]Tier:[/muted] {service_tier}")
-    if service_runtime:
-        console.print(f"[muted]Runtime:[/muted] {service_runtime}")
-    console.print()
+    if human:
+        console.print(f"[muted]Service:[/muted] {service_name}")
+        console.print(f"[muted]Type:[/muted] {service_type}")
+        console.print(f"[muted]Tier:[/muted] {service_tier}")
+        if service_runtime:
+            console.print(f"[muted]Runtime:[/muted] {service_runtime}")
+        console.print()
 
     # Discover metrics if --check flag provided
     discovered_metrics: list[str] | None = None
@@ -97,14 +101,16 @@ def recommend_metrics_command(
             )
             return 2
 
-        info(f"Discovering metrics from {prom_url}...")
+        if human:
+            info(f"Discovering metrics from {prom_url}...")
         discovered_metrics = discover_service_metrics(
             prometheus_url=prom_url,
             service_name=service_name,
             selector_label=selector_label,
         )
-        info(f"Discovered {len(discovered_metrics)} metrics")
-        console.print()
+        if human:
+            info(f"Discovered {len(discovered_metrics)} metrics")
+            console.print()
 
     # Generate recommendations
     recommendation = recommend_metrics_from_manifest(manifest, discovered_metrics)
@@ -161,7 +167,7 @@ def _output_table(
 
     if show_code:
         console.print()
-        _print_code_snippets(recommendation)
+        _print_code_snippets(recommendation, checked)
 
 
 def _print_metrics_table(matches: list[MetricMatch], checked: bool) -> None:
@@ -235,14 +241,22 @@ def _print_summary(recommendation: MetricRecommendation, checked: bool) -> None:
         console.print("[muted]Run with --check to validate against live Prometheus[/muted]")
 
 
-def _print_code_snippets(recommendation: MetricRecommendation) -> None:
-    """Print code snippets for missing metrics."""
-    missing = [m for m in recommendation.required if m.status == "missing"]
-    if not missing:
-        missing = [m for m in recommendation.recommended if m.status == "missing"]
+def _print_code_snippets(recommendation: MetricRecommendation, checked: bool) -> None:
+    """Print code snippets for missing metrics, or, with nothing checked,
+    for the required ones: unchecked metrics are not known to be present
+    (opensrm-pjs8: they were reported as all present)."""
+    if not checked:
+        missing = list(recommendation.required)
+    else:
+        missing = [m for m in recommendation.required if m.status == "missing"]
+        if not missing:
+            missing = [m for m in recommendation.recommended if m.status == "missing"]
+
+        if not missing:
+            success("All checked metrics are present!")
+            return
 
     if not missing:
-        success("All checked metrics are present!")
         return
 
     console.print("[bold]INSTRUMENTATION EXAMPLES[/bold]")

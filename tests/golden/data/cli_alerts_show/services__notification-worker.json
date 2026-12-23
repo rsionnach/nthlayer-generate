@@ -18,14 +18,6 @@
     },
     {
       "enabled": true,
-      "name": "budget-warning",
-      "severity": "warning",
-      "slo": "queue-lag",
-      "threshold": 0.65,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
       "name": "budget-critical",
       "severity": "critical",
       "slo": "delivery-success",
@@ -42,14 +34,6 @@
     },
     {
       "enabled": true,
-      "name": "budget-critical",
-      "severity": "critical",
-      "slo": "queue-lag",
-      "threshold": 0.85,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
       "name": "burn-rate-warning",
       "severity": "warning",
       "slo": "delivery-success",
@@ -61,14 +45,6 @@
       "name": "burn-rate-warning",
       "severity": "warning",
       "slo": "processing-latency-p95",
-      "threshold": 3.0,
-      "type": "burn_rate"
-    },
-    {
-      "enabled": true,
-      "name": "burn-rate-warning",
-      "severity": "warning",
-      "slo": "queue-lag",
       "threshold": 3.0,
       "type": "burn_rate"
     },
@@ -85,14 +61,6 @@
       "name": "budget-exhaustion",
       "severity": "critical",
       "slo": "processing-latency-p95",
-      "threshold": 6.0,
-      "type": "budget_exhaustion"
-    },
-    {
-      "enabled": true,
-      "name": "budget-exhaustion",
-      "severity": "critical",
-      "slo": "queue-lag",
       "threshold": 6.0,
       "type": "budget_exhaustion"
     }

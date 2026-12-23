@@ -38,8 +38,6 @@ def list_environments_command(service_file: str | None = None, directory: str | 
         Exit code (0 for success, 1 for error)
     """
     header("NthLayer: List Environments")
-
-    header("NthLayer: List Environments")
     console.print()
 
     # Determine search location
@@ -167,9 +165,7 @@ def diff_envs_command(service_file: str, env1: str, env2: str, show_all: bool = 
     Returns:
         Exit code (0 for success, 1 for error)
     """
-    header("NthLayer: List Environments")
-
-    header("NthLayer: List Environments")
+    header("NthLayer: Compare Environments")
     console.print()
 
     console.print(f"[cyan]Service:[/cyan] {service_file}")
@@ -247,13 +243,13 @@ def diff_envs_command(service_file: str, env1: str, env2: str, show_all: bool = 
         console.print("  [success]✓[/success] All resources are identical")
         console.print()
 
-    # Summary
-    header("NthLayer: List Environments")
+    # Summary: a rule each side, not the command banner again (opensrm-pjs8)
+    console.rule(style="dim")
     if has_differences or resource_differences:
         console.print("[bold yellow]Summary: Configurations differ[/bold yellow]")
     else:
         console.print("[bold green]Summary: Configurations are identical[/bold green]")
-    header("NthLayer: List Environments")
+    console.rule(style="dim")
     console.print()
 
     return 0
@@ -276,9 +272,7 @@ def validate_env_command(
     Returns:
         Exit code (0 for valid, 1 for invalid)
     """
-    header("NthLayer: List Environments")
-
-    header("NthLayer: List Environments")
+    header("NthLayer: Validate Environment")
     console.print()
 
     console.print(f"[cyan]Environment:[/cyan] {environment}")

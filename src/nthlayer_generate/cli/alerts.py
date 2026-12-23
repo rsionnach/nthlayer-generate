@@ -23,11 +23,6 @@ from nthlayer_common.manifest import load_manifest
 from rich.table import Table
 
 from nthlayer_generate.cli.ux import console, header
-from nthlayer_generate.specs.alerting import (
-    AlertingConfig,
-    manifest_alerting,
-    resolve_effective_rules,
-)
 
 # -------------------------------------------------------------------------
 # Subcommand implementations
@@ -70,10 +65,10 @@ def alerts_show_command(
     output_format: str = "table",
 ) -> int:
     """Show effective alert rules for a service (explicit + auto-generated)."""
+    from nthlayer_generate.slos.pipeline import budget_alert_rules
+
     manifest = load_manifest(service_file, suppress_deprecation_warning=True)
-    alerting = manifest_alerting(manifest) or AlertingConfig()
-    slo_names = [s.name for s in manifest.slos]
-    effective = resolve_effective_rules(alerting, manifest.tier, slo_names)
+    effective = budget_alert_rules(manifest)
 
     if output_format in ("json", "yaml"):
         data = [

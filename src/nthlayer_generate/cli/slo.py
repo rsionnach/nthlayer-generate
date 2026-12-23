@@ -60,6 +60,14 @@ def _no_budget_error(slo: SLODefinition) -> str:
     return f"{reason[0].upper()}{reason[1:]}: no error budget"
 
 
+def _indicator_label(slo: SLODefinition) -> str:
+    """What an SLO measures: common types a judgment SLO availability, so its
+    judgment type is the label (opensrm-pjs8)."""
+    if slo.is_judgment_slo():
+        return f"judgment ({slo.judgment_type})"
+    return slo.slo_type
+
+
 def _target_label(manifest: ReliabilityManifest, slo: SLODefinition) -> str:
     """The target for display: a percentage for an objective, else the bound and unit."""
     if _is_objective(manifest, slo):
@@ -143,7 +151,7 @@ def slo_show_command(
         console.print()
 
         # Indicator details
-        console.print(f"  [dim]Indicator:[/dim] {slo.slo_type}")
+        console.print(f"  [dim]Indicator:[/dim] {_indicator_label(slo)}")
 
         if slo.indicator_query:
             query = slo.indicator_query.strip()
@@ -211,12 +219,19 @@ def slo_list_command() -> int:
     if not all_slos:
         print("No SLOs found in services/ or examples/services/")
         print()
-        print("Define SLOs in your service.yaml files:")
-        print("  resources:")
-        print("    - kind: SLO")
-        print("      name: availability")
-        print("      spec:")
-        print("        objective: 99.95")
+        # The v2 shape, OpenSLO documents under spec.slo (opensrm/spec/v2
+        # examples); the legacy resources: list was shown (opensrm-pjs8).
+        print("Define SLOs in your service manifests (spec.slo):")
+        print("  spec:")
+        print("    slo:")
+        print("      - apiVersion: openslo/v1")
+        print("        kind: SLO")
+        print("        metadata:")
+        print("          name: availability")
+        print("        spec:")
+        print("          service: <service name>")
+        print("          objectives:")
+        print("            - target: 0.9995")
         return 1 if unloadable else 0
 
     # Print table

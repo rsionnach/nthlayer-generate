@@ -68,6 +68,11 @@ def simulate_command(
         error(f"Error loading manifest: {e}")
         return 2
 
+    # The manifest named on the command line is the one simulated; the
+    # directory only adds its dependencies (opensrm-pjs8: the most downstream
+    # service of the whole directory was simulated instead).
+    target = manifests[0].name
+
     # Load additional manifests from directory
     if manifests_dir:
         dir_manifests = _load_manifests_from_dir(manifests_dir, exclude=manifest_file)
@@ -89,6 +94,7 @@ def simulate_command(
             num_runs=num_runs,
             horizon_days=horizon_days,
             seed=seed,
+            target=target,
         )
     except Exception as e:
         error(f"Simulation failed: {e}")
@@ -108,6 +114,7 @@ def simulate_command(
                     num_runs=num_runs,
                     horizon_days=horizon_days,
                     seed=seed,
+                    target=target,
                 )
                 what_if_result = WhatIfResult(
                     scenario=scenario_str,

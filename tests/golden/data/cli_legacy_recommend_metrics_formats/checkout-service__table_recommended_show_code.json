@@ -27,6 +27,23 @@
     "",
     "Run with --check to validate against live Prometheus",
     "",
-    "✓ All checked metrics are present!"
+    "INSTRUMENTATION EXAMPLES",
+    "",
+    "http.server.request.duration",
+    "Duration of HTTP server requests",
+    "",
+    "Python (opentelemetry-api):",
+    "  from opentelemetry import metrics",
+    "",
+    "  meter = metrics.get_meter(\"my-service\")",
+    "  http_server_request_duration = meter.create_histogram(",
+    "  name=\"http.server.request.duration\",",
+    "  unit=\"seconds\",",
+    "  description=\"Duration of HTTP server requests\"",
+    "  )",
+    "",
+    "  # Record a measurement:",
+    "  http_server_request_duration.record(duration_seconds)",
+    ""
   ]
 }

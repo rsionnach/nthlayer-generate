@@ -12,7 +12,7 @@ nthlayer simulate <manifest-file> [options]
 
 The `simulate` command reads one or more OpenSRM manifests, builds the dependency graph, models each service's failure characteristics as probability distributions, and runs thousands of simulated time periods.
 
-The output is a probability distribution over the target SLA: what's the chance you meet it, when does the error budget likely exhaust, what's the weakest link, and what happens if you change something.
+The output is a probability distribution over the target SLA: what's the chance you meet it, how much of the error budget is likely left at the end of the horizon, what's the weakest link, and what happens if you change something.
 
 This is **pure transport** — no model calls, no AI. It's arithmetic: sample from distributions, multiply probabilities, aggregate results.
 
@@ -60,9 +60,9 @@ Output:
 
   Weakest link:   payment-api (contributes 68% of downtime)
 
-  Error budget forecast:
-    Median exhaustion:      day 71 of 90
-    Worst case (p95):       day 34 of 90
+  Error budget left at day 90:
+    Median run:             28%
+    p75 / p95 of runs:      100% / 100%
 
                      Per-Service Results
 ┏━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━┓

@@ -18,22 +18,6 @@
     },
     {
       "enabled": true,
-      "name": "budget-warning",
-      "severity": "warning",
-      "slo": "reversal_rate",
-      "threshold": 0.5,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
-      "name": "budget-warning",
-      "severity": "warning",
-      "slo": "high_confidence_failure",
-      "threshold": 0.5,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
       "name": "budget-critical",
       "severity": "critical",
       "slo": "availability",
@@ -45,22 +29,6 @@
       "name": "budget-critical",
       "severity": "critical",
       "slo": "latency",
-      "threshold": 0.75,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
-      "name": "budget-critical",
-      "severity": "critical",
-      "slo": "reversal_rate",
-      "threshold": 0.75,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
-      "name": "budget-critical",
-      "severity": "critical",
-      "slo": "high_confidence_failure",
       "threshold": 0.75,
       "type": "budget_threshold"
     },
@@ -82,22 +50,6 @@
     },
     {
       "enabled": true,
-      "name": "burn-rate-warning",
-      "severity": "warning",
-      "slo": "reversal_rate",
-      "threshold": 2.0,
-      "type": "burn_rate"
-    },
-    {
-      "enabled": true,
-      "name": "burn-rate-warning",
-      "severity": "warning",
-      "slo": "high_confidence_failure",
-      "threshold": 2.0,
-      "type": "burn_rate"
-    },
-    {
-      "enabled": true,
       "name": "budget-exhaustion",
       "severity": "critical",
       "slo": "availability",
@@ -109,22 +61,6 @@
       "name": "budget-exhaustion",
       "severity": "critical",
       "slo": "latency",
-      "threshold": 12.0,
-      "type": "budget_exhaustion"
-    },
-    {
-      "enabled": true,
-      "name": "budget-exhaustion",
-      "severity": "critical",
-      "slo": "reversal_rate",
-      "threshold": 12.0,
-      "type": "budget_exhaustion"
-    },
-    {
-      "enabled": true,
-      "name": "budget-exhaustion",
-      "severity": "critical",
-      "slo": "high_confidence_failure",
       "threshold": 12.0,
       "type": "budget_exhaustion"
     }

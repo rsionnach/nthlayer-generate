@@ -234,9 +234,18 @@ def test_labels_that_are_no_mapping_are_reported_not_a_crash(tmp_path: Path) -> 
 def test_a_null_label_value_is_reported_not_written_as_none() -> None:
     migration = legacy_to_v2(_load_legacy(LEGACY.replace(_LABELS, _LABELS + "      gone: null\n")))
     assert "gone" not in migration.document["metadata"]["labels"]
+    assert "metadata.labels.gone=None (a v2 metadata.labels value is a string)" in migration.lost
+
+
+def test_nested_label_values_are_reported_and_a_boolean_is_spelled_as_yaml() -> None:
+    extra = "      nested: {a: 1}\n      lst: [1, 2]\n      public: true\n"
+    migration = legacy_to_v2(_load_legacy(LEGACY.replace(_LABELS, _LABELS + extra)))
+    labels = migration.document["metadata"]["labels"]
+    assert (labels.get("nested"), labels.get("lst"), labels["public"]) == (None, None, "true")
     assert (
-        "metadata.labels.gone: no value (a v2 metadata.labels value is a string)" in migration.lost
+        "metadata.labels.nested={'a': 1} (a v2 metadata.labels value is a string)" in migration.lost
     )
+    assert "metadata.labels.lst=[1, 2] (a v2 metadata.labels value is a string)" in migration.lost
 
 
 def test_an_authored_tier_label_the_tier_replaces_is_reported() -> None:

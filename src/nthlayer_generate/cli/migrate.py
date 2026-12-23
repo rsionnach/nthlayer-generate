@@ -420,9 +420,9 @@ def _drop_unloadable_slos(document: dict[str, Any], lost: list[str]) -> None:
 def _string_map(value: object, where: str, lost: list[str]) -> dict[str, str]:
     """A legacy labels/annotations mapping as v2's string map.
 
-    common's legacy loader passes these through unchecked, so a list or a null
-    value reaches here: what is no string map is reported, never written as
-    ``str()`` of itself.
+    common's legacy loader passes these through unchecked, so a list, a null
+    or a nested value reaches here: what is no string is reported, never
+    written as ``str()`` of itself.
     """
     if not value:
         return {}
@@ -431,10 +431,11 @@ def _string_map(value: object, where: str, lost: list[str]) -> dict[str, str]:
         return {}
     out: dict[str, str] = {}
     for key, item in value.items():
-        if item is None:
-            lost.append(f"{where}.{key}: no value (a v2 {where} value is a string)")
+        if item is None or isinstance(item, dict | list):
+            lost.append(f"{where}.{key}={item!r} (a v2 {where} value is a string)")
             continue
-        out[str(key)] = str(item)
+        # YAML's spelling for a boolean, not Python's
+        out[str(key)] = ("true" if item else "false") if isinstance(item, bool) else str(item)
     return out
 
 

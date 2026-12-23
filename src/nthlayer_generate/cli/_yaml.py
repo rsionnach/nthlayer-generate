@@ -132,19 +132,3 @@ def emits_as_same_string(value: str) -> bool:
     except (yaml.YAMLError, ValueError):
         return False
     return isinstance(loaded, str) and loaded == value
-
-
-def is_valid_team(team: str) -> bool:
-    r"""True if *team* contains no line break, tab or NUL.
-
-    Those four only, not every control character: the rest are quoted correctly
-    by ``yaml_scalar`` and are merely odd, not dangerous. Blankness is not
-    checked here either — the caller rejects it first, with a message that
-    actually fits it.
-
-    Quoting alone already makes the document safe, so this is not what prevents
-    injection. It is what turns a newline in --team into a clear error rather
-    than a silently escaped ``\n`` in the output, because a team name spanning
-    lines is a mistake every time.
-    """
-    return not any(ch in team for ch in "\n\r\t\x00")

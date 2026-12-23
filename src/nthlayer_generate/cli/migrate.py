@@ -349,6 +349,11 @@ _REF_NAME_FIRST = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxy
 _REF_NAME_REST = _REF_NAME_FIRST | frozenset("._-")
 
 
+def is_ref_name(value: str) -> bool:
+    """Whether *value* can be the name of a v2 entity ref."""
+    return bool(value) and value[0] in _REF_NAME_FIRST and set(value) <= _REF_NAME_REST
+
+
 def _metric_source(query: str) -> dict[str, Any]:
     return {"metricSource": {"type": "Prometheus", "spec": {"query": query}}}
 
@@ -382,11 +387,6 @@ def _openslo_indicator(slo: SLODefinition, lost: list[str]) -> dict[str, Any] | 
         "ratio, which gets no budget yet; split it into good and total queries)"
     )
     return {"ratioMetric": {"raw": _metric_source(slo.indicator_query), "rawType": raw_type}}
-
-
-def is_ref_name(value: str) -> bool:
-    """Whether *value* can be the name of a v2 entity ref."""
-    return bool(value) and value[0] in _REF_NAME_FIRST and set(value) <= _REF_NAME_REST
 
 
 def _drop_unloadable_slos(document: dict[str, Any], lost: list[str]) -> None:
@@ -541,6 +541,8 @@ def legacy_to_v2(manifest: ReliabilityManifest) -> V2Migration:
                 f"ownership.email={manifest.ownership.email!r} "
                 "(v2's owner takes entity refs, not an email)"
             )
+        if manifest.ownership.pagerduty:
+            lost.append("the PagerDuty resource (v2 has no on-call integration field)")
     if annotations:
         metadata["annotations"] = annotations
     if manifest.description:

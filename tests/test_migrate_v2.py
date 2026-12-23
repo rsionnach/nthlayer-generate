@@ -366,3 +366,20 @@ def test_a_document_that_does_not_load_as_v2_is_refused(tmp_path: Path) -> None:
     source.write_text(text, encoding="utf-8")
     assert migrate_command(str(source), output_dir=str(tmp_path / "out")) == 1
     assert not (tmp_path / "out").exists()
+
+
+def test_a_pagerduty_resource_is_reported() -> None:
+    """The legacy loader builds ownership.pagerduty only for a kind: PagerDuty
+    resource (loader.py _extract_ownership); v2 has no field for it."""
+    text = LEGACY.replace(
+        "  - kind: Dependencies",
+        "  - kind: PagerDuty\n    name: primary\n    spec:\n      urgency: high\n"
+        "  - kind: Dependencies",
+    )
+    manifest = _load_legacy(text)
+    assert manifest.ownership is not None and manifest.ownership.pagerduty is not None
+    lost = legacy_to_v2(manifest).lost
+    assert "the PagerDuty resource (v2 has no on-call integration field)" in lost
+    assert "the PagerDuty resource (v2 has no on-call integration field)" not in (
+        legacy_to_v2(_load_legacy(LEGACY)).lost
+    )

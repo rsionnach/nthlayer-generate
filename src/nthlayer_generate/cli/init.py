@@ -14,7 +14,7 @@ import yaml
 from nthlayer_common.manifest import ManifestLoadError, load_manifest
 from nthlayer_common.manifest.models import resolve_service_type
 
-from nthlayer_generate.cli._yaml import is_valid_team, yaml_scalar
+from nthlayer_generate.cli._yaml import yaml_scalar
 from nthlayer_generate.cli.migrate import V2Migration, is_ref_name, legacy_to_v2
 from nthlayer_generate.cli.ux import (
     console,
@@ -66,6 +66,16 @@ DEPENDENCIES = [
     "rabbitmq",
     "dynamodb",
 ]
+
+
+# The commands init suggests after step 1 (review the file), each run on the
+# written manifest. Step 4 was setup-pagerduty, which reads no v2 manifest
+# (opensrm-hzc3).
+NEXT_STEP_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("Validate", "validate"),
+    ("Generate SLOs", "generate-slo"),
+    ("Generate alerts", "generate-alerts"),
+)
 
 
 def init_command(
@@ -131,7 +141,7 @@ def init_command(
     # `not team` first: team is `str | None` here, so `.strip()` alone would
     # raise on None and also lose the narrowing the calls below rely on. The
     # `.strip()` half is what catches a whitespace-only --team here, where the
-    # message fits it, rather than at the is_valid_team branch below, whose
+    # message fits it, rather than at the ref-name check below, whose
     # message would be false for it.
     if not team or not team.strip():
         error("Team name is required")
@@ -139,7 +149,9 @@ def init_command(
             console.print("   [muted]Pass it with --team <team>[/muted]")
         return 1
 
-    if not is_valid_team(team) or not is_ref_name(team):
+    # is_ref_name admits only [A-Za-z0-9._-], so it also refuses every
+    # character is_valid_team did (line breaks, tabs, NUL).
+    if not is_ref_name(team):
         error("Invalid team name")
         console.print(
             "   [muted]The team becomes the owner group:default/<team>: use letters, digits, "
@@ -313,16 +325,6 @@ def init_command(
     info("Pro tip: Run 'nthlayer --help' to see all commands")
 
     return 0
-
-
-# The commands init suggests after step 1 (review the file), each run on the
-# written manifest. Step 4 was setup-pagerduty, which reads no v2 manifest
-# (opensrm-hzc3).
-NEXT_STEP_COMMANDS: tuple[tuple[str, str], ...] = (
-    ("Validate", "validate"),
-    ("Generate SLOs", "generate-slo"),
-    ("Generate alerts", "generate-alerts"),
-)
 
 
 def _legacy_to_v2_manifest(legacy_content: str, directory: Path) -> V2Migration:

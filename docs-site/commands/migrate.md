@@ -27,7 +27,7 @@ If the input file is already in OpenSRM format (srm/v1 or v2), the command repor
 | Code | Meaning |
 |------|---------|
 | 0 | Migration successful (or file already OpenSRM) |
-| 1 | Error (file not found, parse failure, output exists without `--force`) |
+| 1 | Error (file not found, parse failure, output exists without `--force`, or the manifest has no v2 form) |
 
 ## Options
 
@@ -134,8 +134,10 @@ the objective as the OpenSLO target (`0.99`) and the bound as the
 bound used to become the target, and `migrate-manifest` then read 500 as 500%
 (opensrm-m8tg).
 
-A bound that is not a whole number of milliseconds, and a declared
-`percentile`, have no v2 form and are listed in a warning.
+A bound that is not a whole number of milliseconds, and a `percentile` declared
+on the SLO's `spec`, have no v2 form and are listed in a warning. common's
+legacy loader does not read a `percentile` under `indicator:`, so that one is
+not seen at all.
 
 ## See Also
 

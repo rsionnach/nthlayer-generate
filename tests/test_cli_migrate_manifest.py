@@ -249,7 +249,7 @@ class TestTidyFloats:
     """Unit behaviour of the float tidy (opensrm-18uw)."""
 
     def test_nested_floats_are_tidied_and_other_values_kept(self):
-        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+        from nthlayer_generate.cli.migrate_manifest import tidy_floats
 
         doc = {
             "a": [0.9990000000000001, {"b": 0.015000000000000013}],
@@ -258,36 +258,36 @@ class TestTidyFloats:
             "s": "0.9990000000000001",
             "none": None,
         }
-        assert _tidy_floats(doc) == {
+        assert tidy_floats(doc) == {
             "a": [0.999, {"b": 0.015}],
             "n": 3,
             "flag": True,
             "s": "0.9990000000000001",
             "none": None,
         }
-        assert type(_tidy_floats(doc)["n"]) is int
-        assert _tidy_floats(doc)["flag"] is True
+        assert type(tidy_floats(doc)["n"]) is int
+        assert tidy_floats(doc)["flag"] is True
 
     def test_declared_precision_is_kept(self):
-        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+        from nthlayer_generate.cli.migrate_manifest import tidy_floats
 
         # Values a manifest plausibly declares survive unchanged.
         for value in (0.999, 0.99999, 0.0005, 1e-06, 0.123456789012, 250.0, 0.0):
-            assert _tidy_floats(value) == value
+            assert tidy_floats(value) == value
 
     def test_large_floats_keep_every_digit(self):
         """Only decimal places are cut: a float copied through from the input
         keeps its significant digits, however many it has."""
-        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+        from nthlayer_generate.cli.migrate_manifest import tidy_floats
 
         for value in (12345.678901234567, 1234567890123.5, 250.123456789012):
-            assert _tidy_floats(value) == value
+            assert tidy_floats(value) == value
 
     def test_input_is_not_changed(self):
-        from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+        from nthlayer_generate.cli.migrate_manifest import tidy_floats
 
         doc = {"a": [0.9990000000000001]}
-        _tidy_floats(doc)
+        tidy_floats(doc)
         assert doc == {"a": [0.9990000000000001]}
 
 

@@ -17,9 +17,15 @@ import argparse
 import os
 from pathlib import Path
 
+from nthlayer_common.manifest import ManifestLoadError
+
 # Shared with init, not copied (opensrm-h9fq); they live in cli/_yaml.py so
 # neither command imports the other's privates (opensrm-d5ce).
-from nthlayer_generate.cli._yaml import is_valid_team, yaml_scalar
+from nthlayer_generate.cli._yaml import yaml_scalar
+
+# init's v2 conversion, public so setup writes v2 the same way (opensrm-uoue).
+from nthlayer_generate.cli.init import legacy_text_to_v2, render_v2_manifest
+from nthlayer_generate.cli.migrate import is_ref_name
 from nthlayer_generate.cli.ux import (
     confirm,
     console,
@@ -509,9 +515,15 @@ def _create_first_service() -> int:
     if not team or not team.strip():
         error("Team name is required")
         return 1
-    if not is_valid_team(team):
+    # The team becomes the v2 owner group:default/<team> (opensrm-uoue), as in
+    # init; is_ref_name also refuses what is_valid_team did (line breaks, tabs,
+    # NUL).
+    if not is_ref_name(team):
         error("Invalid team name")
-        console.print("   [muted]Team name must not contain line breaks, tabs or NUL[/muted]")
+        console.print(
+            "   [muted]The team becomes the owner group:default/<team>: use letters, digits, "
+            "'.', '_' or '-', starting with a letter or digit[/muted]"
+        )
         return 1
 
     # Service type selection using interactive menu
@@ -550,8 +562,16 @@ def _create_first_service() -> int:
         )
         return 1
 
-    # Generate service YAML
-    service_content = _generate_service_yaml(service_name, team, service_type, tier)
+    # Compose the service as a legacy document, then write it as v2 the way
+    # init does (opensrm-uoue): one conversion, cli.migrate.legacy_to_v2.
+    try:
+        migration = legacy_text_to_v2(
+            _generate_service_yaml(service_name, team, service_type, tier), services_dir
+        )
+    except (ManifestLoadError, ValueError, OSError) as e:
+        error(f"Could not build the v2 manifest: {e}")
+        return 1
+    service_content = render_v2_manifest(service_name, migration)
 
     # `is_file()`, NOT `exists()`. With a DIRECTORY at the target, `exists()` was
     # True, so the user was asked to confirm an overwrite and then got
@@ -624,7 +644,8 @@ def _generate_service_yaml(
     service_type: str,
     tier: int,
 ) -> str:
-    """Generate service YAML content."""
+    """The service as a legacy document, which _create_first_service converts
+    to v2 (opensrm-uoue)."""
     # Tier-based defaults
     tier_configs = TIER_CONFIGS_BY_INDEX
     # Raise rather than defaulting (opensrm-h9fq). The hazard is a STRING tier:
@@ -653,11 +674,13 @@ resources:
     spec:
       objective: {config["availability"]}
       window: 30d
-      indicator:
-        type: availability
-        query: |
-          sum(rate(http_requests_total{{service="{name}",status!~"5.."}}[5m])) /
-          sum(rate(http_requests_total{{service="{name}"}}[5m]))
+      # good over total, not one precomputed ratio: v2 gives a raw ratio no
+      # error budget (opensrm-uoue, opensrm-kr8h)
+      indicators:
+        - type: availability
+          success_ratio:
+            good_query: sum(rate(http_requests_total{{service="{name}",status!~"5.."}}[5m]))
+            total_query: sum(rate(http_requests_total{{service="{name}"}}[5m]))
 
   # SLO: Latency (p99)
   - kind: SLO

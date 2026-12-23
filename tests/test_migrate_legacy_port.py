@@ -183,12 +183,9 @@ def test_latency_bound_is_written_as_the_srm_v1_target() -> None:
     assert isinstance(slos["latency-p95"]["target"], int)
     # The availability SLO is untouched.
     assert slos["availability"] == {"type": "availability", "target": 99.9, "window": "30d"}
-    assert lost == [
-        "latency-p95: objective=99.5 (srm/v1 carries a latency SLO's bound as its target, "
-        "and has no form for the objective)",
-        "token-generation-latency: objective=99.0 (srm/v1 carries a latency SLO's bound as "
-        "its target, and has no form for the objective)",
-    ]
+    # The objective srm/v1 has no form for is not reported: the port is only
+    # legacy_to_v2's intermediate, which writes it (opensrm-zwvy).
+    assert lost == []
 
 
 def test_latency_bound_declared_in_the_plural_indicators_list_is_written() -> None:
@@ -227,9 +224,9 @@ def test_latency_slo_that_loaded_with_no_bound_is_left_out_and_reported(tmp_path
     assert set(doc["spec"]["slos"]) == {"availability"}
     assert lost == [
         "latency-p95: latency SLO objective=99.0 window='30d' (no latency bound was loaded "
-        "for it, and srm/v1 carries the bound as the target)",
+        "for it, and a v2 latency SLO is defined by its bound)",
         "latency-p99: latency SLO objective=95.0 window='30d' (no latency bound was loaded "
-        "for it, and srm/v1 carries the bound as the target)",
+        "for it, and a v2 latency SLO is defined by its bound)",
     ]
 
 
@@ -552,7 +549,7 @@ def test_bound_on_a_non_latency_slo_is_reported(
 
     assert doc["spec"]["slos"][name] == {"type": loaded_type, "target": 99.0, "window": "30d"}
     assert (
-        f"{name}: threshold_ms=300.0 (srm/v1 carries a bound only on a latency SLO, "
+        f"{name}: threshold_ms=300.0 (v2 carries a bound only on a latency SLO, "
         f"and this one is typed {loaded_type!r})"
     ) in lost
 
@@ -595,7 +592,4 @@ def test_unit_ms_declared_beside_a_latency_bound_is_not_reported(tmp_path: Path)
 
     slo = doc["spec"]["slos"]["latency-p95"]
     assert (slo["target"], slo["unit"]) == (200, "ms")
-    assert [item for item in lost if item.startswith("latency-p95:")] == [
-        "latency-p95: objective=99.5 (srm/v1 carries a latency SLO's bound as its target, "
-        "and has no form for the objective)"
-    ]
+    assert [item for item in lost if item.startswith("latency-p95:")] == []

@@ -383,3 +383,27 @@ def test_a_pagerduty_resource_is_reported() -> None:
     assert "the PagerDuty resource (v2 has no on-call integration field)" not in (
         legacy_to_v2(_load_legacy(LEGACY)).lost
     )
+
+
+def test_a_v2_judgment_threshold_name_on_a_plain_slo_is_reported_in_v2_terms() -> None:
+    """stability is a v2 judgment threshold type (common V2_JUDGMENT_THRESHOLD_TYPES)
+    that the legacy loader keeps as a classical SLO (loader.py: only calibration and
+    feedback_latency are lifted)."""
+    slo = "  - kind: SLO\n    name: stability\n    spec:\n      objective: 99.0\n"
+    migration = legacy_to_v2(_load_legacy(_with_slo(LEGACY, slo)))
+    assert "stability" not in [i["metadata"]["name"] for i in migration.document["spec"]["slo"]]
+    assert (
+        "stability: SLO target=99.0 window='30d' ('stability' is a v2 judgment threshold, "
+        "and this SLO declares none of its bounds); declare it under spec.judgment_threshold"
+    ) in migration.lost
+
+
+_SHIPPED = sorted((Path(__file__).resolve().parents[1] / "examples" / "services").glob("*.yaml"))
+assert _SHIPPED, "no shipped legacy examples under examples/services"
+
+
+@pytest.mark.parametrize("path", _SHIPPED, ids=[p.stem for p in _SHIPPED])
+def test_no_message_about_a_shipped_example_names_srm_v1(path: Path) -> None:
+    """migrate writes v2, so what it reports is said in v2 terms (opensrm-zwvy)."""
+    migration = legacy_to_v2(load_manifest(path, suppress_deprecation_warning=True))
+    assert [m for m in migration.lost + migration.notes if "srm/v1" in m] == []

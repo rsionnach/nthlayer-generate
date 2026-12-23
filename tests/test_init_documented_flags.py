@@ -891,12 +891,12 @@ class TestGeneratedOutputExamples:
         """What init writes: the composed service converted to v2 (opensrm-hzc3)."""
         from nthlayer_generate.cli.init import (
             _generate_service_yaml_v2,
-            _legacy_to_v2_manifest,
-            _render_v2,
+            legacy_text_to_v2,
+            render_v2_manifest,
         )
 
-        migration = _legacy_to_v2_manifest(_generate_service_yaml_v2(*args), tmp_path)
-        assert self._block(heading) == _render_v2(args[0], migration)
+        migration = legacy_text_to_v2(_generate_service_yaml_v2(*args), tmp_path)
+        assert self._block(heading) == render_v2_manifest(args[0], migration)
 
     def test_built_in_template_table_matches_the_registry(self):
         """The table's tier and type columns are what --template actually sets."""

@@ -417,6 +417,35 @@ def _drop_unloadable_slos(document: dict[str, Any], lost: list[str]) -> None:
         spec.pop("slo", None)
 
 
+def _string_map(value: object, where: str, lost: list[str]) -> dict[str, str]:
+    """A legacy labels/annotations mapping as v2's string map.
+
+    common's legacy loader passes these through unchecked, so a list or a null
+    value reaches here: what is no string map is reported, never written as
+    ``str()`` of itself.
+    """
+    if not value:
+        return {}
+    if not isinstance(value, dict):
+        lost.append(f"{where}={value!r} (a v2 {where} is a mapping)")
+        return {}
+    out: dict[str, str] = {}
+    for key, item in value.items():
+        if item is None:
+            lost.append(f"{where}.{key}: no value (a v2 {where} value is a string)")
+            continue
+        out[str(key)] = str(item)
+    return out
+
+
+def _overwrite(target: dict[str, str], key: str, value: str, where: str, lost: list[str]) -> None:
+    """Set ``target[key]``, reporting an authored value it replaces."""
+    authored = target.get(key)
+    if authored is not None and authored != value:
+        lost.append(f"{where}.{key}={authored!r} (replaced by {value!r} from the manifest)")
+    target[key] = value
+
+
 def legacy_to_v2(manifest: ReliabilityManifest) -> V2Migration:
     """Serialise a legacy-loaded manifest as an opensrm.nthlayer.io/v2 document.
 
@@ -495,16 +524,17 @@ def legacy_to_v2(manifest: ReliabilityManifest) -> V2Migration:
             )
 
     metadata = document["metadata"]
-    labels = {str(k): str(v) for k, v in manifest.labels.items()}
-    labels.update(metadata.get("labels", {}))
+    labels = _string_map(manifest.labels, "metadata.labels", lost)
+    for key, value in metadata.get("labels", {}).items():
+        _overwrite(labels, key, value, "metadata.labels", lost)
     if labels:
         metadata["labels"] = labels
-    annotations = {str(k): str(v) for k, v in manifest.annotations.items()}
+    annotations = _string_map(manifest.annotations, "metadata.annotations", lost)
     if manifest.ownership:
         for field_name, annotation in _OWNERSHIP_ANNOTATIONS.items():
             value = getattr(manifest.ownership, field_name)
             if value:
-                annotations[annotation] = value
+                _overwrite(annotations, annotation, value, "metadata.annotations", lost)
         if manifest.ownership.email:
             lost.append(
                 f"ownership.email={manifest.ownership.email!r} "

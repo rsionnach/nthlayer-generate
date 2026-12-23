@@ -212,3 +212,50 @@ def test_an_already_v2_manifest_is_left_alone(tmp_path: Path) -> None:
     assert migrate_command(str(written), output_dir=str(tmp_path / "again")) == 0
     assert not (tmp_path / "again").exists()
     assert written.read_text(encoding="utf-8") == before
+
+
+# common's legacy loader passes service.metadata.labels/annotations through
+# unchecked (loader.py: labels=metadata.get("labels", {})), so these shapes load.
+_LABELS = "    labels:\n      domain: commerce\n"
+
+
+def test_labels_that_are_no_mapping_are_reported_not_a_crash(tmp_path: Path) -> None:
+    text = LEGACY.replace(_LABELS, "    labels: [a, b]\n")
+    manifest = _load_legacy(text)
+    assert manifest.labels == ["a", "b"]
+    migration = legacy_to_v2(manifest)
+    assert migration.document["metadata"]["labels"] == {"tier": "critical"}
+    assert any(m.startswith("metadata.labels=['a', 'b']") for m in migration.lost)
+    source = tmp_path / "pay-api.yaml"
+    source.write_text(text, encoding="utf-8")
+    assert migrate_command(str(source), output_dir=str(tmp_path / "out")) == 0
+
+
+def test_a_null_label_value_is_reported_not_written_as_none() -> None:
+    migration = legacy_to_v2(_load_legacy(LEGACY.replace(_LABELS, _LABELS + "      gone: null\n")))
+    assert "gone" not in migration.document["metadata"]["labels"]
+    assert (
+        "metadata.labels.gone: no value (a v2 metadata.labels value is a string)" in migration.lost
+    )
+
+
+def test_an_authored_tier_label_the_tier_replaces_is_reported() -> None:
+    migration = legacy_to_v2(_load_legacy(LEGACY.replace(_LABELS, _LABELS + "      tier: gold\n")))
+    assert migration.document["metadata"]["labels"]["tier"] == "critical"
+    assert (
+        "metadata.labels.tier='gold' (replaced by 'critical' from the manifest)" in migration.lost
+    )
+
+
+def test_an_authored_contact_annotation_the_contact_replaces_is_reported() -> None:
+    text = LEGACY.replace(
+        "      example.com/owner-page:",
+        "      opensrm.nthlayer.io/runbook: https://mine.example.com\n      example.com/owner-page:",
+    )
+    migration = legacy_to_v2(_load_legacy(text))
+    annotations = migration.document["metadata"]["annotations"]
+    assert annotations["opensrm.nthlayer.io/runbook"] == "https://runbooks.example.com/pay-api"
+    assert (
+        "metadata.annotations.opensrm.nthlayer.io/runbook='https://mine.example.com' "
+        "(replaced by 'https://runbooks.example.com/pay-api' from the manifest)"
+    ) in migration.lost

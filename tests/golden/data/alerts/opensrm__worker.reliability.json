@@ -7,6 +7,7 @@
           "alert": "SLONotEvaluable",
           "annotations": {
             "description": "slo:availability:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "runbook_url": "https://wiki/runbooks/email-sender",
             "summary": "email-sender: SLO availability not evaluable"
           },
           "expr": "absent(slo:availability:ratio{service=\"email-sender\",slo=\"availability\"}) or (slo:availability:ratio{service=\"email-sender\",slo=\"availability\"} != slo:availability:ratio{service=\"email-sender\",slo=\"availability\"})",
@@ -24,6 +25,7 @@
           "alert": "SLONotEvaluable",
           "annotations": {
             "description": "slo:throughput:compliance has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "runbook_url": "https://wiki/runbooks/email-sender",
             "summary": "email-sender: SLO throughput not evaluable"
           },
           "expr": "absent(slo:throughput:compliance{service=\"email-sender\",slo=\"throughput\"}) or (slo:throughput:compliance{service=\"email-sender\",slo=\"throughput\"} != slo:throughput:compliance{service=\"email-sender\",slo=\"throughput\"})",
@@ -41,6 +43,7 @@
           "alert": "SLONotEvaluable",
           "annotations": {
             "description": "slo:error_rate:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+            "runbook_url": "https://wiki/runbooks/email-sender",
             "summary": "email-sender: SLO error_rate not evaluable"
           },
           "expr": "absent(slo:error_rate:ratio{service=\"email-sender\",slo=\"error_rate\"}) or (slo:error_rate:ratio{service=\"email-sender\",slo=\"error_rate\"} != slo:error_rate:ratio{service=\"email-sender\",slo=\"error_rate\"})",

@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.0.7](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.6...v7.0.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* init writes an opensrm v2 manifest (opensrm-hzc3) ([c812fc6](https://github.com/rsionnach/nthlayer-generate/commit/c812fc69e49fc610cae318113cf282a2e68e8f3d))
+* migrate writes an opensrm v2 manifest (opensrm-h2zs) ([e14fa6e](https://github.com/rsionnach/nthlayer-generate/commit/e14fa6e8fff01d6185549be5a7880cf26783463b))
+* report a PagerDuty resource as not carried (opensrm-h2zs) ([efe6596](https://github.com/rsionnach/nthlayer-generate/commit/efe65965dd5fba3b3a12c5eeebe7f4d56ea92505))
+
 ## [7.0.6](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.5...v7.0.6) (2026-12-23)
 
 

@@ -176,9 +176,7 @@ def test_config_set_secret_stores_the_value_and_keeps_its_path(tmp_path: Path) -
         patch.object(Path, "home", return_value=tmp_path),
         patch("nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver),
     ):
-        assert (
-            config_set_command("grafana.profiles.prod.api_key", "s3cr3t-value", secret=True) == 0
-        )
+        assert config_set_command("grafana.profiles.prod.api_key", "s3cr3t-value", secret=True) == 0
 
     resolver.set_secret.assert_called_once_with("grafana/prod/api_key", "s3cr3t-value")
     saved = yaml.safe_load((tmp_path / ".nthlayer" / "config.yaml").read_text(encoding="utf-8"))
@@ -194,6 +192,33 @@ def test_config_set_secret_refuses_a_key_that_holds_no_secret(tmp_path: Path) ->
         assert config_set_command("grafana.profiles.prod.url", "http://g", secret=True) == 1
     resolver.set_secret.assert_not_called()
     assert not (tmp_path / ".nthlayer" / "config.yaml").exists()
+
+
+@pytest.mark.parametrize("raised", [PermissionError(13, "Permission denied"), OSError(28, "full")])
+def test_config_set_secret_reports_a_store_that_fails(tmp_path: Path, raised: OSError) -> None:
+    resolver = MagicMock()
+    resolver.set_secret.side_effect = raised
+    with (
+        patch.object(Path, "home", return_value=tmp_path),
+        patch("nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver),
+    ):
+        assert config_set_command("alerting.pagerduty.api_key", "k", secret=True) == 1
+    assert not (tmp_path / ".nthlayer" / "config.yaml").exists()
+
+
+def test_config_set_secret_keeps_a_secret_stored_without_its_mode(tmp_path: Path) -> None:
+    """SecretModeError: written, only chmod 0600 failed; the key gets its path."""
+    from nthlayer_generate.config.secrets import SecretModeError
+
+    resolver = MagicMock()
+    resolver.set_secret.side_effect = SecretModeError(1, "Operation not permitted", "creds")
+    with (
+        patch.object(Path, "home", return_value=tmp_path),
+        patch("nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver),
+    ):
+        assert config_set_command("alerting.pagerduty.api_key", "k", secret=True) == 0
+    saved = yaml.safe_load((tmp_path / ".nthlayer" / "config.yaml").read_text(encoding="utf-8"))
+    assert saved["alerting"]["pagerduty"]["api_key_secret"] == "pagerduty/api_key"
 
 
 def test_config_set_help_example_is_a_settable_key() -> None:

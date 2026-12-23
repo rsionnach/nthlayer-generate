@@ -31,6 +31,7 @@ from nthlayer_generate.config.loader import (
 )
 from nthlayer_generate.config.secrets import (
     SecretBackend,
+    SecretModeError,
     get_secret_resolver,
 )
 
@@ -330,7 +331,21 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
         return 1
 
     if secret_path is not None:
-        if not get_secret_resolver().set_secret(secret_path, value or ""):
+        # As setup._store_secret: a secret written whose 0600 mode failed is
+        # stored (warn, go on); any other filesystem failure is reported, and
+        # the configuration is left unchanged.
+        try:
+            stored = get_secret_resolver().set_secret(secret_path, value or "")
+        except SecretModeError as e:
+            print(
+                f"Stored the secret {secret_path} in {e.filename}, but could not set "
+                f"its mode to 0600 ({e.strerror}). Restrict it yourself: chmod 600 {e.filename}"
+            )
+            stored = True
+        except OSError as e:
+            print(f"Could not store the secret {secret_path}: {e}")
+            return 1
+        if not stored:
             print(f"Failed to store secret: {secret_path}")
             print("Ensure the backend supports writing (file, vault)")
             return 1

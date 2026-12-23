@@ -31,7 +31,7 @@ from nthlayer_common.manifest.openslo.parser import LATENCY_THRESHOLD_ANNOTATION
 from nthlayer_common.manifest.parser.v2 import OpenSRMV2ParseError, parse_opensrm_v2
 from nthlayer_common.manifest.v1_compat import convert_v1_to_v2
 
-from nthlayer_generate.cli.migrate_manifest import _tidy_floats
+from nthlayer_generate.cli.migrate_manifest import tidy_floats
 from nthlayer_generate.cli.ux import console, error, header, success, warning
 
 if TYPE_CHECKING:
@@ -181,8 +181,6 @@ def _whole_number_as_int(value: float) -> int | float:
 def _legacy_to_srm_v1(
     manifest: ReliabilityManifest,
     lost: list[str] | None = None,
-    *,
-    latency_objective_carried: bool = False,
 ) -> dict[str, Any]:
     """Serialise a legacy-loaded manifest as an srm/v1 document.
 
@@ -204,8 +202,10 @@ def _legacy_to_srm_v1(
     ``spec.slos`` entries. What srm/v1 cannot express is appended to *lost*
     (when given) rather than dropped silently [opensrm-wo62.1].
 
-    *latency_objective_carried*: the caller writes a latency SLO's objective
-    itself (``legacy_to_v2`` does), so its loss here is not reported.
+    Since opensrm-h2zs this document is only ``legacy_to_v2``'s intermediate,
+    never written, so what goes in *lost* is said in v2 terms
+    (opensrm-zwvy): a latency SLO's objective, which srm/v1 has no form for,
+    is not reported, because ``legacy_to_v2`` writes it itself.
     """
     result: dict[str, Any] = {
         "apiVersion": "srm/v1",
@@ -233,10 +233,12 @@ def _legacy_to_srm_v1(
         result["spec"]["slos"] = {}
         for slo in manifest.slos:
             if slo.name in _SRM_V1_REJECTED_SLO_NAMES:
-                # Written as an SLO, srm/v1 would refuse the whole file.
+                # A v2 judgment threshold type, which the legacy file declared
+                # as a plain SLO: it names none of the threshold's bounds.
                 lost.append(
                     f"{slo.name}: SLO target={slo.target!r} window={slo.window!r} "
-                    f"(srm/v1 rejects '{slo.name}'); {_V2_NEXT_STEP}"
+                    f"('{slo.name}' is a v2 judgment threshold, and this SLO declares "
+                    "none of its bounds); declare it under spec.judgment_threshold"
                 )
                 continue
             target: float = slo.target
@@ -251,14 +253,9 @@ def _legacy_to_srm_v1(
                     lost.append(
                         f"{slo.name}: latency SLO objective={slo.target!r} "
                         f"window={slo.window!r} (no latency bound was loaded for it, "
-                        "and srm/v1 carries the bound as the target)"
+                        "and a v2 latency SLO is defined by its bound)"
                     )
                     continue
-                if not latency_objective_carried:
-                    lost.append(
-                        f"{slo.name}: objective={slo.target!r} (srm/v1 carries a latency "
-                        "SLO's bound as its target, and has no form for the objective)"
-                    )
                 if slo.unit and slo.unit != "ms":
                     lost.append(
                         f"{slo.name}: unit={slo.unit!r} (the bound is threshold_ms, written in ms)"
@@ -271,7 +268,7 @@ def _legacy_to_srm_v1(
                 # is kept as written). Only a latency SLO has a bound in
                 # srm/v1.
                 lost.append(
-                    f"{slo.name}: threshold_ms={slo.threshold_ms!r} (srm/v1 carries a bound "
+                    f"{slo.name}: threshold_ms={slo.threshold_ms!r} (v2 carries a bound "
                     f"only on a latency SLO, and this one is typed {slo.slo_type!r})"
                 )
             # ``type`` always: common's srm/v1 parser infers it only from a
@@ -479,9 +476,7 @@ def legacy_to_v2(manifest: ReliabilityManifest) -> V2Migration:
             "use letters, digits, '.', '_' or '-', starting with a letter or digit"
         )
 
-    v1 = _legacy_to_srm_v1(
-        replace(manifest, judgment_thresholds=[]), lost, latency_objective_carried=True
-    )
+    v1 = _legacy_to_srm_v1(replace(manifest, judgment_thresholds=[]), lost)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         document = convert_v1_to_v2(v1)
@@ -551,7 +546,7 @@ def legacy_to_v2(manifest: ReliabilityManifest) -> V2Migration:
         if dep.type:
             lost.append(f"dependency {dep.name}: type={dep.type!r} (a v2 dependency has no type)")
 
-    document = _tidy_floats(document)
+    document = tidy_floats(document)
     _drop_unloadable_slos(document, lost)
     # The document must load as v2, and load as the same SLOs: v2 infers an
     # SLO's type from its query or name, so a type that changes is reported.

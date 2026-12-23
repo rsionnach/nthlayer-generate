@@ -149,7 +149,7 @@ def migrate_manifest_command(
         return 1
 
     # Before the round trip, so the parse below checks the values written.
-    v2_data = _tidy_floats(v2_data)
+    v2_data = tidy_floats(v2_data)
 
     out_path = Path(output_path) if output_path else in_path.with_suffix(".v2.yaml")
     try:
@@ -238,7 +238,7 @@ with 12 or more nines (99.99999999996) becomes a target of 1.0. That edge is
 accepted without a warning: no manifest declares such a value."""
 
 
-def _tidy_floats(value: Any) -> Any:
+def tidy_floats(value: Any) -> Any:
     """Return *value* with every float rounded to ``_TIDY_PLACES`` decimal places (opensrm-18uw).
 
     The v1 converters divide percentages by 100, which leaves binary noise
@@ -249,9 +249,9 @@ def _tidy_floats(value: Any) -> Any:
     if isinstance(value, float):
         return round(value, _TIDY_PLACES)
     if isinstance(value, dict):
-        return {key: _tidy_floats(item) for key, item in value.items()}
+        return {key: tidy_floats(item) for key, item in value.items()}
     if isinstance(value, list):
-        return [_tidy_floats(item) for item in value]
+        return [tidy_floats(item) for item in value]
     return value
 
 

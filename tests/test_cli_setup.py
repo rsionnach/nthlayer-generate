@@ -1193,8 +1193,28 @@ class TestTeamIsGatedAtTheWizardBoundary:
         """Since opensrm-uoue the team becomes the v2 owner group:default/<team>,
         whose name part is [A-Za-z0-9][A-Za-z0-9._-]* (spec/v2 schema.json
         EntityRef), as in init (opensrm-hzc3). A colon was accepted before."""
-        written = self._run_wizard(tmp_path, monkeypatch, "payment-api", team)
-        assert not written.exists()
+        # The refusal must come from the team prompt, not from the v2
+        # conversion further on, which refuses the same team (migrate's
+        # legacy_to_v2): neither the type menu nor the conversion is reached.
+        reached: list[str] = []
+        monkeypatch.chdir(tmp_path)
+        answers = iter(["payment-api", team])
+        monkeypatch.setattr(
+            "nthlayer_generate.cli.setup._prompt", lambda *a, **k: next(answers, "")
+        )
+        monkeypatch.setattr(
+            "nthlayer_generate.cli.setup.select",
+            lambda label, choices, **k: reached.append("select") or choices[0],
+        )
+        monkeypatch.setattr(
+            "nthlayer_generate.cli.setup.legacy_text_to_v2",
+            lambda *a, **k: reached.append("legacy_text_to_v2"),
+        )
+        from nthlayer_generate.cli.setup import _create_first_service
+
+        assert _create_first_service() == 1
+        assert reached == []
+        assert not (tmp_path / "services" / "payment-api.yaml").exists()
 
 
 class TestWizardNameIsNotImplicitlyRetyped:

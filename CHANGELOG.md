@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.0.6](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.5...v7.0.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* CLI output that printed the wrong thing (opensrm-pjs8) ([be9e65b](https://github.com/rsionnach/nthlayer-generate/commit/be9e65bea0ddda2d874d0b094ec40f24e58152fb))
+* fold in the gate's advisory notes (opensrm-gxgo) ([d3fdaeb](https://github.com/rsionnach/nthlayer-generate/commit/d3fdaebfeb35f074aa4f42305f8089c4c844c3e1))
+* generate-slo offers only sloth; alerts tip says why (opensrm-0khv) ([92bcf19](https://github.com/rsionnach/nthlayer-generate/commit/92bcf19c47b77c53e3db375ed54c8579c701ca69))
+
 ## [7.0.5](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.4...v7.0.5) (2026-12-23)
 
 

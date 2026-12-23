@@ -16,9 +16,10 @@ import warnings
 from pathlib import Path
 from typing import Any
 
+import pytest
 import structlog
 import yaml
-from nthlayer_common.manifest import load_manifest
+from nthlayer_common.manifest import ManifestLoadError, load_manifest
 
 from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
 
@@ -65,23 +66,24 @@ def test_resource_dependencies_are_not_apis() -> None:
     assert all(e["hint"] for e in skipped)
 
 
-def test_a_leftover_type_takes_the_technology_path(tmp_path: Path) -> None:
-    """A v2 file that still declares ``type: database`` on a resource is judged
-    by that type, not by its ref kind, while the key is deprecated (opensrm-fyo4.1,
-    fyo4.3): it goes down the technology path, finds no technology (v2 has no key
-    for one) and is skipped as ``no_technology_declared``, not as a resource."""
+def test_a_typed_v2_dependency_is_refused_at_load(tmp_path: Path) -> None:
+    """v2 has no dependency ``type`` key (spec/v2 AUTHORING 7.5: the entity ref
+    kind carries it). nthlayer-common refuses it since 6.5.1 (opensrm-fyo4.3),
+    so generate never sees a typed v2 dependency and the deprecation-period
+    branch that honoured one is gone (opensrm-8jm7)."""
     data = yaml.safe_load(API_FULL_V2.read_text())
     (postgres,) = [
         d for d in data["spec"]["dependencies"] if d["service"] == "resource:default/postgresql"
     ]
+    untyped = tmp_path / "api-full-v2.yaml"
+    untyped.write_text(yaml.safe_dump(data))
     postgres["type"] = "database"
-    path = tmp_path / "api-full-v2-typed.yaml"
-    path.write_text(yaml.safe_dump(data))
+    typed = tmp_path / "api-full-v2-typed.yaml"
+    typed.write_text(yaml.safe_dump(data))
 
-    spec, skipped = _dependencies_and_skips(path)
-
-    assert {(e["dependency"], e["reason"]) for e in skipped} == {
-        ("postgresql", "no_technology_declared"),
-        ("redis", "resource_not_an_api"),
-    }
-    assert [d["name"] for d in spec["services"]] == ["user-service", "stripe-api"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        load_manifest(untyped)  # the control: only the key differs
+        with pytest.raises(ManifestLoadError, match="postgresql") as refused:
+            load_manifest(typed)
+    assert not refused.value.backstop

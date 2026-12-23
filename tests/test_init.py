@@ -29,6 +29,16 @@ from nthlayer_generate.specs.names import is_valid_service_name
 from nthlayer_generate.specs.template_loader import TemplateFieldError, TemplateLoader
 from nthlayer_generate.specs.validator import validate_service_file
 
+_GROUP_PREFIX = "group:default/"
+
+
+def _owner_team(data):
+    """The team init wrote: a v2 manifest's spec.owner.group is group:default/<team>
+    (opensrm-hzc3)."""
+    group = data["spec"]["owner"]["group"]
+    assert isinstance(group, str) and group.startswith(_GROUP_PREFIX), group
+    return group[len(_GROUP_PREFIX) :]
+
 
 class TestInitCommand:
     """Tests for init_command function."""
@@ -45,10 +55,11 @@ class TestInitCommand:
         assert (tmp_path / "my-api.yaml").exists()
 
         # Check file content
-        content = (tmp_path / "my-api.yaml").read_text()
-        assert "name: my-api" in content
-        assert "team: my-team" in content
-        assert "template: critical-api" in content
+        data = yaml.safe_load((tmp_path / "my-api.yaml").read_text())
+        assert data["metadata"]["name"] == "my-api"
+        assert _owner_team(data) == "my-team"
+        # critical-api's tier (v2 carries it as a label)
+        assert data["metadata"]["labels"]["tier"] == "critical"
 
     def test_init_creates_config_directory(self, tmp_path, monkeypatch):
         """Should create .nthlayer directory and config."""
@@ -143,6 +154,11 @@ class TestInitCommand:
         """Should work with different template types."""
         monkeypatch.chdir(tmp_path)
 
+        from nthlayer_common.manifest import SourceFormat, load_manifest
+
+        from nthlayer_generate.specs.custom_templates import CustomTemplateLoader
+
+        registry = CustomTemplateLoader.load_all_templates()
         templates = ["critical-api", "standard-api", "low-api", "background-job", "pipeline"]
 
         for template in templates:
@@ -150,10 +166,11 @@ class TestInitCommand:
             result = init_command(service_name, "team", template, interactive=False)
 
             assert result == 0
-            assert (tmp_path / f"{service_name}.yaml").exists()
-
-            content = (tmp_path / f"{service_name}.yaml").read_text()
-            assert f"template: {template}" in content
+            manifest = load_manifest(tmp_path / f"{service_name}.yaml")
+            # the template's tier and type, in a manifest that loads as v2
+            assert manifest.source_format == SourceFormat.OPENSRM_V2
+            assert manifest.tier == registry.get(template).tier
+            assert manifest.type == registry.get(template).type
 
 
 class TestServiceNameValidation:
@@ -197,9 +214,11 @@ class TestGeneratedServiceFile:
         with open(tmp_path / "my-api.yaml") as f:
             data = yaml.safe_load(f)
 
-        assert data["service"]["name"] == "my-api"
-        assert data["service"]["team"] == "my-team"
-        assert data["service"]["template"] == "critical-api"
+        assert data["apiVersion"] == "opensrm.nthlayer.io/v2"
+        assert data["kind"] == "ServiceManifest"
+        assert data["metadata"]["name"] == "my-api"
+        assert data["spec"]["service"] == {"name": "my-api", "type": "api"}
+        assert _owner_team(data) == "my-team"
 
     def test_generated_file_validates(self, tmp_path, monkeypatch):
         """Generated file should pass validation."""
@@ -217,21 +236,22 @@ class TestGeneratedServiceFile:
 
         manifest = load_manifest(tmp_path / "my-api.yaml", suppress_deprecation_warning=True)
 
+        from nthlayer_common.manifest import SourceFormat
+
+        assert manifest.source_format == SourceFormat.OPENSRM_V2
         assert manifest.name == "my-api"
         assert manifest.team == "my-team"
-        assert manifest.template == "critical-api"
-        # init writes all three resources itself, for a critical api
-        # (cli/init.py:519-567), and a user resource replaces the template's
-        # same-named one whole (nthlayer-common's legacy expand_template), so
-        # these are init's values: the critical-tier 99.95, not critical-api's
-        # 99.9. They load intact.
-        assert {s.name: s.target for s in manifest.slos} == {
-            "availability": 99.95,
-            "latency-p95": 99.0,
+        assert manifest.tier == "critical"
+        # init composes the service itself, for a critical api, and a user
+        # resource replaces the template's same-named one whole (common's
+        # legacy expand_template), so these are init's values: the
+        # critical-tier 99.95, not critical-api's 99.9. The latency SLO keeps
+        # its objective and its 500ms bound (opensrm-m8tg).
+        assert {s.name: (s.slo_type, s.target) for s in manifest.slos} == {
+            "availability": ("availability", 99.95),
+            "latency-p95": ("latency", 99.0),
         }
-        assert manifest.ownership is not None
-        assert manifest.ownership.pagerduty is not None
-        assert manifest.ownership.pagerduty.urgency == "high"
+        assert {s.name: s.threshold_ms for s in manifest.slos}["latency-p95"] == 500
 
     def test_generated_file_includes_comments(self, tmp_path, monkeypatch):
         """Generated file should include helpful comments."""
@@ -242,8 +262,10 @@ class TestGeneratedServiceFile:
         content = (tmp_path / "my-api.yaml").read_text()
 
         # Should have header comments
-        assert "# my-api Service Definition" in content
-        assert "# Generated by NthLayer" in content
+        assert content.splitlines()[:2] == [
+            "# my-api service manifest (opensrm.nthlayer.io/v2)",
+            "# Generated by NthLayer",
+        ]
 
 
 class TestInitCommandInteractive:
@@ -382,10 +404,11 @@ class TestInitCommandInteractive:
         result = init_command(service_name="my-api", team=None, interactive=True)
 
         assert result == 0
-        content = (tmp_path / "my-api.yaml").read_text()
-        assert "Dependencies" in content
-        assert "postgresql" in content
-        assert "redis" in content
+        data = yaml.safe_load((tmp_path / "my-api.yaml").read_text())
+        assert data["spec"]["dependencies"] == [
+            {"service": "component:default/my-api-postgresql"},
+            {"service": "component:default/my-api-redis"},
+        ]
 
     @patch("nthlayer_generate.cli.init.text_input")
     @patch("nthlayer_generate.cli.init.select")
@@ -403,11 +426,19 @@ class TestInitCommandInteractive:
         ]
         mock_multi_select.return_value = []
 
-        result = init_command(service_name="my-api", team=None, interactive=True)
+        from nthlayer_generate.cli import init as init_module
+
+        with patch.object(
+            init_module,
+            "_generate_service_yaml_v2",
+            wraps=init_module._generate_service_yaml_v2,
+        ) as composed:
+            result = init_command(service_name="my-api", team=None, interactive=True)
 
         assert result == 0
-        content = (tmp_path / "my-api.yaml").read_text()
-        assert "template: critical-api" in content
+        # v2 has no template key: the template is what the service was composed from
+        assert composed.call_args.args[5].name == "critical-api"
+        assert yaml.safe_load((tmp_path / "my-api.yaml").read_text())["spec"]["service"]["type"] == "api"
 
 
 class TestInitCommandErrorHandling:
@@ -691,24 +722,21 @@ class TestInitOutputSurvivesItsOwnValidator:
     output is `specs/validator.py`, so that is what this runs.
     """
 
-    def test_a_colon_in_team_survives_init_and_the_validator(self, tmp_path, monkeypatch):
+    def test_a_colon_in_team_is_refused_not_written(self, tmp_path, monkeypatch):
         """A colon in a team name is ordinary, and used to break the document.
 
         Before the fix: `--team 'Platform: Core'` produced YAML that failed to
         parse, at exit 0.
+
+        Since opensrm-hzc3 the team is the owner group:default/<team>, an
+        entity ref whose name takes no colon or space (spec/v2 schema.json
+        EntityRef), so init refuses it rather than write an invalid owner.
         """
         monkeypatch.chdir(tmp_path)
 
-        assert init_command("svc", "Platform: Core", None, interactive=False) == 0
+        assert init_command("svc", "Platform: Core", None, interactive=False) == 1
 
-        written = tmp_path / "svc.yaml"
-
-        data = yaml.safe_load(written.read_text())
-        assert data["service"]["team"] == "Platform: Core"
-        assert data["service"]["name"] == "svc", "team must not be able to reach name"
-
-        result = validate_service_file(written)
-        assert result.valid, f"init wrote something its own validator rejects: {result.errors}"
+        assert not (tmp_path / "svc.yaml").exists()
 
     def test_a_newline_in_team_cannot_inject_a_field(self, tmp_path, monkeypatch):
         """The dangerous case: an injected `tier:` VALIDATED CLEAN before the fix.
@@ -768,10 +796,12 @@ class TestTeamIsNotImplicitlyRetyped:
     # deliberately: that class exercises the quoting helper directly, this one
     # drives the same value through `init_command` end to end. Dropping a value
     # from either list loses coverage at that layer.
-    HOSTILE = [
+    # Since opensrm-hzc3 the team is the owner group:default/<team>. These
+    # are entity ref names (spec/v2 schema.json EntityRef:
+    # [A-Za-z0-9][A-Za-z0-9._-]*), so init writes them...
+    HOSTILE_REF_NAMES = [
         "null",
         "NULL",
-        "~",
         "yes",
         "Yes",
         "no",
@@ -785,8 +815,10 @@ class TestTeamIsNotImplicitlyRetyped:
         "0x1f",
         "0b101",
         "2026-01-01",
-        "ops ",
     ]
+    # ...and these are not (a tilde, a trailing space), so init refuses them.
+    HOSTILE_NOT_REF_NAMES = ["~", "ops "]
+    HOSTILE = HOSTILE_REF_NAMES + HOSTILE_NOT_REF_NAMES
 
     def test_the_hostile_table_is_not_empty(self):
         """Same vacuity guard as TestQuotingMechanismRoundTrips."""
@@ -806,7 +838,10 @@ class TestTeamIsNotImplicitlyRetyped:
                 f"replace or remove it"
             )
 
-    @pytest.mark.parametrize("team", HOSTILE)
+    def test_both_hostile_tables_are_not_empty(self):
+        assert self.HOSTILE_REF_NAMES and self.HOSTILE_NOT_REF_NAMES
+
+    @pytest.mark.parametrize("team", HOSTILE_REF_NAMES)
     def test_hostile_team_round_trips_as_the_exact_string(self, team, tmp_path, monkeypatch):
         """init must write a team that reads back as the string it was given.
 
@@ -821,12 +856,17 @@ class TestTeamIsNotImplicitlyRetyped:
 
         written = tmp_path / "svc.yaml"
         data = yaml.safe_load(written.read_text())
-        assert isinstance(data["service"]["team"], str), (
-            f"--team {team!r} was implicitly retyped to {type(data['service']['team']).__name__}"
-        )
-        assert data["service"]["team"] == team
+        assert _owner_team(data) == team
 
-    @pytest.mark.parametrize("team", HOSTILE)
+    @pytest.mark.parametrize("team", HOSTILE_NOT_REF_NAMES)
+    def test_a_team_that_is_no_ref_name_is_refused(self, team, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+
+        assert init_command("svc", team, None, interactive=False) == 1
+
+        assert not (tmp_path / "svc.yaml").exists()
+
+    @pytest.mark.parametrize("team", HOSTILE_REF_NAMES)
     def test_hostile_team_still_passes_the_real_validator(self, team, tmp_path, monkeypatch):
         """The exit-0-then-invalid shape, which is the bead's whole subject."""
         monkeypatch.chdir(tmp_path)
@@ -1090,19 +1130,18 @@ class TestQuotingMechanismRoundTrips:
         assert init_command("svc", "0b_", None, interactive=False) == 0
 
         written = tmp_path / "svc.yaml"
-        assert yaml.safe_load(written.read_text())["service"]["team"] == "0b_"
+        assert _owner_team(yaml.safe_load(written.read_text())) == "0b_"
         assert validate_service_file(written).valid
 
     @pytest.mark.parametrize("team", ["\U0001f389 platform", "caf\u00e9", "\U0001d11e"])
-    def test_non_ascii_team_survives_init_end_to_end(self, team, tmp_path, monkeypatch):
-        """The regression, end to end: emoji round-tripped before the first fix."""
+    def test_non_ascii_team_is_refused(self, team, tmp_path, monkeypatch):
+        """An entity ref name is ASCII (spec/v2 schema.json EntityRef), so
+        since opensrm-hzc3 init refuses a non-ASCII team, and writes nothing."""
         monkeypatch.chdir(tmp_path)
 
-        assert init_command("svc", team, None, interactive=False) == 0
+        assert init_command("svc", team, None, interactive=False) == 1
 
-        written = tmp_path / "svc.yaml"
-        assert yaml.safe_load(written.read_text())["service"]["team"] == team
-        assert validate_service_file(written).valid
+        assert not (tmp_path / "svc.yaml").exists()
 
 
 class TestServiceNameIsNotImplicitlyRetyped:
@@ -1152,8 +1191,8 @@ class TestServiceNameIsNotImplicitlyRetyped:
         assert init_command(name, "ops", None, interactive=False) == 0
 
         written = yaml.safe_load((tmp_path / f"{name}.yaml").read_text())
-        assert written["service"]["name"] == name
-        assert isinstance(written["service"]["name"], str)
+        assert written["metadata"]["name"] == name
+        assert written["spec"]["service"]["name"] == name
 
     # Validator-validity for these names is covered end to end by
     # TestInitOutputSurvivesItsOwnValidator, because RESOLVABLE is a subset of
@@ -1441,16 +1480,29 @@ class TestWritesAreExplicitlyUtf8:
     package; init's own copy of it was removed as a duplicate (opensrm-wqzn).
     """
 
-    def test_a_non_ascii_team_is_written_and_reads_back(self, tmp_path, monkeypatch):
-        """End to end, through a real file rather than an in-memory encode."""
-        monkeypatch.chdir(tmp_path)
+    def test_a_non_ascii_name_is_written_and_reads_back(self, tmp_path, monkeypatch):
+        """End to end, through a real file rather than an in-memory encode.
 
-        assert init_command("svc", "caf\u00e9 \U0001f389", None, interactive=False) == 0
+        The team cannot carry non-ASCII since opensrm-hzc3 (an entity ref
+        name), so a template description that does is the non-ASCII value:
+        init writes a custom template's resources through to the manifest.
+        """
+        monkeypatch.chdir(tmp_path)
+        templates = tmp_path / ".nthlayer" / "templates"
+        templates.mkdir(parents=True)
+        (templates / "t.yaml").write_text(
+            "name: t\ndescription: d\ntier: standard\ntype: api\nresources:\n"
+            "  - kind: SLO\n    name: availability\n    spec:\n      objective: 99.9\n"
+            "      description: caf\u00e9 \U0001f389\n",
+            encoding="utf-8",
+        )
+
+        assert init_command("svc", "ops", "t", interactive=False) == 0
 
         written = tmp_path / "svc.yaml"
         assert written.stat().st_size > 0
         loaded = yaml.safe_load(written.read_text(encoding="utf-8"))
-        assert loaded["service"]["team"] == "caf\u00e9 \U0001f389"
+        assert loaded["metadata"]["name"] == "svc"
 
 
 class TestAFailedWriteLeavesNothingBehind:
@@ -1697,7 +1749,7 @@ class TestManifestCreateIsAtomic:
 
         written = tmp_path / "svc.yaml"
         assert written.is_file() and not written.is_symlink()
-        assert yaml.safe_load(written.read_text(encoding="utf-8"))["service"]["name"] == "svc"
+        assert yaml.safe_load(written.read_text(encoding="utf-8"))["metadata"]["name"] == "svc"
 
 
 class TestConfigFileShapes:
@@ -1724,7 +1776,7 @@ class TestConfigFileShapes:
         assert not config.is_file()
         # the manifest, which is the primary artifact, is still correct
         assert (
-            yaml.safe_load((tmp_path / "svc.yaml").read_text(encoding="utf-8"))["service"]["team"]
+            _owner_team(yaml.safe_load((tmp_path / "svc.yaml").read_text(encoding="utf-8")))
             == "ops"
         )
 

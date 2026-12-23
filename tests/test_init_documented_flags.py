@@ -719,12 +719,14 @@ class TestNonInteractiveFlag:
         # wrote nothing would satisfy "did not hang" and still be broken.
         manifest = tmp_path / "my-service.yaml"
         assert manifest.exists()
-        service = yaml.safe_load(manifest.read_text())["service"]
-        assert service["name"] == "my-service"
-        assert service["team"] == "platform"
-        # The defaults init falls back to when no menu ran (cli/init.py).
-        assert service["tier"] == "standard"
-        assert service["type"] == "api"
+        data = yaml.safe_load(manifest.read_text())
+        assert data["apiVersion"] == "opensrm.nthlayer.io/v2"
+        assert data["spec"]["service"]["name"] == "my-service"
+        assert data["spec"]["owner"] == {"group": "group:default/platform"}
+        # The defaults init falls back to when no menu ran (cli/init.py); v2
+        # carries the tier as a label (common's convert_v1_to_v2).
+        assert data["metadata"]["labels"]["tier"] == "standard"
+        assert data["spec"]["service"]["type"] == "api"
 
     def test_the_banner_describes_the_mode_it_is_in(self, tmp_path, monkeypatch, capsys):
         """The banner is the only thing distinguishing what the two modes say.
@@ -829,7 +831,8 @@ class TestNonInteractiveFlag:
             assert written, f"{label}: wrote no manifest"
             # The file is named after the positional, and parses.
             assert written[0].stem == _service_name(argv)
-            assert yaml.safe_load(written[0].read_text())["service"]["name"] == _service_name(argv)
+            loaded = yaml.safe_load(written[0].read_text())
+            assert loaded["spec"]["service"]["name"] == _service_name(argv)
 
 
 class TestGeneratedOutputExamples:
@@ -878,10 +881,16 @@ class TestGeneratedOutputExamples:
         assert re.findall(r"◉ (\S+)", transcript) == dependencies
 
     @pytest.mark.parametrize("heading,args", BLOCKS, ids=[b[0] for b in BLOCKS])
-    def test_block_is_byte_identical_to_real_output(self, heading, args):
-        from nthlayer_generate.cli.init import _generate_service_yaml_v2
+    def test_block_is_byte_identical_to_real_output(self, heading, args, tmp_path):
+        """What init writes: the composed service converted to v2 (opensrm-hzc3)."""
+        from nthlayer_generate.cli.init import (
+            _generate_service_yaml_v2,
+            _legacy_to_v2_manifest,
+            _render_v2,
+        )
 
-        assert self._block(heading) == _generate_service_yaml_v2(*args)
+        migration = _legacy_to_v2_manifest(_generate_service_yaml_v2(*args), tmp_path)
+        assert self._block(heading) == _render_v2(args[0], migration)
 
     def test_built_in_template_table_matches_the_registry(self):
         """The table's tier and type columns are what --template actually sets."""

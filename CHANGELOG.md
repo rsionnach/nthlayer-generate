@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.0.8](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.7...v7.0.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* migrate's v2 warnings give v2 reasons (opensrm-zwvy) ([2feab05](https://github.com/rsionnach/nthlayer-generate/commit/2feab05cf3e53d352d7cec0259e494a06a6cb455))
+* setup writes an opensrm v2 manifest (opensrm-uoue) ([d89445f](https://github.com/rsionnach/nthlayer-generate/commit/d89445f50fbce82fb933978ed10c7420714a0c1e))
+
+
+### Documentation
+
+* setup and migrate comments match the v2 path (opensrm-ydxj) ([447eb82](https://github.com/rsionnach/nthlayer-generate/commit/447eb82e06cae8b1a3f0557d6bda845b4074877f))
+
 ## [7.0.7](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.6...v7.0.7) (2026-12-23)
 
 

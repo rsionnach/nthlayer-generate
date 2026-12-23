@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.0.4](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.3...v7.0.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* a v2 resource dependency is not an API (opensrm-fyo4.2) ([3b48646](https://github.com/rsionnach/nthlayer-generate/commit/3b4864697923068df25ab829f3ebb33b7f948a2c))
+
+
+### Documentation
+
+* name the leftover-type test for what it pins (opensrm-fyo4.2) ([38c9ce7](https://github.com/rsionnach/nthlayer-generate/commit/38c9ce77901bae72726f314308508eaa957da4d4))
+
 ## [7.0.3](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.2...v7.0.3) (2026-12-22)
 
 

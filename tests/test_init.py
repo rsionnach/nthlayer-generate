@@ -1,5 +1,6 @@
 """Tests for init command."""
 
+import argparse
 import ast
 import importlib
 import json
@@ -12,10 +13,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
+from nthlayer_common.manifest import ManifestLoadError, SourceFormat, load_manifest
 from service_name_cases import SERVICE_NAME_CASES
 
 from nthlayer_generate.cli._yaml import is_valid_team, quoted_yaml_scalar, yaml_scalar
 from nthlayer_generate.cli.init import (
+    NEXT_STEP_COMMANDS,
     SERVICE_TYPES,
     _build_resources_yaml,
     _format_template_resources,
@@ -23,6 +26,8 @@ from nthlayer_generate.cli.init import (
     _generate_service_yaml,
     _generate_service_yaml_v2,
     _is_valid_service_name,
+    _legacy_to_v2_manifest,
+    _render_v2,
     init_command,
 )
 from nthlayer_generate.specs.names import is_valid_service_name
@@ -438,7 +443,10 @@ class TestInitCommandInteractive:
         assert result == 0
         # v2 has no template key: the template is what the service was composed from
         assert composed.call_args.args[5].name == "critical-api"
-        assert yaml.safe_load((tmp_path / "my-api.yaml").read_text())["spec"]["service"]["type"] == "api"
+        assert (
+            yaml.safe_load((tmp_path / "my-api.yaml").read_text())["spec"]["service"]["type"]
+            == "api"
+        )
 
 
 class TestInitCommandErrorHandling:
@@ -1485,14 +1493,16 @@ class TestWritesAreExplicitlyUtf8:
 
         The team cannot carry non-ASCII since opensrm-hzc3 (an entity ref
         name), so a template description that does is the non-ASCII value:
-        init writes a custom template's resources through to the manifest.
+        init writes a custom template's resources through to the manifest,
+        except an SLO it generates itself (availability, latency-p95), which
+        replaces the template's, so the template's SLO is named error-rate.
         """
         monkeypatch.chdir(tmp_path)
         templates = tmp_path / ".nthlayer" / "templates"
         templates.mkdir(parents=True)
         (templates / "t.yaml").write_text(
             "name: t\ndescription: d\ntier: standard\ntype: api\nresources:\n"
-            "  - kind: SLO\n    name: availability\n    spec:\n      objective: 99.9\n"
+            "  - kind: SLO\n    name: error-rate\n    spec:\n      objective: 99.9\n"
             "      description: caf\u00e9 \U0001f389\n",
             encoding="utf-8",
         )
@@ -1503,6 +1513,10 @@ class TestWritesAreExplicitlyUtf8:
         assert written.stat().st_size > 0
         loaded = yaml.safe_load(written.read_text(encoding="utf-8"))
         assert loaded["metadata"]["name"] == "svc"
+        slos = {slo.name: slo for slo in load_manifest(written).slos}
+        assert slos["error-rate"].description == "caf\u00e9 \U0001f389"
+        # written literally (allow_unicode), not as a YAML escape
+        assert "caf\u00e9 \U0001f389".encode() in written.read_bytes()
 
 
 class TestAFailedWriteLeavesNothingBehind:
@@ -1701,7 +1715,9 @@ class TestManifestCreateIsAtomic:
                 assert init_command("svc", "ops", None, interactive=False) == 1
 
             (message,) = [call.args[0] for call in reported.call_args_list]
-            assert message.startswith("svc.yaml already exists (a symbolic link that cannot be followed")
+            assert message.startswith(
+                "svc.yaml already exists (a symbolic link that cannot be followed"
+            )
         finally:
             locked.chmod(0o755)
         assert (locked / "target.yaml").read_text(encoding="utf-8") == "mine: true\n"
@@ -1949,3 +1965,53 @@ class TestNthlayerDirFalseSuccess:
             "deliberately NOT fatal: the manifest was written correctly, so a CI "
             "gate keying on the exit code is right to pass (opensrm-t4rd)"
         )
+
+
+class TestV2Output:
+    """What init adds to write v2 (opensrm-hzc3)."""
+
+    @staticmethod
+    def _leftovers(directory):
+        return sorted(p.name for p in directory.iterdir() if p.name.startswith(".nthlayer-init-"))
+
+    def test_the_temporary_legacy_file_is_removed(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        assert init_command("svc", "ops", None, interactive=False) == 0
+        assert self._leftovers(tmp_path) == []
+
+    def test_the_temporary_legacy_file_is_removed_when_it_does_not_load(self, tmp_path):
+        content = _generate_service_yaml_v2("svc", "ops", "standard", "api", [])
+        with patch(
+            "nthlayer_generate.cli.init.load_manifest", side_effect=ManifestLoadError("refused")
+        ):
+            with pytest.raises(ManifestLoadError):
+                _legacy_to_v2_manifest(content, tmp_path)
+        assert self._leftovers(tmp_path) == []
+
+    def test_a_conversion_init_cannot_make_writes_nothing(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        with patch("nthlayer_generate.cli.init.legacy_to_v2", side_effect=ValueError("no v2")):
+            assert init_command("svc", "ops", None, interactive=False) == 1
+        assert not (tmp_path / "svc.yaml").exists()
+        assert self._leftovers(tmp_path) == []
+
+    def test_a_line_break_in_a_header_item_cannot_end_the_comment(self, tmp_path):
+        migration = _legacy_to_v2_manifest(
+            _generate_service_yaml_v2("svc", "ops", "standard", "api", []), tmp_path
+        )
+        hostile = migration._replace(lost=["one\nspec: {}\n  two"], notes=["three\r\nmetadata: {}"])
+        rendered = _render_v2("svc", hostile)
+        assert yaml.safe_load(rendered) == migration.document
+        path = tmp_path / "svc.yaml"
+        path.write_text(rendered, encoding="utf-8")
+        assert load_manifest(path).source_format == SourceFormat.OPENSRM_V2
+
+    def test_the_next_steps_are_commands_that_read_a_v2_manifest(self):
+        """Step 4 suggested setup-pagerduty, which reads no manifest."""
+        from nthlayer_generate.demo import build_parser
+
+        commands = [command for _label, command in NEXT_STEP_COMMANDS]
+        assert commands == ["validate", "generate-slo", "generate-alerts"]
+        parser = build_parser()
+        (subparsers,) = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
+        assert set(commands) <= set(subparsers.choices)

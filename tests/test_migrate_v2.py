@@ -11,6 +11,7 @@ common's v2 loader, never by its text.
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -268,3 +269,100 @@ def test_an_authored_contact_annotation_the_contact_replaces_is_reported() -> No
         "metadata.annotations.opensrm.nthlayer.io/runbook='https://mine.example.com' "
         "(replaced by 'https://runbooks.example.com/pay-api' from the manifest)"
     ) in migration.lost
+
+
+def _with_slo(text: str, slo: str) -> str:
+    """LEGACY with one more SLO resource, before the Dependencies resource."""
+    return text.replace("  - kind: Dependencies", slo + "  - kind: Dependencies")
+
+
+_CALIBRATION = (
+    "  - kind: SLO\n    name: calibration\n    spec:\n      objective: 0.05\n      window: 7d\n"
+)
+
+
+def test_an_ai_gate_keeps_its_judgment_thresholds(tmp_path: Path) -> None:
+    """calibration is a judgment threshold (common SRM_V1_JUDGMENT_THRESHOLD_TYPES);
+    v2 permits it on an ai-gate (spec/v2 schema.json judgment_threshold)."""
+    text = _with_slo(LEGACY.replace("type: api", "type: ai-gate"), _CALIBRATION)
+    manifest = load_manifest(_migrate(tmp_path, text))
+    assert [t.type for t in manifest.judgment_thresholds] == ["calibration"]
+
+
+def test_a_latency_slo_reports_no_objective_loss() -> None:
+    """The srm/v1 port reports a latency objective lost; v2 carries it."""
+    lost = legacy_to_v2(_load_legacy(LEGACY)).lost
+    assert not [m for m in lost if m.startswith("latency-p95: ")]
+
+
+def test_a_bound_that_is_no_whole_number_of_ms_is_reported_not_written() -> None:
+    migration = legacy_to_v2(
+        _load_legacy(LEGACY.replace("threshold_ms: 500", "threshold_ms: 250.5"))
+    )
+    (item,) = [
+        i for i in migration.document["spec"]["slo"] if i["metadata"]["name"] == "latency-p95"
+    ]
+    assert "annotations" not in item["metadata"]
+    assert "latency-p95: threshold_ms=250.5 (a v2 bound is a whole number of ms)" in migration.lost
+
+
+def test_a_declared_percentile_is_reported() -> None:
+    """The legacy loader reads an SLO's percentile from its spec (loader.py
+    percentile=spec.get("percentile")), not from its indicator."""
+    text = LEGACY.replace(
+        "      objective: 99.0\n", "      objective: 99.0\n      percentile: 95\n"
+    )
+    manifest = _load_legacy(text)
+    assert {s.name: s.percentile for s in manifest.slos}["latency-p95"] == 95
+    lost = legacy_to_v2(manifest).lost
+    assert "latency-p95: percentile=95 (a v2 latency bound names no percentile)" in lost
+
+
+_CRITICAL_NOTE = (
+    "v1 dependencies ['pay-db'] are marked critical: true, which has no v2 equivalent "
+    "and is dropped. Declare each one's 'fallback' (what happens when it fails) in the "
+    "v2 manifest."
+)
+
+
+def test_the_converters_warnings_become_notes() -> None:
+    """criticality: high is critical: true in srm/v1, which common's converter warns of."""
+    assert legacy_to_v2(_load_legacy(LEGACY)).notes == [_CRITICAL_NOTE]
+
+
+def test_an_slo_whose_type_v2_reads_differently_is_noted() -> None:
+    """A declared indicator type (loader: explicit indicator.type) that v2,
+    reading a single query as a raw ratio, re-infers from the name."""
+    slo = (
+        "  - kind: SLO\n    name: errors\n    spec:\n      objective: 99.5\n"
+        "      indicator:\n        type: availability\n        query: sum(rate(ok[5m]))\n"
+    )
+    notes = legacy_to_v2(_load_legacy(_with_slo(LEGACY, slo))).notes
+    assert notes == [
+        _CRITICAL_NOTE,
+        "errors: loads as a 'error_rate' SLO in v2, not 'availability'",
+    ]
+
+
+def test_migrate_warns_each_lost_item_and_note(tmp_path: Path) -> None:
+    source = tmp_path / "pay-api.yaml"
+    source.write_text(LEGACY, encoding="utf-8")
+    migration = legacy_to_v2(_load_legacy(LEGACY))
+    with patch("nthlayer_generate.cli.migrate.warning") as warned:
+        assert migrate_command(str(source), dry_run=True) == 0
+    said = [c.args[0] for c in warned.call_args_list]
+    assert [s for s in said if s.startswith("Check: ")] == [f"Check: {n}" for n in migration.notes]
+    for item in migration.lost:
+        assert f"Not carried into v2: {item}" in said
+
+
+def test_a_document_that_does_not_load_as_v2_is_refused(tmp_path: Path) -> None:
+    """An empty dependency name loads as legacy (loader: Dependencies databases[].name)
+    but is no v2 dependency service, so the final load refuses it."""
+    text = LEGACY.replace("- name: pay-db", "- name: ''")
+    with pytest.raises(ValueError, match="the v2 document does not load"):
+        legacy_to_v2(_load_legacy(text))
+    source = tmp_path / "pay-api.yaml"
+    source.write_text(text, encoding="utf-8")
+    assert migrate_command(str(source), output_dir=str(tmp_path / "out")) == 1
+    assert not (tmp_path / "out").exists()

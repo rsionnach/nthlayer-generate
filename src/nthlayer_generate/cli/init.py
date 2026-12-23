@@ -305,17 +305,24 @@ def init_command(
     console.print()
     console.print("[bold]Next steps:[/bold]")
     console.print(f"  [muted]1.[/muted] Review {service_file} and customize if needed")
-    console.print(f"  [muted]2.[/muted] Validate: [info]nthlayer validate {service_file}[/info]")
-    console.print(
-        f"  [muted]3.[/muted] Generate SLOs: [info]nthlayer generate-slo {service_file}[/info]"
-    )
-    console.print(
-        f"  [muted]4.[/muted] Generate alerts: [info]nthlayer generate-alerts {service_file}[/info]"
-    )
+    for number, (label, command) in enumerate(NEXT_STEP_COMMANDS, start=2):
+        console.print(
+            f"  [muted]{number}.[/muted] {label}: [info]nthlayer {command} {service_file}[/info]"
+        )
     console.print()
     info("Pro tip: Run 'nthlayer --help' to see all commands")
 
     return 0
+
+
+# The commands init suggests after step 1 (review the file), each run on the
+# written manifest. Step 4 was setup-pagerduty, which reads no v2 manifest
+# (opensrm-hzc3).
+NEXT_STEP_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("Validate", "validate"),
+    ("Generate SLOs", "generate-slo"),
+    ("Generate alerts", "generate-alerts"),
+)
 
 
 def _legacy_to_v2_manifest(legacy_content: str, directory: Path) -> V2Migration:

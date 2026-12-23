@@ -1,5 +1,15 @@
 # Changelog
 
+## [7.0.5](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.4...v7.0.5) (2026-12-23)
+
+
+### Bug Fixes
+
+* count panels, not row headers, in the report (opensrm-2xcb) ([e739316](https://github.com/rsionnach/nthlayer-generate/commit/e739316fca93684a2c0a8a344a3781124da0babd))
+* generate-dashboard reports the built panels (opensrm-l0xo) ([69dd21c](https://github.com/rsionnach/nthlayer-generate/commit/69dd21ce5be8c2f9ea2cc4e7738524c114f32b00))
+* manifest alerts carry the manifest's runbook (opensrm-eti7) ([cd6cc4b](https://github.com/rsionnach/nthlayer-generate/commit/cd6cc4b8373515abb05cec28128ea6c21bfbd73c))
+* the Backstage dashboard link opens the built UID (opensrm-u9z8) ([1745943](https://github.com/rsionnach/nthlayer-generate/commit/1745943662f9119c1b6cfa42669dea6d55e0ba72))
+
 ## [7.0.4](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.3...v7.0.4) (2026-12-23)
 
 

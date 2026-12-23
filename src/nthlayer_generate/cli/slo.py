@@ -61,8 +61,9 @@ def _no_budget_error(slo: SLODefinition) -> str:
 
 
 def _indicator_label(slo: SLODefinition) -> str:
-    """What an SLO measures: common types a judgment SLO availability, so its
-    judgment type is the label (opensrm-pjs8)."""
+    """What an SLO measures. nthlayer-common gives a judgment SLO the
+    slo_type availability, so its label is its judgment type instead
+    (opensrm-pjs8)."""
     if slo.is_judgment_slo():
         return f"judgment ({slo.judgment_type})"
     return slo.slo_type

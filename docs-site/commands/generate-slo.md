@@ -10,7 +10,7 @@ nthlayer generate-slo <service-file> [options]
 
 ## Description
 
-The `generate-slo` command creates SLO definitions from your service.yaml specification. It supports multiple output formats for different SLO tooling ecosystems.
+The `generate-slo` command creates SLO definitions from your service.yaml specification. It writes Sloth SLO definitions.
 
 ## Options
 

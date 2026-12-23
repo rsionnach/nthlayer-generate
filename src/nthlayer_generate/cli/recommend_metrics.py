@@ -246,23 +246,22 @@ def _print_code_snippets(recommendation: MetricRecommendation, checked: bool) ->
     for the required ones: unchecked metrics are not known to be present
     (opensrm-pjs8: they were reported as all present)."""
     if not checked:
-        missing = list(recommendation.required)
+        to_show = list(recommendation.required)
     else:
-        missing = [m for m in recommendation.required if m.status == "missing"]
-        if not missing:
-            missing = [m for m in recommendation.recommended if m.status == "missing"]
-
-        if not missing:
+        to_show = [m for m in recommendation.required if m.status == "missing"]
+        if not to_show:
+            to_show = [m for m in recommendation.recommended if m.status == "missing"]
+        if not to_show:
             success("All checked metrics are present!")
             return
 
-    if not missing:
+    if not to_show:  # unchecked, and the manifest requires no metrics
         return
 
     console.print("[bold]INSTRUMENTATION EXAMPLES[/bold]")
     console.print()
 
-    for match in missing[:3]:  # Show max 3 examples
+    for match in to_show[:3]:  # Show max 3 examples
         defn = match.definition
         console.print(f"[bold cyan]{defn.name}[/bold cyan]")
         console.print(f"[muted]{defn.description}[/muted]")

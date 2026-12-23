@@ -62,7 +62,7 @@ Output:
 
   Error budget left at day 90:
     Median run:             28%
-    p75 / p95 of runs:      100% / 100%
+    p75 / p95 of runs (higher is more left): 100% / 100%
 
                      Per-Service Results
 ┏━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━┓

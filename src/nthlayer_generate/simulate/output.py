@@ -72,7 +72,7 @@ def print_simulation_table(result: SimulationResult) -> None:
         console.print(f"    Median run:             {_budget_left(forecast.p50)}")
         if forecast.p75 is not None and forecast.p95 is not None:
             console.print(
-                f"    p75 / p95 of runs:      {_budget_left(forecast.p75)}"
+                f"    p75 / p95 of runs (higher is more left): {_budget_left(forecast.p75)}"
                 f" / {_budget_left(forecast.p95)}"
             )
         console.print()

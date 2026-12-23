@@ -199,8 +199,8 @@ def _legacy_to_srm_v1(
 
     ``manifest.judgment_thresholds`` (calibration and feedback_latency, which
     common's legacy parser lifts out of ``slos``) are written back as srm/v1
-    ``spec.slos`` entries. What srm/v1 cannot express is appended to *lost*
-    (when given) rather than dropped silently [opensrm-wo62.1].
+    ``spec.slos`` entries. What the v2 manifest will not carry is appended to
+    *lost* (when given) rather than dropped silently [opensrm-wo62.1].
 
     Since opensrm-h2zs this document is only ``legacy_to_v2``'s intermediate,
     never written, so what goes in *lost* is said in v2 terms
@@ -266,7 +266,7 @@ def _legacy_to_srm_v1(
                 # common's legacy loader fills threshold_ms whatever the type
                 # (`errors-p99` is error_rate by its name; an indicator.type
                 # is kept as written). Only a latency SLO has a bound in
-                # srm/v1.
+                # v2 (its latency-threshold annotation).
                 lost.append(
                     f"{slo.name}: threshold_ms={slo.threshold_ms!r} (v2 carries a bound "
                     f"only on a latency SLO, and this one is typed {slo.slo_type!r})"

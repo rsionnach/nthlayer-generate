@@ -17,11 +17,13 @@ import argparse
 import os
 from pathlib import Path
 
-# Shared with init, not copied (opensrm-h9fq); they live in cli/_yaml.py so
-# neither command imports the other's privates (opensrm-d5ce).
 from nthlayer_common.manifest import ManifestLoadError
 
+# Shared with init, not copied (opensrm-h9fq); they live in cli/_yaml.py so
+# neither command imports the other's privates (opensrm-d5ce).
 from nthlayer_generate.cli._yaml import yaml_scalar
+
+# init's v2 conversion, public so setup writes v2 the same way (opensrm-uoue).
 from nthlayer_generate.cli.init import legacy_text_to_v2, render_v2_manifest
 from nthlayer_generate.cli.migrate import is_ref_name
 from nthlayer_generate.cli.ux import (

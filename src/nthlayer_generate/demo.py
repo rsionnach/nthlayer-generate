@@ -544,9 +544,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     generate_parser.add_argument(
         "--format",
-        choices=["sloth", "prometheus", "openslo"],
+        choices=["sloth"],
         default="sloth",
-        help="Output format",
+        help="Output format (sloth)",
     )
     generate_parser.add_argument(
         "--env", "--environment", dest="environment", help="Environment name (dev, staging, prod)"

@@ -25,7 +25,7 @@ def generate_slo_command(
     Args:
         service_file: Path to service YAML file
         output_dir: Output directory for generated files
-        format: Output format (sloth, prometheus, openslo)
+        format: Output format; sloth is the only one
         environment: Environment name (dev, staging, prod) - optional
         dry_run: Preview without writing files
 
@@ -43,8 +43,9 @@ def generate_slo_command(
         info("DRY RUN MODE - No files will be written")
         console.print()
 
-    # For MVP, only support sloth format
-    if format not in ["sloth"]:
+    # Only sloth is written; the parser offers no other (opensrm-0khv: it
+    # offered prometheus and openslo, and this refused them).
+    if format != "sloth":
         error(f"Unsupported format: {format}")
         console.print("   [muted]Supported formats: sloth[/muted]")
         console.print()

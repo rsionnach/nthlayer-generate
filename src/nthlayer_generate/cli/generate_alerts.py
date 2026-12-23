@@ -89,14 +89,14 @@ def generate_alerts_command(
         )
 
         if not alerts:
-            console.print("\n[bold]Tip:[/bold] Add a Dependencies resource to your service YAML:")
-            console.print("[muted]   resources:[/muted]")
-            console.print("[muted]     - kind: Dependencies[/muted]")
-            console.print("[muted]       name: upstream[/muted]")
-            console.print("[muted]       spec:[/muted]")
-            console.print("[muted]         databases:[/muted]")
-            console.print("[muted]           - type: postgres[/muted]")
-            console.print("[muted]           - type: redis[/muted]")
+            # Why, not a legacy resources: example (opensrm-0khv). A v2
+            # dependency names no technology (spec/v2/schema.json Dependency),
+            # so only SLOs give a v2 manifest alerts.
+            console.print(
+                "\n[bold]No alerts:[/bold] the manifest has no SLOs to alert on and no "
+                "database, cache or queue dependency with alert templates."
+            )
+            console.print("[muted]   Declare SLOs under spec.slo (OpenSLO documents).[/muted]")
             return 1
 
         if dry_run:

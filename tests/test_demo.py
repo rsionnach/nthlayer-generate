@@ -607,13 +607,16 @@ class TestBuildParser:
                 "generate-slo",
                 "service.yaml",
                 "--format",
-                "prometheus",
+                "sloth",
                 "--dry-run",
             ]
         )
         assert args.command == "generate-slo"
-        assert args.format == "prometheus"
+        assert args.format == "sloth"
         assert args.dry_run is True
+        # sloth is the only format written (opensrm-0khv)
+        with pytest.raises(SystemExit):
+            parser.parse_args(["generate-slo", "service.yaml", "--format", "prometheus"])
 
     def test_validate_command(self):
         """Parser handles validate command."""

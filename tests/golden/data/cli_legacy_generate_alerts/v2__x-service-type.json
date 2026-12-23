@@ -17,13 +17,7 @@
     "⚠️  No dependencies found in service definition",
     "  Add a Dependencies resource to enable alert generation",
     "",
-    "Tip: Add a Dependencies resource to your service YAML:",
-    "  resources:",
-    "  - kind: Dependencies",
-    "  name: upstream",
-    "  spec:",
-    "  databases:",
-    "  - type: postgres",
-    "  - type: redis"
+    "No alerts: the manifest has no SLOs to alert on and no database, cache or queue dependency with alert templates.",
+    "  Declare SLOs under spec.slo (OpenSLO documents)."
   ]
 }

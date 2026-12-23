@@ -10,14 +10,14 @@ nthlayer generate-slo <service-file> [options]
 
 ## Description
 
-The `generate-slo` command creates SLO definitions from your service.yaml specification. It supports multiple output formats for different SLO tooling ecosystems.
+The `generate-slo` command creates SLO definitions from your service.yaml specification. It writes Sloth SLO definitions.
 
 ## Options
 
 | Option | Description |
 |--------|-------------|
 | `--output DIR` | Output directory for generated files |
-| `--format FORMAT` | Output format: `sloth` (default), `prometheus`, `openslo` |
+| `--format FORMAT` | Output format: `sloth`, the only one (default) |
 | `--env, --environment ENV` | Environment name (dev, staging, prod) |
 | `--auto-env` | Auto-detect environment from CI/CD context |
 | `--dry-run` | Preview without writing files |
@@ -52,62 +52,6 @@ slos:
       ticket_alert:
         labels:
           severity: warning
-```
-
-### Prometheus Native Format
-
-```bash
-nthlayer generate-slo services/api.yaml --format prometheus
-```
-
-Generates Prometheus recording rules directly:
-
-```yaml
-groups:
-  - name: payment-api-slo
-    rules:
-      - record: slo:sli_error:ratio_rate5m
-        expr: |
-          sum(rate(http_requests_total{service="payment-api",status=~"5.."}[5m]))
-          /
-          sum(rate(http_requests_total{service="payment-api"}[5m]))
-        labels:
-          service: payment-api
-          slo: availability
-```
-
-### OpenSLO Format
-
-```bash
-nthlayer generate-slo services/api.yaml --format openslo
-```
-
-```yaml
-apiVersion: openslo/v1
-kind: SLO
-metadata:
-  name: payment-api-availability
-spec:
-  service: payment-api
-  indicator:
-    metadata:
-      name: availability-ratio
-    spec:
-      ratioMetric:
-        counter: true
-        good:
-          metricSource:
-            type: Prometheus
-            spec:
-              query: sum(rate(http_requests_total{service="payment-api",status!~"5.."}[{{.window}}]))
-        total:
-          metricSource:
-            type: Prometheus
-            spec:
-              query: sum(rate(http_requests_total{service="payment-api"}[{{.window}}]))
-  objectives:
-    - displayName: 99.9% Availability
-      target: 0.999
 ```
 
 ### Environment-Specific Generation

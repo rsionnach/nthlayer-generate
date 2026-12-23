@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import structlog
-from nthlayer_common.manifest import ReliabilityManifest
+from nthlayer_common.manifest import ReliabilityManifest, SLODefinition
 
 from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.slos.alerts import (
@@ -76,6 +76,36 @@ class PipelineResult:
         return "info"
 
 
+def budgeted_slos(manifest: ReliabilityManifest) -> list[SLODefinition]:
+    """The manifest's SLOs that have an error budget: see budget_alert_rules."""
+    return [s for s in manifest.get_standard_slos() if slo_kind(s) is not None]
+
+
+def budget_alert_rules(
+    manifest: ReliabilityManifest, alerting: AlertingConfig | None = None
+) -> list[SpecAlertRule]:
+    """The effective alert rules of a manifest's error-budget SLOs.
+
+    An SLO with no rule family (custom, freshness, lag) has no error budget
+    to evaluate rules against, so it gets no default rules and an explicit
+    rule that names it is not evaluated (opensrm-onc6). Nor does a judgment
+    SLO: common types it availability, but its SLI is a decision rate with a
+    maximum, which the recording rules and measure leave out of the budget
+    path too (opensrm-krwu, as opensrm-wdhy did for simulate). ``alerts
+    show`` lists these rules, the ones ``evaluate`` and ``test`` run
+    (opensrm-pjs8).
+    """
+    if alerting is None:
+        alerting = manifest_alerting(manifest) or AlertingConfig()
+    budgeted = budgeted_slos(manifest)
+    unbudgeted = {s.name for s in manifest.slos} - {s.name for s in budgeted}
+    return [
+        r
+        for r in resolve_effective_rules(alerting, manifest.tier, [s.name for s in budgeted])
+        if r.slo not in unbudgeted
+    ]
+
+
 class AlertPipeline:
     """
     Orchestrate end-to-end alert evaluation for a service.
@@ -117,20 +147,8 @@ class AlertPipeline:
 
         # 1. Resolve effective rules
         alerting = manifest_alerting(manifest) or AlertingConfig()
-        # An SLO with no rule family (custom, freshness, lag) has no error
-        # budget to evaluate rules against, so it gets no default rules and
-        # an explicit rule that names it is not evaluated (opensrm-onc6).
-        # Nor does a judgment SLO: common types it availability, but its SLI
-        # is a decision rate with a maximum, which the recording rules and
-        # measure leave out of the budget path too (opensrm-krwu, as
-        # opensrm-wdhy did for simulate).
-        budgeted = [s for s in manifest.get_standard_slos() if slo_kind(s) is not None]
-        unbudgeted = {s.name for s in manifest.slos} - {s.name for s in budgeted}
-        effective_rules = [
-            r
-            for r in resolve_effective_rules(alerting, manifest.tier, [s.name for s in budgeted])
-            if r.slo not in unbudgeted
-        ]
+        budgeted = budgeted_slos(manifest)
+        effective_rules = budget_alert_rules(manifest, alerting)
         result.rules_evaluated = len(effective_rules)
 
         if not manifest.slos:
@@ -280,5 +298,3 @@ def _convert_spec_rule_to_alert_rule(
         pagerduty_key=getattr(channels, "pagerduty_key", None),
         enabled=spec_rule.enabled,
     )
-
-

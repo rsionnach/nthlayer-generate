@@ -72,9 +72,12 @@ Set individual configuration values:
 # Set Prometheus URL
 nthlayer config set prometheus.profiles.default.url http://prometheus:9090
 
-# Set Grafana API key (prompts for secret)
+# Set Grafana API key (prompts for it, stores it as the secret
+# grafana/default/api_key, and saves that path in the configuration)
 nthlayer config set grafana.profiles.default.api_key --secret
 ```
+
+Without `--secret`, the value of a secret key is the secret's path, for a secret already stored with `nthlayer secrets set`. With `--secret`, the value (prompted for if not given) is stored in the secret backend at `<section>/<profile>/<field>` (`pagerduty/api_key` and `slack/webhook_url` for the alerting keys), and the key is set to that path. `--secret` on a key that holds no secret is refused.
 
 Settable keys (`<name>` is a profile name; a profile that does not exist yet is created):
 

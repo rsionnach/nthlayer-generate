@@ -9,12 +9,30 @@ from nthlayer_generate.cli.ux import console
 from nthlayer_generate.simulate.models import SimulationResult
 
 
+def _percent(fraction: float) -> str:
+    """A target as a percentage with the digits it needs: 0.9995 is 99.95,
+    not 100.0 (opensrm-pjs8)."""
+    return f"{fraction * 100:.6f}".rstrip("0").rstrip(".")
+
+
+def _budget_left(fraction: float) -> str:
+    """Remaining error budget for display; below zero the budget is overspent.
+
+    The engine clamps a run's remaining budget at -1 (spent twice over), so
+    -100% reads as at least that; an overspend under 1% still shows as -1%.
+    """
+    if fraction >= 0:
+        return f"{fraction:.0%}"
+    if fraction <= -1:
+        return "-100% or more (overspent)"
+    return f"{min(fraction, -0.01):.0%} (overspent)"
+
+
 def print_simulation_table(result: SimulationResult) -> None:
     """Print simulation results as a formatted Rich table."""
     # Header panel
     console.print()
     p_pct = result.p_meeting_sla * 100
-    sla_pct = result.target_sla * 100
 
     if p_pct >= 80:
         p_color = "green"
@@ -31,7 +49,7 @@ def print_simulation_table(result: SimulationResult) -> None:
     console.print()
 
     # Headline numbers
-    console.print(f"  [cyan]Target SLA:[/cyan]     {sla_pct:.1f}% availability")
+    console.print(f"  [cyan]Target SLA:[/cyan]     {_percent(result.target_sla)}% availability")
     console.print(f"  [cyan]P(meeting SLA):[/cyan] [{p_color} bold]{p_pct:.1f}%[/]")
     console.print()
 
@@ -44,16 +62,18 @@ def print_simulation_table(result: SimulationResult) -> None:
     )
     console.print()
 
-    # Error budget forecast
+    # Error budget forecast: the engine gives the fraction of the target's
+    # budget left at the end of the horizon, per run. It used to be printed
+    # as an exhaustion day, and its p95 (the best 5% of runs) as the worst
+    # case (opensrm-pjs8).
     forecast = result.error_budget_forecast
     if forecast.p50 is not None:
-        console.print("  [bold]Error budget forecast:[/bold]")
-        console.print(
-            f"    Median exhaustion:      day {forecast.p50:.0f} of {result.horizon_days}"
-        )
-        if forecast.p95 is not None:
+        console.print(f"  [bold]Error budget left at day {result.horizon_days}:[/bold]")
+        console.print(f"    Median run:             {_budget_left(forecast.p50)}")
+        if forecast.p75 is not None and forecast.p95 is not None:
             console.print(
-                f"    Worst case (p95):       day {forecast.p95:.0f} of {result.horizon_days}"
+                f"    p75 / p95 of runs (higher is more left): {_budget_left(forecast.p75)}"
+                f" / {_budget_left(forecast.p95)}"
             )
         console.print()
 
@@ -67,7 +87,7 @@ def print_simulation_table(result: SimulationResult) -> None:
     table.add_column("Downtime %", justify="right")
 
     for name, svc in sorted(result.services.items()):
-        target_str = f"{svc.target * 100:.2f}%" if svc.target else "—"
+        target_str = f"{_percent(svc.target)}%" if svc.target else "—"
         p_sla_str = f"{svc.p_meeting_sla * 100:.1f}%" if svc.p_meeting_sla is not None else "—"
         p50_str = f"{svc.availability_p50 * 100:.3f}%"
         p99_str = f"{svc.availability_p99 * 100:.3f}%"
@@ -92,6 +112,6 @@ def print_simulation_table(result: SimulationResult) -> None:
             base_pct = wif.base_p_meeting_sla * 100
             mod_pct = wif.modified_p_meeting_sla * 100
             console.print(
-                f"  {wif.scenario:<35s}  " f"P(SLA) {base_pct:.1f}% → {mod_pct:.1f}%  ({delta_str})"
+                f"  {wif.scenario:<35s}  P(SLA) {base_pct:.1f}% → {mod_pct:.1f}%  ({delta_str})"
             )
         console.print()

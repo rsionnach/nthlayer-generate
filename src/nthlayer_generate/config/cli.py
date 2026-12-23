@@ -31,6 +31,7 @@ from nthlayer_generate.config.loader import (
 )
 from nthlayer_generate.config.secrets import (
     SecretBackend,
+    SecretModeError,
     get_secret_resolver,
 )
 
@@ -212,6 +213,26 @@ _ALERTING_FIELDS = {
 _KEY_EXAMPLES = ("prometheus.default", "grafana.profiles.prod.url")
 
 
+# Fields whose configuration value is a secret path, resolved through the
+# secret backends (password_secret, api_key_secret, webhook_url_secret).
+_SECRET_PROFILE_FIELDS = frozenset({"password", "api_key"})
+_SECRET_ALERTING_FIELDS = frozenset({"pagerduty.api_key", "slack.webhook_url"})
+
+
+def _secret_path(key: str) -> str | None:
+    """The secret path ``config set --secret`` stores ``key``'s value under,
+    or None for a key that holds no secret. grafana.profiles.prod.api_key is
+    grafana/prod/api_key; alerting.pagerduty.api_key is pagerduty/api_key."""
+    section, _, subkey = key.partition(".")
+    if section == "alerting":
+        return subkey.replace(".", "/") if subkey in _SECRET_ALERTING_FIELDS else None
+    head, _, rest = subkey.partition(".")
+    profile_name, _, field = rest.partition(".")
+    if head == "profiles" and field in _SECRET_PROFILE_FIELDS:
+        return f"{section}/{profile_name}/{field}"
+    return None
+
+
 def _settable_keys() -> list[str]:
     """Every key `config set` accepts, with <name> for a profile name."""
     keys = []
@@ -288,8 +309,21 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
             print(f"  {settable}")
         return 1
 
-    if secret and value is None:
-        value = getpass.getpass(f"Enter value for {key}: ")
+    # --secret stores the value in the secret backend and the configuration
+    # keeps its path; the typed secret was saved as the path itself
+    # (opensrm-pjs8).
+    secret_path = None
+    if secret:
+        secret_path = _secret_path(key)
+        if secret_path is None:
+            print(f"{key} is not a secret; set it without --secret")
+            return 1
+        if value is None:
+            value = getpass.getpass(f"Enter value for {key}: ")
+        if not value:
+            print(f"No value given for the secret {key}; nothing was stored")
+            return 1
+        secret_value: str = value
 
     # strict: falling back to the defaults for a file that could not be read
     # would save the defaults over it
@@ -299,6 +333,28 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
         print(f"Cannot update the configuration: {e}")
         print("Fix or remove the file, then run the command again.")
         return 1
+
+    if secret_path is not None:
+        # As setup._store_secret: a secret written whose 0600 mode failed is
+        # stored (warn, go on); any other filesystem failure is reported, and
+        # the configuration is left unchanged.
+        try:
+            stored = get_secret_resolver().set_secret(secret_path, secret_value)
+        except SecretModeError as e:
+            print(
+                f"Stored the secret {secret_path} in {e.filename}, but could not set "
+                f"its mode to 0600 ({e.strerror}). Restrict it yourself: chmod 600 {e.filename}"
+            )
+            stored = True
+        except OSError as e:
+            print(f"Could not store the secret {secret_path}: {e}")
+            return 1
+        if not stored:
+            print(f"Failed to store secret: {secret_path}")
+            print("Ensure the backend supports writing (file, vault)")
+            return 1
+        print(f"Secret stored: {secret_path}")
+        value = secret_path
 
     try:
         apply(config, value)

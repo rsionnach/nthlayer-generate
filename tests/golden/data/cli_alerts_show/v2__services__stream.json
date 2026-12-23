@@ -4,24 +4,8 @@
       "enabled": true,
       "name": "budget-warning",
       "severity": "warning",
-      "slo": "enrichment-consumer-lag",
-      "threshold": 0.8,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
-      "name": "budget-warning",
-      "severity": "warning",
       "slo": "enrichment-throughput",
       "threshold": 0.8,
-      "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
-      "name": "budget-critical",
-      "severity": "critical",
-      "slo": "enrichment-consumer-lag",
-      "threshold": 0.95,
       "type": "budget_threshold"
     },
     {
@@ -31,14 +15,6 @@
       "slo": "enrichment-throughput",
       "threshold": 0.95,
       "type": "budget_threshold"
-    },
-    {
-      "enabled": true,
-      "name": "burn-rate-warning",
-      "severity": "warning",
-      "slo": "enrichment-consumer-lag",
-      "threshold": 5.0,
-      "type": "burn_rate"
     },
     {
       "enabled": true,

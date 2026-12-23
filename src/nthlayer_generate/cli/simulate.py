@@ -68,10 +68,18 @@ def simulate_command(
         error(f"Error loading manifest: {e}")
         return 2
 
+    # The manifest named on the command line is the one simulated; the
+    # directory only adds its dependencies (opensrm-pjs8: the most downstream
+    # service of the whole directory was simulated instead).
+    target = manifests[0].name
+
     # Load additional manifests from directory
     if manifests_dir:
         dir_manifests = _load_manifests_from_dir(manifests_dir, exclude=manifest_file)
-        manifests.extend(dir_manifests)
+        # A directory manifest with the target's name is another copy of the
+        # target (or the same file by another path): the named one wins, or its
+        # SLA was replaced by the copy's (opensrm-gxgo edge-cases).
+        manifests.extend(m for m in dir_manifests if m.name != target)
 
     # Build simulation models
     try:
@@ -89,6 +97,7 @@ def simulate_command(
             num_runs=num_runs,
             horizon_days=horizon_days,
             seed=seed,
+            target=target,
         )
     except Exception as e:
         error(f"Simulation failed: {e}")
@@ -108,6 +117,7 @@ def simulate_command(
                     num_runs=num_runs,
                     horizon_days=horizon_days,
                     seed=seed,
+                    target=target,
                 )
                 what_if_result = WhatIfResult(
                     scenario=scenario_str,

@@ -576,8 +576,14 @@ nthlayer init wrong-section --team platform
         assert not _runnable_invocations(markdown)
 
 
+_INIT_DOCS = _init_docs()
+# At import, so a moved docs page fails collection instead of parametrising
+# over nothing.
+assert _INIT_DOCS, "no page documents `nthlayer init`"
+
+
 @pytest.mark.parametrize(
-    "label,text", [pytest.param(label, text, id=label) for label, text in _init_docs()]
+    "label,text", [pytest.param(label, text, id=label) for label, text in _INIT_DOCS]
 )
 class TestDocumentedFlagsExist:
     """Every flag the docs promise is a flag the parser accepts."""

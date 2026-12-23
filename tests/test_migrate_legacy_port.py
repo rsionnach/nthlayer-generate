@@ -8,6 +8,10 @@ loader reads ``Dependencies.spec.services``, so six manifests gained
 dependencies). Checkpoint C re-pinned the goldens on common's model, with that
 G5 difference recorded in the approved list (checkpoint-C-golden-diff.md), so
 the port must now equal every golden exactly.
+
+Since opensrm-h2zs (batch opensrm-p3g9) the goldens are migrate's v2 output,
+so the golden comparison is of ``legacy_to_v2``, which composes this port
+with common's ``convert_v1_to_v2``. The port's own checks below stay.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ import pytest
 import yaml
 from nthlayer_common.manifest import load_manifest
 
-from nthlayer_generate.cli.migrate import _legacy_to_srm_v1
+from nthlayer_generate.cli.migrate import _legacy_to_srm_v1, legacy_to_v2
 
 REPO = Path(__file__).resolve().parents[1]
 GOLDENS = REPO / "tests" / "golden" / "data" / "cli_migrate"
@@ -58,10 +62,10 @@ def test_every_legacy_golden_is_covered() -> None:
 
 
 @pytest.mark.parametrize(("mid", "path", "golden"), CASES, ids=[c[0] for c in CASES])
-def test_port_matches_the_cli_migrate_golden(mid: str, path: Path, golden: Any) -> None:
-    ported = _legacy_to_srm_v1(load_manifest(path, suppress_deprecation_warning=True))
+def test_v2_conversion_matches_the_cli_migrate_golden(mid: str, path: Path, golden: Any) -> None:
+    migrated = legacy_to_v2(load_manifest(path, suppress_deprecation_warning=True))
 
-    assert ported == golden
+    assert migrated.document == golden
 
 
 def test_port_writes_the_resolved_type(tmp_path: Path) -> None:

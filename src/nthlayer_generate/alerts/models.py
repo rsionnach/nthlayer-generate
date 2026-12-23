@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict
 
+from nthlayer_generate.core.dashboard_uid import dashboard_url
+
 if TYPE_CHECKING:
     from .validator import ValidationResult
 
@@ -145,10 +147,8 @@ class AlertRule:
             customized.annotations["runbook"] = f"{runbook_url}/{service_name}/{self.name}"
 
         if grafana_url:
-            # Dashboard UID follows pattern: {service_name}-overview
-            dashboard_uid = f"{service_name}-overview"
             customized.annotations["dashboard"] = (
-                f"{grafana_url.rstrip('/')}/d/{dashboard_uid}?var-service={service_name}"
+                f"{dashboard_url(grafana_url, service_name)}?var-service={service_name}"
             )
 
         return customized

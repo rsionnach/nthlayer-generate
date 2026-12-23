@@ -10,6 +10,7 @@
               "alert": "SLONotEvaluable",
               "annotations": {
                 "description": "slo:availability:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "runbook_url": "https://wiki.example.com/payment-api-runbook",
                 "summary": "payment-api: SLO payment-api-availability not evaluable"
               },
               "expr": "absent(slo:availability:ratio{service=\"payment-api\",slo=\"payment-api-availability\"}) or (slo:availability:ratio{service=\"payment-api\",slo=\"payment-api-availability\"} != slo:availability:ratio{service=\"payment-api\",slo=\"payment-api-availability\"})",
@@ -27,6 +28,7 @@
               "alert": "SLONotEvaluable",
               "annotations": {
                 "description": "slo:error_rate:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "runbook_url": "https://wiki.example.com/payment-api-runbook",
                 "summary": "payment-api: SLO payment-api-error-rate not evaluable"
               },
               "expr": "absent(slo:error_rate:ratio{service=\"payment-api\",slo=\"payment-api-error-rate\"}) or (slo:error_rate:ratio{service=\"payment-api\",slo=\"payment-api-error-rate\"} != slo:error_rate:ratio{service=\"payment-api\",slo=\"payment-api-error-rate\"})",
@@ -44,6 +46,7 @@
               "alert": "SLONotEvaluable",
               "annotations": {
                 "description": "slo:latency:ratio has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "runbook_url": "https://wiki.example.com/payment-api-runbook",
                 "summary": "payment-api: SLO payment-api-latency not evaluable"
               },
               "expr": "absent(slo:latency:ratio{service=\"payment-api\",slo=\"payment-api-latency\"}) or (slo:latency:ratio{service=\"payment-api\",slo=\"payment-api-latency\"} != slo:latency:ratio{service=\"payment-api\",slo=\"payment-api-latency\"})",
@@ -61,6 +64,7 @@
               "alert": "SLONotEvaluable",
               "annotations": {
                 "description": "slo:throughput:compliance has no value or is NaN, so the SLO cannot be evaluated. The service may be receiving no traffic, or its metrics are missing. Not evaluable is not within objective.",
+                "runbook_url": "https://wiki.example.com/payment-api-runbook",
                 "summary": "payment-api: SLO payment-api-throughput not evaluable"
               },
               "expr": "absent(slo:throughput:compliance{service=\"payment-api\",slo=\"payment-api-throughput\"}) or (slo:throughput:compliance{service=\"payment-api\",slo=\"payment-api-throughput\"} != slo:throughput:compliance{service=\"payment-api\",slo=\"payment-api-throughput\"})",

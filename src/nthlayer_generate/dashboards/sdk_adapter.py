@@ -11,6 +11,7 @@ from grafana_foundation_sdk.builders import dashboard, gauge, prometheus, stat, 
 from grafana_foundation_sdk.builders.dashboard import Row
 from grafana_foundation_sdk.cog.encoder import JSONEncoder
 
+from nthlayer_generate.core.dashboard_uid import dashboard_uid
 from nthlayer_generate.dashboards.models import Panel, TemplateVariable
 from nthlayer_generate.specs.models import ServiceContext
 
@@ -27,7 +28,7 @@ class SDKAdapter:
 
         Args:
             service: Service context with metadata
-            uid: Optional dashboard UID (defaults to f"{service.name}-overview")
+            uid: Optional dashboard UID (defaults to dashboard_uid(service.name))
             editable: Whether dashboard is editable
 
         Returns:
@@ -36,7 +37,7 @@ class SDKAdapter:
         dash = dashboard.Dashboard(f"{service.name} - Service Dashboard")
 
         # Set UID
-        dash_uid = uid or f"{service.name}-overview"
+        dash_uid = uid or dashboard_uid(service.name)
         dash.uid(dash_uid)
 
         # Add service metadata as tags

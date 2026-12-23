@@ -88,11 +88,25 @@ def generate_alerts_from_manifest(
             for alert in alerts
         ]
 
+    # The manifest's own runbook (v2 opensrm.nthlayer.io/runbook), as the
+    # runbook_url annotation validate-metadata --strict requires (opensrm-eti7).
+    # Only on the alerts written from the manifest: a dependency template's
+    # alert is about the dependency, and takes --runbook-url instead.
+    manifest_runbook = manifest.ownership.runbook if manifest.ownership else None
+
+    def with_manifest_runbook(alerts: List[AlertRule]) -> List[AlertRule]:
+        if manifest_runbook:
+            for alert in alerts:
+                alert.annotations.setdefault("runbook_url", manifest_runbook)
+        return alerts
+
     # Alerts generate writes from the manifest itself, not from a dependency
     # template: a declared judgment-threshold bound, and one NotEvaluable
     # alert per SLO with a recorded value (opensrm-r0bx).
-    judgment_alerts = customized(build_judgment_threshold_alerts(manifest))
-    not_evaluable_alerts = customized(build_slo_not_evaluable_alerts(manifest))
+    judgment_alerts = with_manifest_runbook(customized(build_judgment_threshold_alerts(manifest)))
+    not_evaluable_alerts = with_manifest_runbook(
+        customized(build_slo_not_evaluable_alerts(manifest))
+    )
     threshold_alerts = judgment_alerts + not_evaluable_alerts
     if threshold_alerts and not deps:
         # Skip the template path: its "no dependencies found" warning would

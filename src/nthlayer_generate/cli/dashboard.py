@@ -1,18 +1,32 @@
 """CLI command for generating Grafana dashboards."""
 
 import json
+import warnings
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import structlog
 import yaml
 from nthlayer_common.manifest import ManifestLoadError, load_manifest
 
 from nthlayer_generate.cli.ux import console, error, header
+from nthlayer_generate.core.dashboard_uid import dashboard_uid
 
 logger = structlog.get_logger()
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
 from nthlayer_generate.discovery.client import MetricDiscoveryError
+
+
+def _panel_count(dashboard: dict[str, Any]) -> int:
+    """Panels on the dashboard: row headers are not panels, and a collapsed
+    row holds its panels inside it (opensrm-l0xo)."""
+    count = 0
+    for panel in dashboard.get("panels", []):
+        if panel.get("type") == "row":
+            count += len(panel.get("panels", []))
+        else:
+            count += 1
+    return count
 
 
 def generate_dashboard_command(
@@ -31,13 +45,22 @@ def generate_dashboard_command(
         output: Output file path (default: generated/dashboards/{service}.json)
         environment: Environment name (dev, staging, prod)
         dry_run: Print dashboard JSON without writing file
-        full_panels: Include all template panels (default: overview only)
+        full_panels: Has no effect (every dashboard has all template panels);
+            accepted for old scripts with a FutureWarning (opensrm-l0xo)
         quiet: Suppress output (for use in orchestrator)
         prometheus_url: Optional Prometheus URL for metric discovery
 
     Returns:
         Exit code (0 for success, 1 for error)
     """
+
+    if full_panels:
+        warnings.warn(
+            "generate-dashboard --full has no effect (every dashboard has all "
+            "template panels) and will be removed",
+            FutureWarning,
+            stacklevel=2,
+        )
 
     def log(msg: str) -> None:
         if not quiet:
@@ -76,26 +99,24 @@ def generate_dashboard_command(
 
         # Build dashboard
         log("Building dashboard...")
-        if full_panels:
-            log("   Mode: Full panels (all templates)")
-        else:
-            log("   Mode: Overview panels (key metrics)")
         if prometheus_url:
             log(f"   Discovery: {prometheus_url}")
-        dashboard = build_dashboard_from_manifest(
+        # Grafana's import wrapper; the dashboard is its "dashboard" key
+        # (opensrm-l0xo: reading the wrapper reported 0 panels).
+        wrapper = build_dashboard_from_manifest(
             manifest, full_panels=full_panels, prometheus_url=prometheus_url
         )
-
+        dashboard = wrapper["dashboard"]
         title = dashboard.get("title", manifest.name)
-        uid = dashboard.get("uid", f"{manifest.name}-overview")
-        panel_count = len(dashboard.get("panels", []))
+        uid = dashboard.get("uid", dashboard_uid(manifest.name))
+        panel_count = _panel_count(dashboard)
 
         log(f"   Title: {title}")
         log(f"   UID: {uid}")
         log(f"   Panels: {panel_count}")
         log("")
 
-        json_str = json.dumps(dashboard, indent=2, sort_keys=True)
+        json_str = json.dumps(wrapper, indent=2, sort_keys=True)
 
         if dry_run:
             # Print JSON to stdout (always print for dry run)

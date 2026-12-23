@@ -43,7 +43,7 @@ class DashboardBuilderSDK:
         Args:
             service_context: Service metadata
             resources: List of resources (SLOs, dependencies)
-            full_panels: If True, use all template panels
+            full_panels: Has no effect: every dashboard has all template panels (opensrm-l0xo)
             discovery_client: Optional for validation
             enable_validation: Whether to validate against discovered metrics
             prometheus_url: URL for metric discovery (enables hybrid model)

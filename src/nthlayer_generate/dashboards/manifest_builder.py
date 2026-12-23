@@ -95,7 +95,7 @@ class ManifestDashboardBuilder:
 
         Args:
             manifest: ReliabilityManifest instance
-            full_panels: If True, use all template panels
+            full_panels: Has no effect: every dashboard has all template panels (opensrm-l0xo)
             discovery_client: Optional for validation
             enable_validation: Whether to validate against discovered metrics
             prometheus_url: URL for metric discovery
@@ -282,7 +282,7 @@ def build_dashboard_from_manifest(
 
     Args:
         manifest: ReliabilityManifest instance
-        full_panels: Include all template panels
+        full_panels: Has no effect: every dashboard has all template panels (opensrm-l0xo)
         prometheus_url: Optional Prometheus URL for metric discovery
 
     Returns:

@@ -55,6 +55,10 @@
     (opensrm-zo0o); an SLO with its own queries skips its kind's canned rules
     (latency: opensrm-lkfh, keeping only the percentile records; availability
     and error_rate: opensrm-x9cl)
+- `core/dashboard_uid.py` — `dashboard_uid` and `dashboard_url`: the one rule
+  for a service's dashboard UID, read by the dashboard builder, the alert
+  `dashboard` annotation and the Backstage `grafanaDashboard` link
+  (opensrm-u9z8)
 - `core/placeholders.py` — `${service}`-style placeholder substitution shared
   by the Sloth generator and the recording-rule builder
 - `core/slo_kind.py` — `slo_kind`: the rule family an SLO dispatches to, shared

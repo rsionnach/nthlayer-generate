@@ -1,5 +1,9 @@
 """
-CLI command for migrating legacy NthLayer format to OpenSRM format.
+CLI command for migrating legacy NthLayer format to an opensrm.nthlayer.io/v2 manifest.
+
+srm/v1 is deprecated, so migrate writes v2 directly (opensrm-h2zs). It used
+to write srm/v1, and ``migrate-manifest`` then took it to v2, reading a
+latency SLO's 500ms bound as a 500% target (opensrm-m8tg).
 
 Usage:
     nthlayer migrate service.yaml
@@ -10,8 +14,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import warnings
+from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import yaml
 from nthlayer_common.manifest import (
@@ -19,12 +25,17 @@ from nthlayer_common.manifest import (
     V2_JUDGMENT_THRESHOLD_TYPES,
     SourceFormat,
     load_manifest,
+    threshold_to_v2_entry,
 )
+from nthlayer_common.manifest.openslo.parser import LATENCY_THRESHOLD_ANNOTATION
+from nthlayer_common.manifest.parser.v2 import OpenSRMV2ParseError, parse_opensrm_v2
+from nthlayer_common.manifest.v1_compat import convert_v1_to_v2
 
+from nthlayer_generate.cli.migrate_manifest import _tidy_floats
 from nthlayer_generate.cli.ux import console, error, header, success, warning
 
 if TYPE_CHECKING:
-    from nthlayer_common.manifest import JudgmentThreshold, ReliabilityManifest
+    from nthlayer_common.manifest import JudgmentThreshold, ReliabilityManifest, SLODefinition
 
 
 # What srm/v1 can carry per threshold type, the inverse of nthlayer_common's
@@ -168,7 +179,10 @@ def _whole_number_as_int(value: float) -> int | float:
 
 
 def _legacy_to_srm_v1(
-    manifest: ReliabilityManifest, lost: list[str] | None = None
+    manifest: ReliabilityManifest,
+    lost: list[str] | None = None,
+    *,
+    latency_objective_carried: bool = False,
 ) -> dict[str, Any]:
     """Serialise a legacy-loaded manifest as an srm/v1 document.
 
@@ -189,6 +203,9 @@ def _legacy_to_srm_v1(
     common's legacy parser lifts out of ``slos``) are written back as srm/v1
     ``spec.slos`` entries. What srm/v1 cannot express is appended to *lost*
     (when given) rather than dropped silently [opensrm-wo62.1].
+
+    *latency_objective_carried*: the caller writes a latency SLO's objective
+    itself (``legacy_to_v2`` does), so its loss here is not reported.
     """
     result: dict[str, Any] = {
         "apiVersion": "srm/v1",
@@ -237,10 +254,11 @@ def _legacy_to_srm_v1(
                         "and srm/v1 carries the bound as the target)"
                     )
                     continue
-                lost.append(
-                    f"{slo.name}: objective={slo.target!r} (srm/v1 carries a latency "
-                    "SLO's bound as its target, and has no form for the objective)"
-                )
+                if not latency_objective_carried:
+                    lost.append(
+                        f"{slo.name}: objective={slo.target!r} (srm/v1 carries a latency "
+                        "SLO's bound as its target, and has no form for the objective)"
+                    )
                 if slo.unit and slo.unit != "ms":
                     lost.append(
                         f"{slo.name}: unit={slo.unit!r} (the bound is threshold_ms, written in ms)"
@@ -304,11 +322,256 @@ def _legacy_to_srm_v1(
     return result
 
 
+class V2Migration(NamedTuple):
+    """A legacy manifest as an opensrm.nthlayer.io/v2 document.
+
+    ``lost``: what v2 cannot carry, one message each. ``notes``: the
+    converter's advice (a target that looks like a ratio, a dependency
+    whose criticality needs a ``fallback``), for the author to check.
+    """
+
+    document: dict[str, Any]
+    lost: list[str]
+    notes: list[str]
+
+
+# Ownership contacts v2's owner (entity refs only) has no field for, carried
+# as annotations as the spec's migration example does
+# (spec/v2/examples/migration/api-full-v2.yaml).
+_OWNERSHIP_ANNOTATIONS = {
+    "runbook": "opensrm.nthlayer.io/runbook",
+    "slack": "slack.com/channel",
+}
+
+# The name part of an EntityRef (spec/v2 schema.json):
+# [A-Za-z0-9][A-Za-z0-9._-]*. A team becomes group:default/<team>.
+_REF_NAME_FIRST = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+_REF_NAME_REST = _REF_NAME_FIRST | frozenset("._-")
+
+
+def is_ref_name(value: str) -> bool:
+    """Whether *value* can be the name of a v2 entity ref."""
+    return bool(value) and value[0] in _REF_NAME_FIRST and set(value) <= _REF_NAME_REST
+
+
+def _metric_source(query: str) -> dict[str, Any]:
+    return {"metricSource": {"type": "Prometheus", "spec": {"query": query}}}
+
+
+def _openslo_indicator(slo: SLODefinition, lost: list[str]) -> dict[str, Any] | None:
+    """The OpenSLO indicator spec for *slo*'s queries, or None when it has none.
+
+    srm/v1 carried no query, so without this a v2 document named none.
+
+    - A good (or bad) and total pair, the legacy ``indicators[].success_ratio``,
+      is a ratioMetric over the total.
+    - A single query is a precomputed ratio, a ratioMetric ``raw``: a failure
+      ratio for an error_rate SLO, a success ratio otherwise. OpenSLO's
+      thresholdMetric needs an op and a value the legacy SLO never declared.
+    - A latency SLO's single query is not carried: v2 types it by its bound
+      annotation, and generate builds its queries from that bound.
+    """
+    part, query = ("good", slo.good_query) if slo.good_query else ("bad", slo.bad_query)
+    if slo.total_query and query:
+        return {
+            "ratioMetric": {part: _metric_source(query), "total": _metric_source(slo.total_query)}
+        }
+    if not slo.indicator_query:
+        return None
+    if slo.slo_type == "latency":
+        lost.append(f"{slo.name}: indicator query (a v2 latency SLO is built from its bound)")
+        return None
+    raw_type = "failure" if slo.slo_type == "error_rate" else "success"
+    lost.append(
+        f"{slo.name}: its error budget (v2 reads a single query as a precomputed "
+        "ratio, which gets no budget yet; split it into good and total queries)"
+    )
+    return {"ratioMetric": {"raw": _metric_source(slo.indicator_query), "rawType": raw_type}}
+
+
+def _drop_unloadable_slos(document: dict[str, Any], lost: list[str]) -> None:
+    """Leave out, and report, each SLO the v2 parser refuses on its own.
+
+    v2 has no field for an SLO's type: it infers one from the indicator's
+    query or the SLO's name, so a legacy SLO whose single query is a
+    precomputed ratio (``success-rate``, say) has no v2 form. Each SLO is
+    loaded alone, with the rest of the document, so one such SLO costs only
+    itself.
+    """
+    spec = document["spec"]
+    kept = []
+    for item in spec.get("slo", []):
+        alone = {**document, "spec": {**spec, "slo": [item]}}
+        try:
+            parse_opensrm_v2(alone)
+        except OpenSRMV2ParseError as e:
+            name = item["metadata"]["name"]
+            # what was reported about the SLO's parts goes with it
+            lost[:] = [m for m in lost if not m.startswith(f"{name}: ")]
+            lost.append(f"{name}: the whole SLO ({e})")
+            continue
+        kept.append(item)
+    if kept:
+        spec["slo"] = kept
+    else:
+        spec.pop("slo", None)
+
+
+def _string_map(value: object, where: str, lost: list[str]) -> dict[str, str]:
+    """A legacy labels/annotations mapping as v2's string map.
+
+    common's legacy loader passes these through unchecked, so a list, a null
+    or a nested value reaches here: what is no string is reported, never
+    written as ``str()`` of itself.
+    """
+    if not value:
+        return {}
+    if not isinstance(value, dict):
+        lost.append(f"{where}={value!r} (a v2 {where} is a mapping)")
+        return {}
+    out: dict[str, str] = {}
+    for key, item in value.items():
+        if item is None or isinstance(item, dict | list):
+            lost.append(f"{where}.{key}={item!r} (a v2 {where} value is a string)")
+            continue
+        # YAML's spelling for a boolean, not Python's
+        out[str(key)] = ("true" if item else "false") if isinstance(item, bool) else str(item)
+    return out
+
+
+def _overwrite(target: dict[str, str], key: str, value: str, where: str, lost: list[str]) -> None:
+    """Set ``target[key]``, reporting an authored value it replaces."""
+    authored = target.get(key)
+    if authored is not None and authored != value:
+        lost.append(f"{where}.{key}={authored!r} (replaced by {value!r} from the manifest)")
+    target[key] = value
+
+
+def legacy_to_v2(manifest: ReliabilityManifest) -> V2Migration:
+    """Serialise a legacy-loaded manifest as an opensrm.nthlayer.io/v2 document.
+
+    The SLOs, service type, owner and dependencies go through common's
+    converter (``convert_v1_to_v2``, by way of ``_legacy_to_srm_v1``). What
+    that path loses and v2 can carry is written from the manifest itself:
+
+    - a latency SLO's objective and bound (the bound as the
+      ``opensrm.nthlayer.io/latency-threshold`` annotation): through srm/v1
+      the bound became the target, and v2 then read 500ms as 500%
+      (opensrm-m8tg);
+    - judgment thresholds, through common's ``threshold_to_v2_entry``, so a
+      bound srm/v1 has no form for is kept;
+    - each SLO's query (``_openslo_indicator``) and description;
+    - metadata labels and annotations, the description, and the runbook and
+      Slack contacts (as annotations).
+
+    Raises:
+        ValueError: the manifest has no v2 form (no team, a team that cannot
+            be an entity ref name, judgment SLOs or thresholds on a service
+            that is not an ai-gate, an invalid service type).
+    """
+    lost: list[str] = []
+    notes: list[str] = []
+    if not manifest.team:
+        raise ValueError("it has no team, and v2 requires spec.owner.group")
+    if not is_ref_name(manifest.team):
+        raise ValueError(
+            f"team {manifest.team!r} cannot name the v2 owner group:default/<team>: "
+            "use letters, digits, '.', '_' or '-', starting with a letter or digit"
+        )
+
+    v1 = _legacy_to_srm_v1(
+        replace(manifest, judgment_thresholds=[]), lost, latency_objective_carried=True
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        document = convert_v1_to_v2(v1)
+    notes.extend(str(w.message) for w in caught)
+
+    spec = document["spec"]
+    if manifest.judgment_thresholds:
+        if spec["service"]["type"] != "ai-gate":
+            names = ", ".join(sorted(t.type for t in manifest.judgment_thresholds))
+            raise ValueError(
+                f"it declares judgment thresholds ({names}) on a "
+                f"{spec['service']['type']!r} service; v2 permits them only on an ai-gate"
+            )
+        spec["judgment_threshold"] = [
+            threshold_to_v2_entry(t) for t in manifest.judgment_thresholds
+        ]
+
+    slo_items = {item["metadata"]["name"]: item for item in spec.get("slo", [])}
+    for slo in manifest.slos:
+        item = slo_items.get(slo.name)
+        if item is None:
+            continue
+        indicator = _openslo_indicator(slo, lost)
+        if indicator is not None:
+            item["spec"]["indicator"]["spec"] = indicator
+        if slo.description:
+            # common's OpenSLO parser reads an SLO's description from its
+            # objective's (or metadata's) displayName
+            item["metadata"]["displayName"] = slo.description
+        if slo.slo_type != "latency" or slo.threshold_ms is None:
+            continue
+        item["spec"]["objectives"] = [{"target": slo.target / 100.0}]
+        bound = slo.threshold_ms
+        if bound > 0 and bound == int(bound):
+            item["metadata"]["annotations"] = {LATENCY_THRESHOLD_ANNOTATION: f"{int(bound)}ms"}
+        else:
+            lost.append(f"{slo.name}: threshold_ms={bound!r} (a v2 bound is a whole number of ms)")
+        if slo.percentile:
+            lost.append(
+                f"{slo.name}: percentile={slo.percentile!r} (a v2 latency bound names no percentile)"
+            )
+
+    metadata = document["metadata"]
+    labels = _string_map(manifest.labels, "metadata.labels", lost)
+    for key, value in metadata.get("labels", {}).items():
+        _overwrite(labels, key, value, "metadata.labels", lost)
+    if labels:
+        metadata["labels"] = labels
+    annotations = _string_map(manifest.annotations, "metadata.annotations", lost)
+    if manifest.ownership:
+        for field_name, annotation in _OWNERSHIP_ANNOTATIONS.items():
+            value = getattr(manifest.ownership, field_name)
+            if value:
+                _overwrite(annotations, annotation, value, "metadata.annotations", lost)
+        if manifest.ownership.email:
+            lost.append(
+                f"ownership.email={manifest.ownership.email!r} "
+                "(v2's owner takes entity refs, not an email)"
+            )
+        if manifest.ownership.pagerduty:
+            lost.append("the PagerDuty resource (v2 has no on-call integration field)")
+    if annotations:
+        metadata["annotations"] = annotations
+    if manifest.description:
+        spec["service"]["description"] = manifest.description
+    for dep in manifest.dependencies:
+        if dep.type:
+            lost.append(f"dependency {dep.name}: type={dep.type!r} (a v2 dependency has no type)")
+
+    document = _tidy_floats(document)
+    _drop_unloadable_slos(document, lost)
+    # The document must load as v2, and load as the same SLOs: v2 infers an
+    # SLO's type from its query or name, so a type that changes is reported.
+    try:
+        loaded = parse_opensrm_v2(document)
+    except OpenSRMV2ParseError as e:
+        raise ValueError(f"the v2 document does not load: {e}") from e
+    loaded_types = {slo.name: slo.slo_type for slo in loaded.slos}
+    for slo in manifest.slos:
+        now = loaded_types.get(slo.name)
+        if now is not None and now != slo.slo_type:
+            notes.append(f"{slo.name}: loads as a {now!r} SLO in v2, not {slo.slo_type!r}")
+    return V2Migration(document, lost, notes)
+
+
 def register_migrate_parser(subparsers: argparse._SubParsersAction[Any]) -> None:
     """Register the migrate command parser."""
     migrate_parser = subparsers.add_parser(
         "migrate",
-        help="Migrate legacy NthLayer service.yaml to OpenSRM format",
+        help="Migrate a legacy NthLayer service.yaml to an opensrm.nthlayer.io/v2 manifest",
     )
     migrate_parser.add_argument(
         "service_yaml",
@@ -348,7 +611,7 @@ def migrate_command(
     force: bool = False,
 ) -> int:
     """
-    Migrate legacy NthLayer format to OpenSRM format.
+    Migrate legacy NthLayer format to an opensrm.nthlayer.io/v2 manifest.
 
     Args:
         service_yaml: Path to legacy service YAML file
@@ -383,19 +646,24 @@ def migrate_command(
         console.print()
         return 0
 
-    # Convert to OpenSRM format
-    lost: list[str] = []
-    opensrm_data = _legacy_to_srm_v1(manifest, lost)
+    try:
+        migration = legacy_to_v2(manifest)
+    except ValueError as e:
+        error(f"Cannot migrate {service_yaml}: {e}")
+        return 1
+    lost = list(migration.lost)
     # common's lift drops description/labels from legacy calibration and
     # feedback_latency resources, so the manifest no longer has them: read
     # them from the source (which load_manifest has already parsed).
     lost.extend(_lift_dropped_fields(yaml.safe_load(input_path.read_text(encoding="utf-8"))))
     for item in lost:
-        warning(f"Not carried into srm/v1: {item}")
+        warning(f"Not carried into v2: {item}")
+    for note in migration.notes:
+        warning(f"Check: {note}")
 
     # Generate output YAML
-    yaml_output = yaml.dump(
-        opensrm_data,
+    yaml_output = yaml.safe_dump(
+        migration.document,
         default_flow_style=False,
         sort_keys=False,
         allow_unicode=True,
@@ -403,7 +671,7 @@ def migrate_command(
 
     # Add header comment
     header_comment = (
-        "# OpenSRM Service Reliability Manifest\n"
+        "# OpenSRM v2 manifest (opensrm.nthlayer.io/v2)\n"
         "# Migrated from legacy NthLayer format\n"
         f"# Original file: {input_path.name}\n"
         "#\n"
@@ -451,13 +719,13 @@ def migrate_command(
     header(f"Migration Complete: {manifest.name}")
     console.print()
 
-    console.print("  [success]✓[/success] Converted from legacy NthLayer format to OpenSRM")
+    console.print("  [success]✓[/success] Converted from legacy NthLayer format to OpenSRM v2")
     console.print()
 
     console.print("  [bold]Changes:[/bold]")
-    console.print("    • Added apiVersion: srm/v1")
-    console.print("    • Added kind: ServiceReliabilityManifest")
-    console.print("    • Restructured metadata and spec sections")
+    console.print("    • Added apiVersion: opensrm.nthlayer.io/v2")
+    console.print("    • Added kind: ServiceManifest")
+    console.print("    • The team is now the owner group, SLOs are OpenSLO documents")
 
     if manifest.type in ("background-job", "pipeline"):
         original_type = "background-job" if manifest.type == "worker" else "pipeline"

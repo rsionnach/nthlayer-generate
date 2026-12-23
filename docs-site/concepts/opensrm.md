@@ -175,7 +175,7 @@ nthlayer migrate service.yaml
 nthlayer migrate service.yaml --output /path/to/output/
 ```
 
-The migration preserves all existing configuration and adds the OpenSRM structure. See [nthlayer migrate](../commands/migrate.md) for full details.
+The migration writes an `opensrm.nthlayer.io/v2` manifest, and lists what v2 has no field for in a warning. See [nthlayer migrate](../commands/migrate.md) for full details.
 
 ## See Also
 

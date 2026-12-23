@@ -1,10 +1,21 @@
-"""CLI command for initializing new NthLayer services."""
+"""CLI command for initializing new NthLayer services.
 
+init writes an opensrm.nthlayer.io/v2 manifest (opensrm-hzc3). It composes the
+service as the legacy ``service:``/``resources:`` document it always has, so
+template expansion stays common's legacy loader's, then converts it with
+migrate's ``legacy_to_v2``: one conversion for both commands.
+"""
+
+import os
+import tempfile
 from pathlib import Path
 
+import yaml
+from nthlayer_common.manifest import ManifestLoadError, load_manifest
 from nthlayer_common.manifest.models import resolve_service_type
 
-from nthlayer_generate.cli._yaml import is_valid_team, yaml_scalar
+from nthlayer_generate.cli._yaml import yaml_scalar
+from nthlayer_generate.cli.migrate import V2Migration, is_ref_name, legacy_to_v2
 from nthlayer_generate.cli.ux import (
     console,
     error,
@@ -55,6 +66,16 @@ DEPENDENCIES = [
     "rabbitmq",
     "dynamodb",
 ]
+
+
+# The commands init suggests after step 1 (review the file), each run on the
+# written manifest. Step 4 was setup-pagerduty, which reads no v2 manifest
+# (opensrm-hzc3).
+NEXT_STEP_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("Validate", "validate"),
+    ("Generate SLOs", "generate-slo"),
+    ("Generate alerts", "generate-alerts"),
+)
 
 
 def init_command(
@@ -120,7 +141,7 @@ def init_command(
     # `not team` first: team is `str | None` here, so `.strip()` alone would
     # raise on None and also lose the narrowing the calls below rely on. The
     # `.strip()` half is what catches a whitespace-only --team here, where the
-    # message fits it, rather than at the is_valid_team branch below, whose
+    # message fits it, rather than at the ref-name check below, whose
     # message would be false for it.
     if not team or not team.strip():
         error("Team name is required")
@@ -128,9 +149,14 @@ def init_command(
             console.print("   [muted]Pass it with --team <team>[/muted]")
         return 1
 
-    if not is_valid_team(team):
+    # is_ref_name admits only [A-Za-z0-9._-], so it also refuses every
+    # character is_valid_team did (line breaks, tabs, NUL).
+    if not is_ref_name(team):
         error("Invalid team name")
-        console.print("   [muted]Team name must not contain line breaks, tabs or NUL[/muted]")
+        console.print(
+            "   [muted]The team becomes the owner group:default/<team>: use letters, digits, "
+            "'.', '_' or '-', starting with a letter or digit[/muted]"
+        )
         return 1
 
     # Select service tier using interactive menu
@@ -202,9 +228,15 @@ def init_command(
         return 1
 
     # Generate service YAML content
-    service_content = _generate_service_yaml_v2(
+    legacy_content = _generate_service_yaml_v2(
         service_name, team, tier, service_type, dependencies, template_obj
     )
+    try:
+        migration = _legacy_to_v2_manifest(legacy_content, service_file.parent)
+    except (ManifestLoadError, ValueError, OSError) as e:
+        error(f"Could not build the v2 manifest: {e}")
+        return 1
+    service_content = _render_v2(service_name, migration)
 
     # Mode "x" makes create-or-fail one atomic step (opensrm-may6). The
     # `exists()` guard above is only the early, friendly path: a file that
@@ -285,18 +317,64 @@ def init_command(
     console.print()
     console.print("[bold]Next steps:[/bold]")
     console.print(f"  [muted]1.[/muted] Review {service_file} and customize if needed")
-    console.print(f"  [muted]2.[/muted] Validate: [info]nthlayer validate {service_file}[/info]")
-    console.print(
-        f"  [muted]3.[/muted] Generate SLOs: [info]nthlayer generate-slo {service_file}[/info]"
-    )
-    console.print(
-        f"  [muted]4.[/muted] Setup PagerDuty: "
-        f"[info]nthlayer setup-pagerduty {service_file} --api-key YOUR_KEY[/info]"
-    )
+    for number, (label, command) in enumerate(NEXT_STEP_COMMANDS, start=2):
+        console.print(
+            f"  [muted]{number}.[/muted] {label}: [info]nthlayer {command} {service_file}[/info]"
+        )
     console.print()
     info("Pro tip: Run 'nthlayer --help' to see all commands")
 
     return 0
+
+
+def _legacy_to_v2_manifest(legacy_content: str, directory: Path) -> V2Migration:
+    """Load *legacy_content* as common's legacy loader would load it from
+    *directory*, then convert it to v2.
+
+    The file sits in *directory*, where the manifest will be written, so a
+    custom template is found from the same place (``.nthlayer/templates``
+    walking up, or ``templates/`` beside it), and it is removed whatever
+    happens.
+    """
+    fd, name = tempfile.mkstemp(prefix=".nthlayer-init-", suffix=".yaml", dir=directory)
+    path = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(legacy_content)
+        manifest = load_manifest(path, format="legacy", suppress_deprecation_warning=True)
+    finally:
+        path.unlink(missing_ok=True)
+    return legacy_to_v2(manifest)
+
+
+def _comment_line(*parts: str) -> str:
+    """One YAML comment line: each part's whitespace, line breaks included,
+    collapsed to single spaces, so no part can end the comment early."""
+    return "# " + " ".join(" ".join(part.split()) for part in parts)
+
+
+def _render_v2(service_name: str, migration: V2Migration) -> str:
+    """The manifest file: a header, then the v2 document.
+
+    What v2 cannot carry from the composed service (a template's
+    single-query SLO, a dependency's type) is listed in the header rather
+    than dropped without a word.
+    """
+    lines = [
+        _comment_line(service_name, "service manifest (opensrm.nthlayer.io/v2)"),
+        _comment_line("Generated by NthLayer"),
+    ]
+    lines.extend(_comment_line("Not carried into v2:", item) for item in migration.lost)
+    lines.extend(_comment_line("Check:", note) for note in migration.notes)
+    lines.extend(
+        [
+            "",
+            yaml.safe_dump(
+                migration.document, default_flow_style=False, sort_keys=False, allow_unicode=True
+            ),
+        ]
+    )
+    return "\n".join(lines)
 
 
 def _report_existing_service_file(service_file: Path) -> None:

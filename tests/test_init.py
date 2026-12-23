@@ -2015,3 +2015,18 @@ class TestV2Output:
         parser = build_parser()
         (subparsers,) = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
         assert set(commands) <= set(subparsers.choices)
+
+    def test_init_prints_each_next_step_on_the_written_file(self, tmp_path, monkeypatch):
+        """The steps are printed in order, numbered from 2, each running its
+        command on the manifest init wrote."""
+        monkeypatch.chdir(tmp_path)
+        with patch("nthlayer_generate.cli.init.console") as console:
+            assert init_command("svc", "ops", None, interactive=False) == 0
+        printed = [c.args[0] for c in console.print.call_args_list if c.args]
+        steps = [line for line in printed if "[info]nthlayer " in line]
+        assert len(steps) == len(NEXT_STEP_COMMANDS)
+        for number, (line, (label, command)) in enumerate(
+            zip(steps, NEXT_STEP_COMMANDS, strict=True), start=2
+        ):
+            assert line.split("[info]", 1)[1] == f"nthlayer {command} svc.yaml[/info]"
+            assert line.startswith(f"  [muted]{number}.[/muted] {label}: ")

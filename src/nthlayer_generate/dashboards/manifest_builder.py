@@ -58,10 +58,12 @@ _RESOURCE_REF_KIND = "resource"
 
 
 def _is_untyped_resource(dep: Dependency) -> bool:
-    """A v2 dependency on a ``resource:`` entity that declares no type.
+    """A v2 dependency on a ``resource:`` entity typed as the parser's default.
 
-    nthlayer-common loads a v2 dependency with no ``type`` key as ``api``, so
-    without this check a database named by its ref would get API panels
+    "Untyped" means ``type`` is ``api``, written or not: nthlayer-common loads
+    a v2 dependency with no ``type`` key as ``api``, so the two look the same,
+    and a resource is never an API (AUTHORING 7.5). Without this check a
+    database named by its ref would get API panels
     (opensrm-fyo4.2). A leftover ``type: database`` on it is still honoured
     until common refuses the key (opensrm-fyo4.3). Only the v2 parser sets
     ``service_ref``, so legacy and srm/v1 dependencies never match.
@@ -196,6 +198,10 @@ class ManifestDashboardBuilder:
                         technology=None,
                         reason="resource_not_an_api",
                         service_ref=dep.service_ref,
+                        hint=(
+                            "a v2 resource dependency gets no panels: v2 has no "
+                            "key naming its technology yet"
+                        ),
                     )
                     continue
                 if dep.type in _TECHNOLOGY_SPEC_KEYS:

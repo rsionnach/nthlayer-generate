@@ -62,11 +62,14 @@ def test_resource_dependencies_are_not_apis() -> None:
         ("postgresql", "resource_not_an_api", "resource:default/postgresql"),
         ("redis", "resource_not_an_api", "resource:default/redis"),
     }
+    assert all(e["hint"] for e in skipped)
 
 
-def test_a_leftover_type_still_wins_until_common_refuses_it(tmp_path: Path) -> None:
-    """A v2 file that still declares ``type: database`` on a resource keeps its
-    database panels while the key is deprecated (opensrm-fyo4.1, fyo4.3)."""
+def test_a_leftover_type_takes_the_technology_path(tmp_path: Path) -> None:
+    """A v2 file that still declares ``type: database`` on a resource is judged
+    by that type, not by its ref kind, while the key is deprecated (opensrm-fyo4.1,
+    fyo4.3): it goes down the technology path, finds no technology (v2 has no key
+    for one) and is skipped as ``no_technology_declared``, not as a resource."""
     data = yaml.safe_load(API_FULL_V2.read_text())
     (postgres,) = [
         d for d in data["spec"]["dependencies"] if d["service"] == "resource:default/postgresql"
@@ -77,8 +80,6 @@ def test_a_leftover_type_still_wins_until_common_refuses_it(tmp_path: Path) -> N
 
     spec, skipped = _dependencies_and_skips(path)
 
-    # No technology key in v2, so the database itself is skipped as untyped
-    # technology, the pre-fyo4.2 rule, not as a resource.
     assert {(e["dependency"], e["reason"]) for e in skipped} == {
         ("postgresql", "no_technology_declared"),
         ("redis", "resource_not_an_api"),

@@ -20,6 +20,8 @@ from nthlayer_common.gate_models import GateResult
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 from nthlayer_common.tiers import TIER_CONFIGS
 
+from nthlayer_generate.core.dashboard_uid import dashboard_url
+
 
 class ScoreBand(str, Enum):
     """Score classification bands used for static Backstage entity generation.
@@ -55,6 +57,7 @@ def _gate_thresholds_for_tier(tier: str) -> dict[str, float | None]:
         "warning": config.error_budget_warning_pct,
         "blocking": config.error_budget_blocking_pct,
     }
+
 
 # Score band to letter grade mapping.
 # ScoreBand(str, Enum) means dict.get("excellent") matches ScoreBand.EXCELLENT
@@ -236,7 +239,7 @@ def _build_backstage_entity_from_manifest(
         runbook_url = manifest.ownership.runbook
 
     links = {
-        "grafanaDashboard": f"{grafana_url}/d/{manifest.name}" if grafana_url else None,
+        "grafanaDashboard": dashboard_url(grafana_url, manifest.name) if grafana_url else None,
         "runbook": runbook_url,
         "serviceManifest": manifest.source_file,
         "slothSpec": f"generated/{manifest.name}/sloth/{manifest.name}.yaml",

@@ -126,6 +126,8 @@ _SYNCING_JOBS = sorted(
     for name, job in _workflow(path)["jobs"].items()
     if any("uv sync" in _runs(s) for s in job.get("steps", []))
 )
+# ci.yml's test, lint, security and self-check, and deployment-gate.yml's gate.
+assert len(_SYNCING_JOBS) >= 5, _SYNCING_JOBS
 assert ("deployment-gate.yml", "gate") in _SYNCING_JOBS, _SYNCING_JOBS
 
 

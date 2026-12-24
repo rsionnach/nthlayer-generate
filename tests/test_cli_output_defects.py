@@ -17,6 +17,7 @@ from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import load_manifest
 
 import nthlayer_generate.cli.environments as environments
+import nthlayer_generate.cli.generate_alerts as generate_alerts
 import nthlayer_generate.cli.recommend_metrics as recommend_metrics
 import nthlayer_generate.cli.simulate as simulate_cli
 from nthlayer_generate.cli.alerts import alerts_show_command
@@ -390,6 +391,15 @@ def test_environment_banners_name_their_command() -> None:
         environments.diff_envs_command(str(MINIMAL), "dev", "prod")
         environments.validate_env_command("dev", service_file=str(MINIMAL))
     assert len(set(titles)) == 3
+
+
+def test_generate_alerts_prints_one_banner() -> None:
+    """generate-alerts called header() twice, as pjs8's commands did (opensrm-ql8y)."""
+    api = V2_EXAMPLES / "services" / "api.yaml"  # has dependencies, so exits 0
+    assert api.is_file()
+    with patch.object(generate_alerts, "header") as header:
+        assert generate_alerts.generate_alerts_command(str(api), dry_run=True) == 0
+    header.assert_called_once_with("Generate Alerts")
 
 
 # generate-slo ----------------------------------------------------------------

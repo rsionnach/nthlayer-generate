@@ -516,8 +516,7 @@ def _create_first_service() -> int:
         error("Team name is required")
         return 1
     # The team becomes the v2 owner group:default/<team> (opensrm-uoue), as in
-    # init; is_ref_name also refuses what is_valid_team did (line breaks, tabs,
-    # NUL).
+    # init; is_ref_name also refuses line breaks, tabs and NUL.
     if not is_ref_name(team):
         error("Invalid team name")
         console.print(

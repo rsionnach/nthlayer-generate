@@ -59,8 +59,6 @@ def generate_alerts_command(
 
     # Print header
     header("Generate Alerts")
-
-    header("Generate Alerts")
     console.print()
     console.print(f"[cyan]Service:[/cyan] {service_path}")
     if environment:

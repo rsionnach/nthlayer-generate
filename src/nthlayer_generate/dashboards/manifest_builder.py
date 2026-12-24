@@ -37,8 +37,8 @@ _TECHNOLOGY_SPEC_KEYS = {"database": "databases", "cache": "caches", "queue": "q
 # the srm/v1 parser from ``database_type`` (parser/v1.py). The v2 format has
 # no type key on a dependency (opensrm spec/v2 AUTHORING.md 7.5), so it loads
 # as an api dependency, and the builder reads the kind from its ref instead
-# (_is_untyped_resource); a leftover ``type: database`` is still read, and has
-# no key for its technology, hence no v2 entry. The legacy key fits an entry
+# (_is_untyped_resource); common refuses a v2 ``type`` key since 6.5.1
+# (opensrm-fyo4.3), and v2 has no key for a technology, hence no v2 entry. The legacy key fits an entry
 # under ``databases:``; one under the flat ``services:`` list has no such key.
 _TECHNOLOGY_KEYS = {
     SourceFormat.LEGACY: ("type", "the database entry"),
@@ -58,17 +58,16 @@ _RESOURCE_REF_KIND = "resource"
 
 
 def _is_untyped_resource(dep: Dependency) -> bool:
-    """A v2 dependency on a ``resource:`` entity typed as the parser's default.
+    """A v2 dependency on a ``resource:`` entity.
 
-    "Untyped" means ``type`` is ``api``, written or not: nthlayer-common loads
-    a v2 dependency with no ``type`` key as ``api``, so the two look the same,
-    and a resource is never an API (AUTHORING 7.5). Without this check a
-    database named by its ref would get API panels
-    (opensrm-fyo4.2). A leftover ``type: database`` on it is still honoured
-    until common refuses the key (opensrm-fyo4.3). Only the v2 parser sets
-    ``service_ref``, so legacy and srm/v1 dependencies never match.
+    v2 has no dependency ``type`` key (AUTHORING 7.5; nthlayer-common refuses
+    it since 6.5.1, opensrm-fyo4.3), so common loads every v2 dependency as
+    ``api``, and a resource is never an API. Without this check a database
+    named by its ref would get API panels (opensrm-fyo4.2). Only the v2
+    parser sets ``service_ref``, so legacy and srm/v1 dependencies never
+    match (opensrm-8jm7).
     """
-    if dep.type != "api" or not dep.service_ref:
+    if not dep.service_ref:
         return False
     kind, _, _ = dep.service_ref.partition(":")
     return kind == _RESOURCE_REF_KIND

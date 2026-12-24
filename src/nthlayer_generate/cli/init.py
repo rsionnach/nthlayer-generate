@@ -149,8 +149,8 @@ def init_command(
             console.print("   [muted]Pass it with --team <team>[/muted]")
         return 1
 
-    # is_ref_name admits only [A-Za-z0-9._-], so it also refuses every
-    # character is_valid_team did (line breaks, tabs, NUL).
+    # is_ref_name admits only [A-Za-z0-9._-], so it also refuses line breaks,
+    # tabs and NUL (opensrm-t4rd).
     if not is_ref_name(team):
         error("Invalid team name")
         console.print(

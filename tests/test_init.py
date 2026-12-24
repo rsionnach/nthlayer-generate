@@ -16,7 +16,7 @@ import yaml
 from nthlayer_common.manifest import ManifestLoadError, SourceFormat, load_manifest
 from service_name_cases import SERVICE_NAME_CASES
 
-from nthlayer_generate.cli._yaml import is_valid_team, quoted_yaml_scalar, yaml_scalar
+from nthlayer_generate.cli._yaml import quoted_yaml_scalar, yaml_scalar
 from nthlayer_generate.cli.init import (
     NEXT_STEP_COMMANDS,
     SERVICE_TYPES,
@@ -900,32 +900,17 @@ class TestTeamGuardScope:
     which already had the right message, leaving this guard doing exactly what
     it says.
 
+    The guard itself is now cli.migrate.is_ref_name (opensrm-hzc3), and
+    is_valid_team and its unit tests are gone (opensrm-jg3f); what stays is
+    the two end-to-end checks below: every rejected team exits 1 writing
+    nothing, and a non-blank one is refused at init's own gate.
+
     Asserted structurally rather than by scraping the console, per the
     project's test-assertion rule. What that leaves UNASSERTED, stated rather
     than implied: nothing here checks which message a given input produces,
     only that the two branches separate and that every rejected team exits 1
     writing nothing. The wording was verified by hand when it changed.
     """
-
-    def test_the_guard_no_longer_judges_blankness(self):
-        """It answers only the control-character question now."""
-        assert is_valid_team("   ") is True
-        assert is_valid_team("") is True
-        assert is_valid_team("\t") is False  # a tab IS a control character
-
-    @pytest.mark.parametrize("team", ["\n", "\r", "\t", "\x00", "ops\nx"])
-    def test_the_guard_rejects_the_four(self, team):
-        """Each of the four, plus one embedded in an otherwise ordinary name.
-
-        That exactness is the *other* half -- see
-        `test_the_guard_passes_what_quoting_handles`.
-        """
-        assert is_valid_team(team) is False
-
-    @pytest.mark.parametrize("team", ["\x1b", "\x07", "\x0b", "caf\u00e9", "a b"])
-    def test_the_guard_passes_what_quoting_handles(self, team):
-        """The rest are odd, not dangerous -- `yaml_scalar` quotes them."""
-        assert is_valid_team(team) is True
 
     @pytest.mark.parametrize("team", ["", "   ", "\t", "o\tps", "ops\nname: x"])
     def test_every_rejected_team_still_exits_1_and_writes_nothing(
@@ -935,6 +920,22 @@ class TestTeamGuardScope:
         monkeypatch.chdir(tmp_path)
 
         assert init_command("svc", team, None, interactive=False) == 1
+        assert not (tmp_path / "svc.yaml").exists()
+
+    @pytest.mark.parametrize("team", ["a b", "ops!", "o\tps", "Platform: Core"])
+    def test_init_refuses_the_team_at_its_own_gate(self, team, tmp_path, monkeypatch):
+        """The refusal comes from init's is_ref_name gate, not from the v2
+        conversion further on, which refuses the same teams (migrate's
+        legacy_to_v2): the conversion is never reached (opensrm-jg3f)."""
+        monkeypatch.chdir(tmp_path)
+        reached: list[str] = []
+        monkeypatch.setattr(
+            "nthlayer_generate.cli.init.legacy_text_to_v2",
+            lambda *a, **k: reached.append("legacy_text_to_v2"),
+        )
+
+        assert init_command("svc", team, None, interactive=False) == 1
+        assert reached == []
         assert not (tmp_path / "svc.yaml").exists()
 
 

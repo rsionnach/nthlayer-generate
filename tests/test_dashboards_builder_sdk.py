@@ -1141,8 +1141,8 @@ def test_batch_with_own_ratio_queries_gets_no_http_panels(tmp_path, numerator):
     from golden._corpus import V2_EXAMPLES
     from nthlayer_common.manifest import load_manifest
 
+    from nthlayer_generate.core.slo_queries import has_own_queries
     from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
-    from nthlayer_generate.recording_rules.manifest_builder import has_own_queries
 
     doc = yaml.safe_load((V2_EXAMPLES / "services" / "batch.yaml").read_text())
     service = doc["spec"]["service"]["name"]

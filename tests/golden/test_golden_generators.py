@@ -113,15 +113,11 @@ def dashboard(path: Path, tmp: Path) -> Any:
 
 def loki(path: Path, tmp: Path) -> Any:
     _alerts, ruler_file = generate_loki_alerts_from_manifest(_load(path), tmp)
-    ruler = _read_yaml(ruler_file)
-    # Rule order followed set iteration over the dependency technologies, so
-    # the rules were pinned as a set: sorted by their full content. Since
-    # opensrm-wo62.4.3 ``extract_dependency_technologies`` keeps declaration
-    # order, so the sort now hides a deterministic order; pinning it means
-    # re-pinning 40 goldens (opensrm-6ts1). Every rule's content is pinned.
-    for group in (ruler or {}).get("groups", []):
-        group["rules"] = sorted(group["rules"], key=lambda r: json.dumps(r, sort_keys=True))
-    return ruler
+    # Pinned in the order written: rule order follows the dependency
+    # technologies in declaration order since opensrm-wo62.4.3
+    # (``extract_dependency_technologies``), so it is deterministic, and a
+    # sort here would hide a reordering (opensrm-6ts1).
+    return _read_yaml(ruler_file)
 
 
 def metrics(path: Path, tmp: Path) -> Any:

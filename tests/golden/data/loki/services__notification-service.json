@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "notification-service_ApplicationHighErrorRate",
+          "alert": "notification-service_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[notification-service] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[notification-service] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"notification-service\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"notification-service\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "notification-service",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "notification-service_ApplicationPanic",
+          "alert": "notification-service_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[notification-service] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[notification-service] High error rate in application"
           },
-          "expr": "count_over_time({app=\"notification-service\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"notification-service\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "notification-service",
             "severity": "critical",
@@ -73,13 +73,13 @@
           }
         },
         {
-          "alert": "notification-service_sqs_ApplicationHighErrorRate",
+          "alert": "notification-service_sqs_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[notification-service/sqs] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[notification-service/sqs] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"sqs\", service=\"notification-service\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"sqs\", service=\"notification-service\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "dependency": "sqs",
             "service": "notification-service",
@@ -91,13 +91,13 @@
           }
         },
         {
-          "alert": "notification-service_sqs_ApplicationPanic",
+          "alert": "notification-service_sqs_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[notification-service/sqs] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[notification-service/sqs] High error rate in application"
           },
-          "expr": "count_over_time({app=\"sqs\", service=\"notification-service\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"sqs\", service=\"notification-service\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "dependency": "sqs",
             "service": "notification-service",

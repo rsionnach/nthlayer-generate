@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "payment-api_ApplicationHighErrorRate",
+          "alert": "payment-api_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[payment-api] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[payment-api] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"payment-api\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"payment-api\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "payment-api",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "payment-api_ApplicationPanic",
+          "alert": "payment-api_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[payment-api] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[payment-api] High error rate in application"
           },
-          "expr": "count_over_time({app=\"payment-api\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"payment-api\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "payment-api",
             "severity": "critical",

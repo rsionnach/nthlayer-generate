@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "search-api_ApplicationHighErrorRate",
+          "alert": "search-api_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[search-api] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[search-api] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"search-api\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"search-api\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "search-api",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "search-api_ApplicationPanic",
+          "alert": "search-api_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[search-api] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[search-api] High error rate in application"
           },
-          "expr": "count_over_time({app=\"search-api\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"search-api\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "search-api",
             "severity": "critical",
@@ -127,12 +127,12 @@
           }
         },
         {
-          "alert": "search-api_redis_RedisClusterDown",
+          "alert": "search-api_redis_RedisOutOfMemory",
           "annotations": {
-            "description": "Redis cluster is in a down state. Some slots may not be covered.",
-            "summary": "[search-api/redis] Redis cluster down"
+            "description": "Redis is out of memory. Consider increasing maxmemory or reviewing evict...",
+            "summary": "[search-api/redis] Redis out of memory"
           },
-          "expr": "count_over_time({app=\"redis\", service=\"search-api\"} |~ \"CLUSTERDOWN|cluster.*down|slots.*not covered\" [1m]) > 0",
+          "expr": "count_over_time({app=\"redis\", service=\"search-api\"} |~ \"OOM|out of memory|Can't save\" [1m]) > 0",
           "for": "0m",
           "labels": {
             "dependency": "redis",
@@ -152,24 +152,6 @@
           },
           "expr": "count_over_time({app=\"redis\", service=\"search-api\"} |~ \"Connection refused|ECONNREFUSED\" [1m]) > 0",
           "for": "1m",
-          "labels": {
-            "dependency": "redis",
-            "service": "search-api",
-            "severity": "critical",
-            "source": "dependency",
-            "team": "search",
-            "technology": "redis",
-            "tier": "high"
-          }
-        },
-        {
-          "alert": "search-api_redis_RedisOutOfMemory",
-          "annotations": {
-            "description": "Redis is out of memory. Consider increasing maxmemory or reviewing evict...",
-            "summary": "[search-api/redis] Redis out of memory"
-          },
-          "expr": "count_over_time({app=\"redis\", service=\"search-api\"} |~ \"OOM|out of memory|Can't save\" [1m]) > 0",
-          "for": "0m",
           "labels": {
             "dependency": "redis",
             "service": "search-api",
@@ -228,6 +210,24 @@
             "dependency": "redis",
             "service": "search-api",
             "severity": "warning",
+            "source": "dependency",
+            "team": "search",
+            "technology": "redis",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "search-api_redis_RedisClusterDown",
+          "annotations": {
+            "description": "Redis cluster is in a down state. Some slots may not be covered.",
+            "summary": "[search-api/redis] Redis cluster down"
+          },
+          "expr": "count_over_time({app=\"redis\", service=\"search-api\"} |~ \"CLUSTERDOWN|cluster.*down|slots.*not covered\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "redis",
+            "service": "search-api",
+            "severity": "critical",
             "source": "dependency",
             "team": "search",
             "technology": "redis",

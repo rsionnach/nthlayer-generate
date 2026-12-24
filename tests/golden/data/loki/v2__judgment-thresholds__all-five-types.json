@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "credit-decision-agent_ApplicationHighErrorRate",
+          "alert": "credit-decision-agent_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[credit-decision-agent] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[credit-decision-agent] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"credit-decision-agent\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"credit-decision-agent\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "credit-decision-agent",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "credit-decision-agent_ApplicationPanic",
+          "alert": "credit-decision-agent_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[credit-decision-agent] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[credit-decision-agent] High error rate in application"
           },
-          "expr": "count_over_time({app=\"credit-decision-agent\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"credit-decision-agent\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "credit-decision-agent",
             "severity": "critical",

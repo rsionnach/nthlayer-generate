@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "daily-report-generator_ApplicationHighErrorRate",
+          "alert": "daily-report-generator_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[daily-report-generator] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[daily-report-generator] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"daily-report-generator\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"daily-report-generator\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "daily-report-generator",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "daily-report-generator_ApplicationPanic",
+          "alert": "daily-report-generator_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[daily-report-generator] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[daily-report-generator] High error rate in application"
           },
-          "expr": "count_over_time({app=\"daily-report-generator\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"daily-report-generator\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "daily-report-generator",
             "severity": "critical",
@@ -73,13 +73,13 @@
           }
         },
         {
-          "alert": "daily-report-generator_redshift_ApplicationHighErrorRate",
+          "alert": "daily-report-generator_redshift_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[daily-report-generator/redshift] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[daily-report-generator/redshift] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"redshift\", service=\"daily-report-generator\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"redshift\", service=\"daily-report-generator\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "dependency": "redshift",
             "service": "daily-report-generator",
@@ -91,13 +91,13 @@
           }
         },
         {
-          "alert": "daily-report-generator_redshift_ApplicationPanic",
+          "alert": "daily-report-generator_redshift_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[daily-report-generator/redshift] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[daily-report-generator/redshift] High error rate in application"
           },
-          "expr": "count_over_time({app=\"redshift\", service=\"daily-report-generator\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"redshift\", service=\"daily-report-generator\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "dependency": "redshift",
             "service": "daily-report-generator",
@@ -127,13 +127,13 @@
           }
         },
         {
-          "alert": "daily-report-generator_s3_ApplicationHighErrorRate",
+          "alert": "daily-report-generator_s3_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[daily-report-generator/s3] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[daily-report-generator/s3] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"s3\", service=\"daily-report-generator\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"s3\", service=\"daily-report-generator\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "dependency": "s3",
             "service": "daily-report-generator",
@@ -145,13 +145,13 @@
           }
         },
         {
-          "alert": "daily-report-generator_s3_ApplicationPanic",
+          "alert": "daily-report-generator_s3_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[daily-report-generator/s3] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[daily-report-generator/s3] High error rate in application"
           },
-          "expr": "count_over_time({app=\"s3\", service=\"daily-report-generator\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"s3\", service=\"daily-report-generator\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "dependency": "s3",
             "service": "daily-report-generator",

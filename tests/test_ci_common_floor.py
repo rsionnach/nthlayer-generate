@@ -112,6 +112,7 @@ _KNOWN_SYNCING_JOBS = {
     ("ci.yml", "self-check"),
     ("deployment-gate.yml", "gate"),
 }
+assert len(_SYNCING_JOBS) >= 5, _SYNCING_JOBS
 assert _KNOWN_SYNCING_JOBS <= set(_SYNCING_JOBS), _SYNCING_JOBS
 
 

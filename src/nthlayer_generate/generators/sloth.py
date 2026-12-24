@@ -432,7 +432,10 @@ def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict
     """
     total = summed(slo.total_query, manifest)
     if slo.good_query:
-        error = _bad_events(summed(slo.good_query, manifest), total)
+        # Both sides are label-less sum()s, so _bad_events' per-group fill
+        # cannot arise: total minus good, a good query with no series yet
+        # being zero good, as the recording rules write it (opensrm-eu7f).
+        error = f"{total} - {or_zero(summed(slo.good_query, manifest), total)}"
     else:
         # A bad counter with no series yet (no failure since the exporter
         # started) is zero bad, not an error ratio with no sample.

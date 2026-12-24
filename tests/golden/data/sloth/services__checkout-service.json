@@ -38,7 +38,7 @@
       "objective": 99.95,
       "sli": {
         "events": {
-          "error_query": "((sum(sum(rate(http_requests_total{service=\"checkout-service\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[{{.window}}]))\n))) or (((sum(sum(rate(http_requests_total{service=\"checkout-service\"}[{{.window}}]))\n)) unless (sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(http_requests_total{service=\"checkout-service\"}[{{.window}}]))\n)) - (sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[{{.window}}]))\n))))",
+          "error_query": "sum(sum(rate(http_requests_total{service=\"checkout-service\"}[{{.window}}]))\n) - (sum(sum(rate(http_requests_total{service=\"checkout-service\",status!~\"5..\"}[{{.window}}]))\n) or (0 * sum(sum(rate(http_requests_total{service=\"checkout-service\"}[{{.window}}]))\n)))",
           "total_query": "sum(sum(rate(http_requests_total{service=\"checkout-service\"}[{{.window}}]))\n)"
         }
       }

@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "fraud-detector_ApplicationHighErrorRate",
+          "alert": "fraud-detector_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[fraud-detector] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[fraud-detector] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"fraud-detector\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"fraud-detector\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "fraud-detector",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "fraud-detector_ApplicationPanic",
+          "alert": "fraud-detector_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[fraud-detector] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[fraud-detector] High error rate in application"
           },
-          "expr": "count_over_time({app=\"fraud-detector\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"fraud-detector\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "fraud-detector",
             "severity": "critical",

@@ -21,23 +21,6 @@
           }
         },
         {
-          "alert": "analytics-stream_ApplicationHighErrorRate",
-          "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[analytics-stream] High error rate in application"
-          },
-          "expr": "sum(count_over_time({app=\"analytics-stream\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
-          "labels": {
-            "service": "analytics-stream",
-            "severity": "critical",
-            "source": "service",
-            "team": "data",
-            "technology": "stream",
-            "tier": "high"
-          }
-        },
-        {
           "alert": "analytics-stream_ApplicationPanic",
           "annotations": {
             "description": "Application appears to have crashed or panicked.",
@@ -55,6 +38,23 @@
           }
         },
         {
+          "alert": "analytics-stream_ApplicationHighErrorRate",
+          "annotations": {
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[analytics-stream] High error rate in application"
+          },
+          "expr": "sum(count_over_time({app=\"analytics-stream\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
+          "labels": {
+            "service": "analytics-stream",
+            "severity": "critical",
+            "source": "service",
+            "team": "data",
+            "technology": "stream",
+            "tier": "high"
+          }
+        },
+        {
           "alert": "analytics-stream_mongodb_MongodbConnectionError",
           "annotations": {
             "description": "Applications cannot connect to MongoDB. Check if MongoDB is running.",
@@ -62,24 +62,6 @@
           },
           "expr": "count_over_time({app=\"mongodb\", service=\"analytics-stream\"} |~ \"connection.*refused|failed to connect|ECONNREFUSED\" [1m]) > 0",
           "for": "1m",
-          "labels": {
-            "dependency": "mongodb",
-            "service": "analytics-stream",
-            "severity": "critical",
-            "source": "dependency",
-            "team": "data",
-            "technology": "mongodb",
-            "tier": "high"
-          }
-        },
-        {
-          "alert": "analytics-stream_mongodb_MongodbDiskSpaceLow",
-          "annotations": {
-            "description": "MongoDB is running low on disk space.",
-            "summary": "[analytics-stream/mongodb] MongoDB disk space low"
-          },
-          "expr": "count_over_time({app=\"mongodb\", service=\"analytics-stream\"} |~ \"disk space|storage.*full|ENOSPC\" [1m]) > 0",
-          "for": "0m",
           "labels": {
             "dependency": "mongodb",
             "service": "analytics-stream",
@@ -127,12 +109,30 @@
           }
         },
         {
-          "alert": "analytics-stream_redis_RedisClusterDown",
+          "alert": "analytics-stream_mongodb_MongodbDiskSpaceLow",
           "annotations": {
-            "description": "Redis cluster is in a down state. Some slots may not be covered.",
-            "summary": "[analytics-stream/redis] Redis cluster down"
+            "description": "MongoDB is running low on disk space.",
+            "summary": "[analytics-stream/mongodb] MongoDB disk space low"
           },
-          "expr": "count_over_time({app=\"redis\", service=\"analytics-stream\"} |~ \"CLUSTERDOWN|cluster.*down|slots.*not covered\" [1m]) > 0",
+          "expr": "count_over_time({app=\"mongodb\", service=\"analytics-stream\"} |~ \"disk space|storage.*full|ENOSPC\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "mongodb",
+            "service": "analytics-stream",
+            "severity": "critical",
+            "source": "dependency",
+            "team": "data",
+            "technology": "mongodb",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "analytics-stream_redis_RedisOutOfMemory",
+          "annotations": {
+            "description": "Redis is out of memory. Consider increasing maxmemory or reviewing evict...",
+            "summary": "[analytics-stream/redis] Redis out of memory"
+          },
+          "expr": "count_over_time({app=\"redis\", service=\"analytics-stream\"} |~ \"OOM|out of memory|Can't save\" [1m]) > 0",
           "for": "0m",
           "labels": {
             "dependency": "redis",
@@ -152,24 +152,6 @@
           },
           "expr": "count_over_time({app=\"redis\", service=\"analytics-stream\"} |~ \"Connection refused|ECONNREFUSED\" [1m]) > 0",
           "for": "1m",
-          "labels": {
-            "dependency": "redis",
-            "service": "analytics-stream",
-            "severity": "critical",
-            "source": "dependency",
-            "team": "data",
-            "technology": "redis",
-            "tier": "high"
-          }
-        },
-        {
-          "alert": "analytics-stream_redis_RedisOutOfMemory",
-          "annotations": {
-            "description": "Redis is out of memory. Consider increasing maxmemory or reviewing evict...",
-            "summary": "[analytics-stream/redis] Redis out of memory"
-          },
-          "expr": "count_over_time({app=\"redis\", service=\"analytics-stream\"} |~ \"OOM|out of memory|Can't save\" [1m]) > 0",
-          "for": "0m",
           "labels": {
             "dependency": "redis",
             "service": "analytics-stream",
@@ -228,6 +210,24 @@
             "dependency": "redis",
             "service": "analytics-stream",
             "severity": "warning",
+            "source": "dependency",
+            "team": "data",
+            "technology": "redis",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "analytics-stream_redis_RedisClusterDown",
+          "annotations": {
+            "description": "Redis cluster is in a down state. Some slots may not be covered.",
+            "summary": "[analytics-stream/redis] Redis cluster down"
+          },
+          "expr": "count_over_time({app=\"redis\", service=\"analytics-stream\"} |~ \"CLUSTERDOWN|cluster.*down|slots.*not covered\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "redis",
+            "service": "analytics-stream",
+            "severity": "critical",
             "source": "dependency",
             "team": "data",
             "technology": "redis",

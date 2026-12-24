@@ -21,23 +21,6 @@
           }
         },
         {
-          "alert": "batch-reports_ApplicationHighErrorRate",
-          "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[batch-reports] High error rate in application"
-          },
-          "expr": "sum(count_over_time({app=\"batch-reports\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
-          "labels": {
-            "service": "batch-reports",
-            "severity": "warning",
-            "source": "service",
-            "team": "data",
-            "technology": "api",
-            "tier": "low"
-          }
-        },
-        {
           "alert": "batch-reports_ApplicationPanic",
           "annotations": {
             "description": "Application appears to have crashed or panicked.",
@@ -55,38 +38,19 @@
           }
         },
         {
-          "alert": "batch-reports_postgresql_PostgresqlConnectionRefused",
+          "alert": "batch-reports_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Applications are unable to connect to PostgreSQL. Check if the database ...",
-            "summary": "[batch-reports/postgresql] PostgreSQL connection refused"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[batch-reports] High error rate in application"
           },
-          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |~ \"connection refused|could not connect\" [1m]) > 0",
-          "for": "1m",
+          "expr": "sum(count_over_time({app=\"batch-reports\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
-            "dependency": "postgresql",
             "service": "batch-reports",
             "severity": "warning",
-            "source": "dependency",
+            "source": "service",
             "team": "data",
-            "technology": "postgresql",
-            "tier": "low"
-          }
-        },
-        {
-          "alert": "batch-reports_postgresql_PostgresqlDeadlock",
-          "annotations": {
-            "description": "A deadlock was detected in PostgreSQL. This may indicate application log...",
-            "summary": "[batch-reports/postgresql] PostgreSQL deadlock detected"
-          },
-          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |= \"deadlock detected\" [1m]) > 0",
-          "for": "0m",
-          "labels": {
-            "dependency": "postgresql",
-            "service": "batch-reports",
-            "severity": "warning",
-            "source": "dependency",
-            "team": "data",
-            "technology": "postgresql",
+            "technology": "api",
             "tier": "low"
           }
         },
@@ -97,24 +61,6 @@
             "summary": "[batch-reports/postgresql] PostgreSQL FATAL error detected"
           },
           "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |= \"FATAL\" [1m]) > 0",
-          "for": "0m",
-          "labels": {
-            "dependency": "postgresql",
-            "service": "batch-reports",
-            "severity": "warning",
-            "source": "dependency",
-            "team": "data",
-            "technology": "postgresql",
-            "tier": "low"
-          }
-        },
-        {
-          "alert": "batch-reports_postgresql_PostgresqlOutOfConnections",
-          "annotations": {
-            "description": "PostgreSQL has reached its maximum connection limit. Consider increasing...",
-            "summary": "[batch-reports/postgresql] PostgreSQL out of connections"
-          },
-          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |= \"too many connections\" [1m]) > 0",
           "for": "0m",
           "labels": {
             "dependency": "postgresql",
@@ -145,13 +91,49 @@
           }
         },
         {
-          "alert": "batch-reports_postgresql_PostgresqlReplicationLag",
+          "alert": "batch-reports_postgresql_PostgresqlDeadlock",
           "annotations": {
-            "description": "Replication lag detected between primary and replica. Check network and ...",
-            "summary": "[batch-reports/postgresql] PostgreSQL replication lag detected"
+            "description": "A deadlock was detected in PostgreSQL. This may indicate application log...",
+            "summary": "[batch-reports/postgresql] PostgreSQL deadlock detected"
           },
-          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |~ \"replication.*lag|recovery.*behind\" [1m]) > 0",
-          "for": "5m",
+          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |= \"deadlock detected\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "postgresql",
+            "service": "batch-reports",
+            "severity": "warning",
+            "source": "dependency",
+            "team": "data",
+            "technology": "postgresql",
+            "tier": "low"
+          }
+        },
+        {
+          "alert": "batch-reports_postgresql_PostgresqlConnectionRefused",
+          "annotations": {
+            "description": "Applications are unable to connect to PostgreSQL. Check if the database ...",
+            "summary": "[batch-reports/postgresql] PostgreSQL connection refused"
+          },
+          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |~ \"connection refused|could not connect\" [1m]) > 0",
+          "for": "1m",
+          "labels": {
+            "dependency": "postgresql",
+            "service": "batch-reports",
+            "severity": "warning",
+            "source": "dependency",
+            "team": "data",
+            "technology": "postgresql",
+            "tier": "low"
+          }
+        },
+        {
+          "alert": "batch-reports_postgresql_PostgresqlOutOfConnections",
+          "annotations": {
+            "description": "PostgreSQL has reached its maximum connection limit. Consider increasing...",
+            "summary": "[batch-reports/postgresql] PostgreSQL out of connections"
+          },
+          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |= \"too many connections\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "dependency": "postgresql",
             "service": "batch-reports",
@@ -169,6 +151,24 @@
             "summary": "[batch-reports/postgresql] PostgreSQL slow queries detected"
           },
           "expr": "sum(count_over_time({app=\"postgresql\", service=\"batch-reports\"} |= \"duration:\" |~ \"duration: [0-9]{4,}\" [5m])) > 5",
+          "for": "5m",
+          "labels": {
+            "dependency": "postgresql",
+            "service": "batch-reports",
+            "severity": "warning",
+            "source": "dependency",
+            "team": "data",
+            "technology": "postgresql",
+            "tier": "low"
+          }
+        },
+        {
+          "alert": "batch-reports_postgresql_PostgresqlReplicationLag",
+          "annotations": {
+            "description": "Replication lag detected between primary and replica. Check network and ...",
+            "summary": "[batch-reports/postgresql] PostgreSQL replication lag detected"
+          },
+          "expr": "count_over_time({app=\"postgresql\", service=\"batch-reports\"} |~ \"replication.*lag|recovery.*behind\" [1m]) > 0",
           "for": "5m",
           "labels": {
             "dependency": "postgresql",
@@ -199,13 +199,13 @@
           }
         },
         {
-          "alert": "batch-reports_s3_ApplicationHighErrorRate",
+          "alert": "batch-reports_s3_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[batch-reports/s3] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[batch-reports/s3] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"s3\", service=\"batch-reports\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"s3\", service=\"batch-reports\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "dependency": "s3",
             "service": "batch-reports",
@@ -217,13 +217,13 @@
           }
         },
         {
-          "alert": "batch-reports_s3_ApplicationPanic",
+          "alert": "batch-reports_s3_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[batch-reports/s3] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[batch-reports/s3] High error rate in application"
           },
-          "expr": "count_over_time({app=\"s3\", service=\"batch-reports\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"s3\", service=\"batch-reports\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "dependency": "s3",
             "service": "batch-reports",

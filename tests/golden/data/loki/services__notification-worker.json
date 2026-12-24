@@ -21,23 +21,6 @@
           }
         },
         {
-          "alert": "notification-worker_ApplicationHighErrorRate",
-          "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[notification-worker] High error rate in application"
-          },
-          "expr": "sum(count_over_time({app=\"notification-worker\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
-          "labels": {
-            "service": "notification-worker",
-            "severity": "critical",
-            "source": "service",
-            "team": "platform",
-            "technology": "worker",
-            "tier": "high"
-          }
-        },
-        {
           "alert": "notification-worker_ApplicationPanic",
           "annotations": {
             "description": "Application appears to have crashed or panicked.",
@@ -55,12 +38,29 @@
           }
         },
         {
-          "alert": "notification-worker_redis_RedisClusterDown",
+          "alert": "notification-worker_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Redis cluster is in a down state. Some slots may not be covered.",
-            "summary": "[notification-worker/redis] Redis cluster down"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[notification-worker] High error rate in application"
           },
-          "expr": "count_over_time({app=\"redis\", service=\"notification-worker\"} |~ \"CLUSTERDOWN|cluster.*down|slots.*not covered\" [1m]) > 0",
+          "expr": "sum(count_over_time({app=\"notification-worker\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
+          "labels": {
+            "service": "notification-worker",
+            "severity": "critical",
+            "source": "service",
+            "team": "platform",
+            "technology": "worker",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "notification-worker_redis_RedisOutOfMemory",
+          "annotations": {
+            "description": "Redis is out of memory. Consider increasing maxmemory or reviewing evict...",
+            "summary": "[notification-worker/redis] Redis out of memory"
+          },
+          "expr": "count_over_time({app=\"redis\", service=\"notification-worker\"} |~ \"OOM|out of memory|Can't save\" [1m]) > 0",
           "for": "0m",
           "labels": {
             "dependency": "redis",
@@ -80,24 +80,6 @@
           },
           "expr": "count_over_time({app=\"redis\", service=\"notification-worker\"} |~ \"Connection refused|ECONNREFUSED\" [1m]) > 0",
           "for": "1m",
-          "labels": {
-            "dependency": "redis",
-            "service": "notification-worker",
-            "severity": "critical",
-            "source": "dependency",
-            "team": "platform",
-            "technology": "redis",
-            "tier": "high"
-          }
-        },
-        {
-          "alert": "notification-worker_redis_RedisOutOfMemory",
-          "annotations": {
-            "description": "Redis is out of memory. Consider increasing maxmemory or reviewing evict...",
-            "summary": "[notification-worker/redis] Redis out of memory"
-          },
-          "expr": "count_over_time({app=\"redis\", service=\"notification-worker\"} |~ \"OOM|out of memory|Can't save\" [1m]) > 0",
-          "for": "0m",
           "labels": {
             "dependency": "redis",
             "service": "notification-worker",
@@ -156,6 +138,24 @@
             "dependency": "redis",
             "service": "notification-worker",
             "severity": "warning",
+            "source": "dependency",
+            "team": "platform",
+            "technology": "redis",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "notification-worker_redis_RedisClusterDown",
+          "annotations": {
+            "description": "Redis cluster is in a down state. Some slots may not be covered.",
+            "summary": "[notification-worker/redis] Redis cluster down"
+          },
+          "expr": "count_over_time({app=\"redis\", service=\"notification-worker\"} |~ \"CLUSTERDOWN|cluster.*down|slots.*not covered\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "redis",
+            "service": "notification-worker",
+            "severity": "critical",
             "source": "dependency",
             "team": "platform",
             "technology": "redis",

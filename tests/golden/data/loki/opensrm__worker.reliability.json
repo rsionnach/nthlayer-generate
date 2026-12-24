@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "email-sender_ApplicationHighErrorRate",
+          "alert": "email-sender_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[email-sender] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[email-sender] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"email-sender\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"email-sender\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "email-sender",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "email-sender_ApplicationPanic",
+          "alert": "email-sender_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[email-sender] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[email-sender] High error rate in application"
           },
-          "expr": "count_over_time({app=\"email-sender\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"email-sender\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "email-sender",
             "severity": "critical",
@@ -73,13 +73,13 @@
           }
         },
         {
-          "alert": "email-sender_sqs_ApplicationHighErrorRate",
+          "alert": "email-sender_sqs_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[email-sender/sqs] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[email-sender/sqs] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"sqs\", service=\"email-sender\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"sqs\", service=\"email-sender\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "dependency": "sqs",
             "service": "email-sender",
@@ -91,13 +91,13 @@
           }
         },
         {
-          "alert": "email-sender_sqs_ApplicationPanic",
+          "alert": "email-sender_sqs_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[email-sender/sqs] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[email-sender/sqs] High error rate in application"
           },
-          "expr": "count_over_time({app=\"sqs\", service=\"email-sender\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"sqs\", service=\"email-sender\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "dependency": "sqs",
             "service": "email-sender",

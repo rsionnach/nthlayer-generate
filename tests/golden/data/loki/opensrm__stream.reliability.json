@@ -21,23 +21,6 @@
           }
         },
         {
-          "alert": "order-events-processor_ApplicationHighErrorRate",
-          "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[order-events-processor] High error rate in application"
-          },
-          "expr": "sum(count_over_time({app=\"order-events-processor\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
-          "labels": {
-            "service": "order-events-processor",
-            "severity": "critical",
-            "source": "service",
-            "team": "orders",
-            "technology": "stream",
-            "tier": "high"
-          }
-        },
-        {
           "alert": "order-events-processor_ApplicationPanic",
           "annotations": {
             "description": "Application appears to have crashed or panicked.",
@@ -55,67 +38,48 @@
           }
         },
         {
-          "alert": "order-events-processor_clickhouse_ApplicationError",
-          "annotations": {
-            "description": "Error-level log entries detected in application logs.",
-            "summary": "[order-events-processor/clickhouse] Application errors detected"
-          },
-          "expr": "sum(count_over_time({app=\"clickhouse\", service=\"order-events-processor\"} |~ \"(?i)error|exception|fatal\" [5m])) > 10",
-          "for": "5m",
-          "labels": {
-            "dependency": "clickhouse",
-            "service": "order-events-processor",
-            "severity": "warning",
-            "source": "dependency",
-            "team": "orders",
-            "technology": "clickhouse",
-            "tier": "high"
-          }
-        },
-        {
-          "alert": "order-events-processor_clickhouse_ApplicationHighErrorRate",
+          "alert": "order-events-processor_ApplicationHighErrorRate",
           "annotations": {
             "description": "Application is experiencing a high rate of errors.",
-            "summary": "[order-events-processor/clickhouse] High error rate in application"
+            "summary": "[order-events-processor] High error rate in application"
           },
-          "expr": "sum(count_over_time({app=\"clickhouse\", service=\"order-events-processor\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "expr": "sum(count_over_time({app=\"order-events-processor\"} |~ \"(?i)error|exception\" [5m])) > 100",
           "for": "5m",
           "labels": {
-            "dependency": "clickhouse",
             "service": "order-events-processor",
             "severity": "critical",
-            "source": "dependency",
+            "source": "service",
             "team": "orders",
-            "technology": "clickhouse",
+            "technology": "stream",
             "tier": "high"
           }
         },
         {
-          "alert": "order-events-processor_clickhouse_ApplicationPanic",
+          "alert": "order-events-processor_kafka_KafkaUnderReplicatedPartitions",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[order-events-processor/clickhouse] Application panic/crash detected"
+            "description": "Kafka has under-replicated partitions. Data durability may be at risk.",
+            "summary": "[order-events-processor/kafka] Kafka under-replicated partitions"
           },
-          "expr": "count_over_time({app=\"clickhouse\", service=\"order-events-processor\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "expr": "count_over_time({app=\"kafka\", service=\"order-events-processor\"} |~ \"under.?replicated|UnderReplicated\" [1m]) > 0",
+          "for": "5m",
+          "labels": {
+            "dependency": "kafka",
+            "service": "order-events-processor",
+            "severity": "critical",
+            "source": "dependency",
+            "team": "orders",
+            "technology": "kafka",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "order-events-processor_kafka_KafkaLeaderElection",
+          "annotations": {
+            "description": "Kafka is performing leader election. This may cause brief unavailability...",
+            "summary": "[order-events-processor/kafka] Kafka leader election in progress"
+          },
+          "expr": "count_over_time({app=\"kafka\", service=\"order-events-processor\"} |~ \"leader.*election|LeaderElection|partition.*leader\" [1m]) > 0",
           "for": "0m",
-          "labels": {
-            "dependency": "clickhouse",
-            "service": "order-events-processor",
-            "severity": "critical",
-            "source": "dependency",
-            "team": "orders",
-            "technology": "clickhouse",
-            "tier": "high"
-          }
-        },
-        {
-          "alert": "order-events-processor_kafka_KafkaAuthenticationFailure",
-          "annotations": {
-            "description": "Authentication failures detected when connecting to Kafka.",
-            "summary": "[order-events-processor/kafka] Kafka authentication failures"
-          },
-          "expr": "sum(count_over_time({app=\"kafka\", service=\"order-events-processor\"} |~ \"authentication.*fail|AuthenticationException|SASL\" [5m])) > 5",
-          "for": "5m",
           "labels": {
             "dependency": "kafka",
             "service": "order-events-processor",
@@ -163,24 +127,6 @@
           }
         },
         {
-          "alert": "order-events-processor_kafka_KafkaLeaderElection",
-          "annotations": {
-            "description": "Kafka is performing leader election. This may cause brief unavailability...",
-            "summary": "[order-events-processor/kafka] Kafka leader election in progress"
-          },
-          "expr": "count_over_time({app=\"kafka\", service=\"order-events-processor\"} |~ \"leader.*election|LeaderElection|partition.*leader\" [1m]) > 0",
-          "for": "0m",
-          "labels": {
-            "dependency": "kafka",
-            "service": "order-events-processor",
-            "severity": "warning",
-            "source": "dependency",
-            "team": "orders",
-            "technology": "kafka",
-            "tier": "high"
-          }
-        },
-        {
           "alert": "order-events-processor_kafka_KafkaOutOfDiskSpace",
           "annotations": {
             "description": "Kafka broker is out of disk space. Immediate action required.",
@@ -199,20 +145,74 @@
           }
         },
         {
-          "alert": "order-events-processor_kafka_KafkaUnderReplicatedPartitions",
+          "alert": "order-events-processor_kafka_KafkaAuthenticationFailure",
           "annotations": {
-            "description": "Kafka has under-replicated partitions. Data durability may be at risk.",
-            "summary": "[order-events-processor/kafka] Kafka under-replicated partitions"
+            "description": "Authentication failures detected when connecting to Kafka.",
+            "summary": "[order-events-processor/kafka] Kafka authentication failures"
           },
-          "expr": "count_over_time({app=\"kafka\", service=\"order-events-processor\"} |~ \"under.?replicated|UnderReplicated\" [1m]) > 0",
+          "expr": "sum(count_over_time({app=\"kafka\", service=\"order-events-processor\"} |~ \"authentication.*fail|AuthenticationException|SASL\" [5m])) > 5",
           "for": "5m",
           "labels": {
             "dependency": "kafka",
             "service": "order-events-processor",
-            "severity": "critical",
+            "severity": "warning",
             "source": "dependency",
             "team": "orders",
             "technology": "kafka",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "order-events-processor_clickhouse_ApplicationError",
+          "annotations": {
+            "description": "Error-level log entries detected in application logs.",
+            "summary": "[order-events-processor/clickhouse] Application errors detected"
+          },
+          "expr": "sum(count_over_time({app=\"clickhouse\", service=\"order-events-processor\"} |~ \"(?i)error|exception|fatal\" [5m])) > 10",
+          "for": "5m",
+          "labels": {
+            "dependency": "clickhouse",
+            "service": "order-events-processor",
+            "severity": "warning",
+            "source": "dependency",
+            "team": "orders",
+            "technology": "clickhouse",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "order-events-processor_clickhouse_ApplicationPanic",
+          "annotations": {
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[order-events-processor/clickhouse] Application panic/crash detected"
+          },
+          "expr": "count_over_time({app=\"clickhouse\", service=\"order-events-processor\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "clickhouse",
+            "service": "order-events-processor",
+            "severity": "critical",
+            "source": "dependency",
+            "team": "orders",
+            "technology": "clickhouse",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "order-events-processor_clickhouse_ApplicationHighErrorRate",
+          "annotations": {
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[order-events-processor/clickhouse] High error rate in application"
+          },
+          "expr": "sum(count_over_time({app=\"clickhouse\", service=\"order-events-processor\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
+          "labels": {
+            "dependency": "clickhouse",
+            "service": "order-events-processor",
+            "severity": "critical",
+            "source": "dependency",
+            "team": "orders",
+            "technology": "clickhouse",
             "tier": "high"
           }
         }

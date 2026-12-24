@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "refund-triage_ApplicationHighErrorRate",
+          "alert": "refund-triage_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[refund-triage] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[refund-triage] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"refund-triage\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"refund-triage\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "refund-triage",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "refund-triage_ApplicationPanic",
+          "alert": "refund-triage_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[refund-triage] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[refund-triage] High error rate in application"
           },
-          "expr": "count_over_time({app=\"refund-triage\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"refund-triage\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "refund-triage",
             "severity": "critical",

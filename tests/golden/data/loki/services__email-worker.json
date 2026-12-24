@@ -21,23 +21,6 @@
           }
         },
         {
-          "alert": "email-worker_ApplicationHighErrorRate",
-          "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[email-worker] High error rate in application"
-          },
-          "expr": "sum(count_over_time({app=\"email-worker\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
-          "labels": {
-            "service": "email-worker",
-            "severity": "critical",
-            "source": "service",
-            "team": "notifications",
-            "technology": "worker",
-            "tier": "standard"
-          }
-        },
-        {
           "alert": "email-worker_ApplicationPanic",
           "annotations": {
             "description": "Application appears to have crashed or panicked.",
@@ -55,38 +38,19 @@
           }
         },
         {
-          "alert": "email-worker_postgresql_PostgresqlConnectionRefused",
+          "alert": "email-worker_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Applications are unable to connect to PostgreSQL. Check if the database ...",
-            "summary": "[email-worker/postgresql] PostgreSQL connection refused"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[email-worker] High error rate in application"
           },
-          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |~ \"connection refused|could not connect\" [1m]) > 0",
-          "for": "1m",
+          "expr": "sum(count_over_time({app=\"email-worker\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
-            "dependency": "postgresql",
             "service": "email-worker",
             "severity": "critical",
-            "source": "dependency",
+            "source": "service",
             "team": "notifications",
-            "technology": "postgresql",
-            "tier": "standard"
-          }
-        },
-        {
-          "alert": "email-worker_postgresql_PostgresqlDeadlock",
-          "annotations": {
-            "description": "A deadlock was detected in PostgreSQL. This may indicate application log...",
-            "summary": "[email-worker/postgresql] PostgreSQL deadlock detected"
-          },
-          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |= \"deadlock detected\" [1m]) > 0",
-          "for": "0m",
-          "labels": {
-            "dependency": "postgresql",
-            "service": "email-worker",
-            "severity": "warning",
-            "source": "dependency",
-            "team": "notifications",
-            "technology": "postgresql",
+            "technology": "worker",
             "tier": "standard"
           }
         },
@@ -97,24 +61,6 @@
             "summary": "[email-worker/postgresql] PostgreSQL FATAL error detected"
           },
           "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |= \"FATAL\" [1m]) > 0",
-          "for": "0m",
-          "labels": {
-            "dependency": "postgresql",
-            "service": "email-worker",
-            "severity": "critical",
-            "source": "dependency",
-            "team": "notifications",
-            "technology": "postgresql",
-            "tier": "standard"
-          }
-        },
-        {
-          "alert": "email-worker_postgresql_PostgresqlOutOfConnections",
-          "annotations": {
-            "description": "PostgreSQL has reached its maximum connection limit. Consider increasing...",
-            "summary": "[email-worker/postgresql] PostgreSQL out of connections"
-          },
-          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |= \"too many connections\" [1m]) > 0",
           "for": "0m",
           "labels": {
             "dependency": "postgresql",
@@ -145,17 +91,53 @@
           }
         },
         {
-          "alert": "email-worker_postgresql_PostgresqlReplicationLag",
+          "alert": "email-worker_postgresql_PostgresqlDeadlock",
           "annotations": {
-            "description": "Replication lag detected between primary and replica. Check network and ...",
-            "summary": "[email-worker/postgresql] PostgreSQL replication lag detected"
+            "description": "A deadlock was detected in PostgreSQL. This may indicate application log...",
+            "summary": "[email-worker/postgresql] PostgreSQL deadlock detected"
           },
-          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |~ \"replication.*lag|recovery.*behind\" [1m]) > 0",
-          "for": "5m",
+          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |= \"deadlock detected\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "dependency": "postgresql",
             "service": "email-worker",
             "severity": "warning",
+            "source": "dependency",
+            "team": "notifications",
+            "technology": "postgresql",
+            "tier": "standard"
+          }
+        },
+        {
+          "alert": "email-worker_postgresql_PostgresqlConnectionRefused",
+          "annotations": {
+            "description": "Applications are unable to connect to PostgreSQL. Check if the database ...",
+            "summary": "[email-worker/postgresql] PostgreSQL connection refused"
+          },
+          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |~ \"connection refused|could not connect\" [1m]) > 0",
+          "for": "1m",
+          "labels": {
+            "dependency": "postgresql",
+            "service": "email-worker",
+            "severity": "critical",
+            "source": "dependency",
+            "team": "notifications",
+            "technology": "postgresql",
+            "tier": "standard"
+          }
+        },
+        {
+          "alert": "email-worker_postgresql_PostgresqlOutOfConnections",
+          "annotations": {
+            "description": "PostgreSQL has reached its maximum connection limit. Consider increasing...",
+            "summary": "[email-worker/postgresql] PostgreSQL out of connections"
+          },
+          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |= \"too many connections\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "postgresql",
+            "service": "email-worker",
+            "severity": "critical",
             "source": "dependency",
             "team": "notifications",
             "technology": "postgresql",
@@ -181,38 +163,20 @@
           }
         },
         {
-          "alert": "email-worker_rabbitmq_RabbitmqAuthFailure",
+          "alert": "email-worker_postgresql_PostgresqlReplicationLag",
           "annotations": {
-            "description": "Authentication failures connecting to RabbitMQ.",
-            "summary": "[email-worker/rabbitmq] RabbitMQ authentication failures"
+            "description": "Replication lag detected between primary and replica. Check network and ...",
+            "summary": "[email-worker/postgresql] PostgreSQL replication lag detected"
           },
-          "expr": "sum(count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"authentication.*fail|ACCESS_REFUSED|invalid credentials\" [5m])) > 5",
+          "expr": "count_over_time({app=\"postgresql\", service=\"email-worker\"} |~ \"replication.*lag|recovery.*behind\" [1m]) > 0",
           "for": "5m",
           "labels": {
-            "dependency": "rabbitmq",
+            "dependency": "postgresql",
             "service": "email-worker",
             "severity": "warning",
             "source": "dependency",
             "team": "notifications",
-            "technology": "rabbitmq",
-            "tier": "standard"
-          }
-        },
-        {
-          "alert": "email-worker_rabbitmq_RabbitmqClusterPartition",
-          "annotations": {
-            "description": "RabbitMQ cluster partition detected. Split-brain possible.",
-            "summary": "[email-worker/rabbitmq] RabbitMQ cluster partition"
-          },
-          "expr": "count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"partition|network.*partition|mnesia.*inconsistent\" [1m]) > 0",
-          "for": "0m",
-          "labels": {
-            "dependency": "rabbitmq",
-            "service": "email-worker",
-            "severity": "critical",
-            "source": "dependency",
-            "team": "notifications",
-            "technology": "rabbitmq",
+            "technology": "postgresql",
             "tier": "standard"
           }
         },
@@ -235,12 +199,12 @@
           }
         },
         {
-          "alert": "email-worker_rabbitmq_RabbitmqDiskAlarm",
+          "alert": "email-worker_rabbitmq_RabbitmqNodeDown",
           "annotations": {
-            "description": "RabbitMQ has triggered a disk alarm. Publishing blocked.",
-            "summary": "[email-worker/rabbitmq] RabbitMQ disk alarm"
+            "description": "A RabbitMQ node appears to be down.",
+            "summary": "[email-worker/rabbitmq] RabbitMQ node down"
           },
-          "expr": "count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"disk.*alarm|disk_free_limit\" [1m]) > 0",
+          "expr": "count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"node.*down|nodedown|rabbit.*stopped\" [1m]) > 0",
           "for": "0m",
           "labels": {
             "dependency": "rabbitmq",
@@ -271,12 +235,12 @@
           }
         },
         {
-          "alert": "email-worker_rabbitmq_RabbitmqNodeDown",
+          "alert": "email-worker_rabbitmq_RabbitmqDiskAlarm",
           "annotations": {
-            "description": "A RabbitMQ node appears to be down.",
-            "summary": "[email-worker/rabbitmq] RabbitMQ node down"
+            "description": "RabbitMQ has triggered a disk alarm. Publishing blocked.",
+            "summary": "[email-worker/rabbitmq] RabbitMQ disk alarm"
           },
-          "expr": "count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"node.*down|nodedown|rabbit.*stopped\" [1m]) > 0",
+          "expr": "count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"disk.*alarm|disk_free_limit\" [1m]) > 0",
           "for": "0m",
           "labels": {
             "dependency": "rabbitmq",
@@ -295,6 +259,42 @@
             "summary": "[email-worker/rabbitmq] RabbitMQ queue overflow"
           },
           "expr": "count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"queue.*overflow|message.*dropped|queue.*limit\" [1m]) > 0",
+          "for": "5m",
+          "labels": {
+            "dependency": "rabbitmq",
+            "service": "email-worker",
+            "severity": "warning",
+            "source": "dependency",
+            "team": "notifications",
+            "technology": "rabbitmq",
+            "tier": "standard"
+          }
+        },
+        {
+          "alert": "email-worker_rabbitmq_RabbitmqClusterPartition",
+          "annotations": {
+            "description": "RabbitMQ cluster partition detected. Split-brain possible.",
+            "summary": "[email-worker/rabbitmq] RabbitMQ cluster partition"
+          },
+          "expr": "count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"partition|network.*partition|mnesia.*inconsistent\" [1m]) > 0",
+          "for": "0m",
+          "labels": {
+            "dependency": "rabbitmq",
+            "service": "email-worker",
+            "severity": "critical",
+            "source": "dependency",
+            "team": "notifications",
+            "technology": "rabbitmq",
+            "tier": "standard"
+          }
+        },
+        {
+          "alert": "email-worker_rabbitmq_RabbitmqAuthFailure",
+          "annotations": {
+            "description": "Authentication failures connecting to RabbitMQ.",
+            "summary": "[email-worker/rabbitmq] RabbitMQ authentication failures"
+          },
+          "expr": "sum(count_over_time({app=\"rabbitmq\", service=\"email-worker\"} |~ \"authentication.*fail|ACCESS_REFUSED|invalid credentials\" [5m])) > 5",
           "for": "5m",
           "labels": {
             "dependency": "rabbitmq",

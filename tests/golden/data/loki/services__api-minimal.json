@@ -21,13 +21,13 @@
           }
         },
         {
-          "alert": "api-minimal_ApplicationHighErrorRate",
+          "alert": "api-minimal_ApplicationPanic",
           "annotations": {
-            "description": "Application is experiencing a high rate of errors.",
-            "summary": "[api-minimal] High error rate in application"
+            "description": "Application appears to have crashed or panicked.",
+            "summary": "[api-minimal] Application panic/crash detected"
           },
-          "expr": "sum(count_over_time({app=\"api-minimal\"} |~ \"(?i)error|exception\" [5m])) > 100",
-          "for": "5m",
+          "expr": "count_over_time({app=\"api-minimal\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
+          "for": "0m",
           "labels": {
             "service": "api-minimal",
             "severity": "critical",
@@ -38,13 +38,13 @@
           }
         },
         {
-          "alert": "api-minimal_ApplicationPanic",
+          "alert": "api-minimal_ApplicationHighErrorRate",
           "annotations": {
-            "description": "Application appears to have crashed or panicked.",
-            "summary": "[api-minimal] Application panic/crash detected"
+            "description": "Application is experiencing a high rate of errors.",
+            "summary": "[api-minimal] High error rate in application"
           },
-          "expr": "count_over_time({app=\"api-minimal\"} |~ \"(?i)panic|segfault|SIGSEGV\" [1m]) > 0",
-          "for": "0m",
+          "expr": "sum(count_over_time({app=\"api-minimal\"} |~ \"(?i)error|exception\" [5m])) > 100",
+          "for": "5m",
           "labels": {
             "service": "api-minimal",
             "severity": "critical",

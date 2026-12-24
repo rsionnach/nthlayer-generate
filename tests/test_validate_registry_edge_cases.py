@@ -67,7 +67,7 @@ def test_quoted_availability_error_names_the_field(tmp_path: Path) -> None:
     common's load error (opensrm-f0co). The dependency is marked critical for
     the same reason as above."""
     from nthlayer_generate.specs.contracts import ContractRegistry
-    from nthlayer_generate.specs.validator import v2_schema_errors, validate_service_file
+    from nthlayer_generate.specs.validator import validate_service_file
 
     data = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
     data["spec"]["contracts"][0]["promise"]["availability"] = "0.9995"
@@ -78,8 +78,9 @@ def test_quoted_availability_error_names_the_field(tmp_path: Path) -> None:
     result = validate_service_file(manifest, contract_registry=ContractRegistry())
 
     assert not result.valid
-    assert result.errors == v2_schema_errors(data)
-    assert len(result.errors) == 1
+    assert result.errors == [
+        "Schema: spec/contracts/0/promise/availability: '0.9995' is not of type 'number'"
+    ]
 
 
 def test_unrelated_type_error_propagates(monkeypatch, tmp_path: Path) -> None:

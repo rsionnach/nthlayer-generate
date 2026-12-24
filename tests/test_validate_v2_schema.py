@@ -118,3 +118,33 @@ def test_a_value_that_matches_no_allowed_form_names_each_reason() -> None:
     assert all(reason in error for reason in reasons)
     assert jsonschema.exceptions.best_match(raw.context).message in error
     assert str(raw.instance) not in error
+
+
+def test_an_entry_s_error_comes_before_its_key_s() -> None:
+    """n36: the threshold entry may not carry ``service`` (opensrm-l33e), which
+    the schema refuses on the entry (additionalProperties) and on the key
+    (``not: {}``). jsonschema yields the key's error first; document order
+    puts the entry first."""
+    doc = _first_document(SPEC_V2 / "tests" / "invalid" / "n36-threshold-service.yaml")
+    assert isinstance(doc, dict)
+
+    assert validator.v2_schema_errors(doc) == [
+        "Schema: spec/judgment_threshold/0: Additional properties are not allowed "
+        "('service' was unexpected)",
+        "Schema: spec/judgment_threshold/0/service: 'other-svc' should not be valid under {}",
+    ]
+
+
+def test_a_branch_reason_names_where_inside_the_value_it_fails() -> None:
+    """n6: a create_case breach action whose priority is not P0-P3. The value
+    matches no breach-action form, and the create_case form's reason says
+    which key inside it is wrong."""
+    doc = _first_document(SPEC_V2 / "tests" / "invalid" / "n6-bad-priority.yaml")
+    assert isinstance(doc, dict)
+
+    assert validator.v2_schema_errors(doc) == [
+        "Schema: spec/breach_actions/0: matches no allowed form: "
+        "'action_request' is a required property; 'notify' is a required property; "
+        "'reduce_autonomy' is a required property; "
+        "create_case/priority: 'URGENT' is not one of ['P0', 'P1', 'P2', 'P3']",
+    ]

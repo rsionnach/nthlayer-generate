@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.1.0](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.9...v7.1.0) (2026-12-24)
+
+
+### Features
+
+* validate checks v2 files against the spec schema (opensrm-t1hm) ([3f9901a](https://github.com/rsionnach/nthlayer-generate/commit/3f9901a5abf9a95b2a3d6944514a0fa501a08e4c))
+* validate-slo checks the canned series (opensrm-ay7d) ([2ed785a](https://github.com/rsionnach/nthlayer-generate/commit/2ed785a178f542d6b39353891cab0b1084b798d3))
+
+
+### Documentation
+
+* validate's check list and source comment (opensrm-8cu1) ([9dee83c](https://github.com/rsionnach/nthlayer-generate/commit/9dee83cc66f61ae877a6d62337d858d47f2b132b))
+
 ## [7.0.9](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.8...v7.0.9) (2026-12-24)
 
 

@@ -43,7 +43,13 @@ def test_package_imports():
     importlib.import_module(PACKAGE_NAME)
 
 
-@pytest.mark.parametrize("module_name", _walk_modules())
+# A walk that found nothing would collect no module and pass (226 measured on
+# 2026-12-24, opensrm-uji1).
+_MODULES = _walk_modules()
+assert len(_MODULES) >= 200, _MODULES
+
+
+@pytest.mark.parametrize("module_name", _MODULES)
 def test_each_module_imports(module_name: str):
     """Every module under the package must import cleanly post-install."""
     importlib.import_module(module_name)

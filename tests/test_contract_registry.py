@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 import yaml
+from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import ReliabilityManifest, load_manifest
 
 from nthlayer_generate.specs.contracts import (
@@ -147,9 +148,7 @@ def test_dependency_expectation_is_checked_against_the_weakest_promise(tmp_path:
 # --- opensrm/v2 expectations are Ratios, srm/v1 are percentages (wo62.1) ---
 # Spec: opensrm/spec/v2/schema.json `expected_availability` is a Ratio, stored
 # unconverted by common's parser; srm/v1 `slo.availability` is a percentage.
-API_FULL_V2 = (
-    REPO.parent / "opensrm" / "spec" / "v2" / "examples" / "migration" / "api-full-v2.yaml"
-)
+API_FULL_V2 = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
 
 
 def _v2_consumer_and_dep() -> tuple[ReliabilityManifest, str, float]:

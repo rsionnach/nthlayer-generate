@@ -14,7 +14,24 @@
         ],
         "missing_metrics": [],
         "query": "(sum(rate(notifications_sent_total{service=\"notification-worker\",status=\"delivered\"}[5m]))) / (sum(rate(notifications_sent_total{service=\"notification-worker\"}[5m])))",
-        "slo_name": "notification-worker-delivery-success"
+        "slo_name": "notification-worker-delivery-success",
+        "source": "own"
+      },
+      {
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "missing_metrics": [],
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"notification-worker\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"notification-worker\",le=\"5.0\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"notification-worker\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"notification-worker\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"notification-worker\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"notification-worker\"}[5m]))",
+        "slo_name": "notification-worker-processing-latency-p95",
+        "source": "canned"
       },
       {
         "all_found": false,
@@ -23,16 +40,8 @@
         "metrics": [],
         "missing_metrics": [],
         "query": "",
-        "slo_name": "notification-worker-processing-latency-p95"
-      },
-      {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
-        "missing_metrics": [],
-        "query": "",
-        "slo_name": "notification-worker-queue-lag"
+        "slo_name": "notification-worker-queue-lag",
+        "source": null
       }
     ],
     "service": "notification-worker"

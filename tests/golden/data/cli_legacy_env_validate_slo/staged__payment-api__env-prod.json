@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests{service=\"payment-api\",code!~\"5..\"}[5m]))\n/\nsum(rate(http_requests{service=\"payment-api\"}[5m]))\n",
-        "slo_name": "payment-api-availability"
+        "slo_name": "payment-api-availability",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -27,16 +28,24 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])\n)\n",
-        "slo_name": "payment-api-latency-p95"
+        "slo_name": "payment-api-latency-p95",
+        "source": "own"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "payment-api-latency-p99"
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"payment-api\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"payment-api\",le=\"0.5\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"payment-api\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m]))",
+        "slo_name": "payment-api-latency-p99",
+        "source": "canned"
       }
     ],
     "service": "payment-api"

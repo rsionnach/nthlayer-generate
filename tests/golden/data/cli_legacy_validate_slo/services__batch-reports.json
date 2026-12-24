@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests_total{service=\"batch-reports\",code!~\"5..\"}[5m]))\n/\nsum(rate(http_requests_total{service=\"batch-reports\"}[5m]))\n",
-        "slo_name": "batch-reports-availability"
+        "slo_name": "batch-reports-availability",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -27,7 +28,8 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"batch-reports\"}[5m])\n)\n",
-        "slo_name": "batch-reports-latency-p95"
+        "slo_name": "batch-reports-latency-p95",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -40,7 +42,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(reports_generated_total{service=\"batch-reports\",status=\"success\"}[5m]))\n/\nsum(rate(reports_generated_total{service=\"batch-reports\"}[5m]))\n",
-        "slo_name": "batch-reports-report-success-rate"
+        "slo_name": "batch-reports-report-success-rate",
+        "source": "own"
       }
     ],
     "service": "batch-reports"

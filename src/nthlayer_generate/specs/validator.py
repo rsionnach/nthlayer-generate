@@ -10,9 +10,12 @@ model. Legacy files also get resource-level checks on the loaded raw data
 from __future__ import annotations
 
 import copy
+import json
 import re
 import warnings as stdlib_warnings
 from dataclasses import dataclass, field
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -163,6 +166,60 @@ def _non_numeric_availability_error(
     return None
 
 
+@cache
+def _v2_schema_validator() -> Any:
+    """The opensrm v2 schema's validator; jsonschema loads only when one is needed."""
+    import jsonschema
+
+    text = (
+        files("nthlayer_generate")
+        .joinpath("schemas/opensrm-v2.schema.json")
+        .read_text(encoding="utf-8")
+    )
+    schema = json.loads(text)
+    jsonschema.Draft7Validator.check_schema(schema)
+    return jsonschema.Draft7Validator(schema)
+
+
+def v2_schema_errors(document: dict[str, Any]) -> list[str]:
+    """Every way ``document`` breaks the opensrm v2 schema, in document order.
+
+    common never validates schemas itself (its pyproject says so), so this is
+    the one place a v2 file meets the spec's own schema (opensrm-t1hm).
+    """
+    found = sorted(_v2_schema_validator().iter_errors(document), key=_document_order)
+    return [_describe(e) for e in found]
+
+
+def _document_order(error: Any) -> list[tuple[int, int | str]]:
+    """A schema error's path as a sort key: list indexes in number order, before keys."""
+    return [(0, p) if isinstance(p, int) else (1, str(p)) for p in error.absolute_path]
+
+
+def _path(parts: Any) -> str:
+    return "/".join(str(p) for p in parts)
+
+
+def _describe(error: Any) -> str:
+    """One schema error as ``Schema: <path>: <message>``.
+
+    A ``oneOf``/``anyOf`` error says only that the value matched no branch,
+    and prints the whole value; it names each branch's reason instead, since
+    no one branch is the author's intent (an inline SLO missing
+    ``apiVersion`` also fails the ``$ref`` branch).
+    """
+    where = _path(error.absolute_path) or "(document)"
+    if not error.context:
+        return f"Schema: {where}: {error.message}"
+    reasons = sorted(
+        {
+            f"{_path(c.relative_path)}: {c.message}" if c.relative_path else c.message
+            for c in error.context
+        }
+    )
+    return f"Schema: {where}: matches no allowed form: {'; '.join(reasons)}"
+
+
 def validate_service_file(
     file_path: str | Path,
     environment: str | None = None,
@@ -175,6 +232,10 @@ def validate_service_file(
     Validate service YAML file.
 
     Checks:
+    0. (v2, before the load) The file matches the spec's JSON schema, bundled
+       from opensrm spec/v2/schema.json (opensrm-t1hm). That schema does not
+       close ``spec`` to unknown keys (AUTHORING 6.6), so a misspelled key
+       still passes until the spec does (opensrm-vquh).
     1. File loads through nthlayer-common (which rejects an invalid tier or
        type, so the first such error is the only one reported)
     2. Filename matches service name (optional)
@@ -213,6 +274,11 @@ def validate_service_file(
             valid=False,
             errors=[f"Failed to parse YAML: {e}"],
         )
+
+    if isinstance(raw_data, dict) and is_opensrm_v2_format(raw_data):
+        schema_errors = v2_schema_errors(raw_data)
+        if schema_errors:
+            return ValidationResult(valid=False, errors=schema_errors)
 
     # Every format loads through nthlayer-common. srm/v1 and v2 also get the
     # contract checks; legacy files keep their resource-level checks, run on

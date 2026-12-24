@@ -176,9 +176,12 @@ def test_validate_metric_exists_reports_an_unreachable_server_as_unknown() -> No
     assert asyncio.run(validate_metric_exists("http://127.0.0.1:9", "up")) is None
 
 
-def test_an_slo_without_a_query_is_not_counted_found(
+def test_an_slo_without_a_query_is_checked_against_its_canned_series(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """latency-p99 carries no query: since opensrm-ay7d it is checked against
+    the series generate's recording rules count for a latency SLO."""
+
     async def exists(_url: str, _metric: str) -> bool:
         return True
 
@@ -187,11 +190,95 @@ def test_an_slo_without_a_query_is_not_counted_found(
     code, doc = _validate_slo(capsys, prometheus_url="http://prometheus.invalid")
 
     by_name = {r["slo_name"]: r for r in doc["results"]}
-    assert by_name["payment-api-latency-p99"]["all_found"] is False
-    assert by_name["payment-api-availability"]["all_found"] is True
-    # The two SLOs that have a query were checked and found.
+    canned = by_name["payment-api-latency-p99"]
+    assert canned["source"] == "canned"
+    assert canned["error"] is None
+    assert canned["all_found"] is True
+    assert set(canned["metrics"]) == {
+        "http_request_duration_seconds_bucket",
+        "http_request_duration_seconds_count",
+    }
+    assert by_name["payment-api-availability"]["source"] == "own"
     assert code == 0
     assert doc["all_valid"] is True
+
+
+def test_a_missing_canned_series_counts_as_missing(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The canned series are really checked: one absent gives exit 1."""
+
+    async def exists(_url: str, query: str) -> bool:
+        # A canned series is asked with this service's matcher.
+        return query != 'http_request_duration_seconds_count{service="payment-api"}'
+
+    monkeypatch.setattr("nthlayer_generate.cli.validate_slo.validate_metric_exists", exists)
+
+    code, doc = _validate_slo(capsys, prometheus_url="http://prometheus.invalid")
+
+    by_name = {r["slo_name"]: r for r in doc["results"]}
+    assert by_name["payment-api-latency-p99"]["missing_metrics"] == [
+        "http_request_duration_seconds_count"
+    ]
+    assert code == 1
+
+
+def test_a_canned_series_counts_only_for_this_service(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One Prometheus, many services: the canned series exist only for
+    another service, so this one's canned SLO is missing them, while its own
+    queries are asked as written (opensrm-ay7d)."""
+    asked: list[str] = []
+
+    async def other_service_only(_url: str, query: str) -> bool:
+        asked.append(query)
+        return 'service="payment-api"' not in query
+
+    monkeypatch.setattr(
+        "nthlayer_generate.cli.validate_slo.validate_metric_exists", other_service_only
+    )
+
+    code, doc = _validate_slo(capsys, prometheus_url="http://prometheus.invalid")
+
+    by_name = {r["slo_name"]: r for r in doc["results"]}
+    canned = by_name["payment-api-latency-p99"]
+    assert canned["found_metrics"] == []
+    assert canned["missing_metrics"] == canned["metrics"]
+    assert canned["metrics"]
+    assert by_name["payment-api-availability"]["missing_metrics"] == []
+    assert {f'{m}{{service="payment-api"}}' for m in canned["metrics"]} <= set(asked)
+    assert code == 1
+
+
+def test_a_judgment_slo_is_still_not_counted_found(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The spec's full manifest: its judgment SLOs carry no query and get no
+    canned series here, so they have nothing to check (opensrm-zpc2); its
+    classical SLOs are still checked."""
+
+    async def exists(_url: str, _metric: str) -> bool:
+        return True
+
+    monkeypatch.setattr("nthlayer_generate.cli.validate_slo.validate_metric_exists", exists)
+    capsys.readouterr()
+    code = validate_slo_command(
+        str(V2_EXAMPLES / "service-manifest-full.yaml"),
+        output_format="json",
+        prometheus_url="http://prometheus.invalid",
+    )
+    doc = json.loads(capsys.readouterr().out)
+
+    unchecked = [r for r in doc["results"] if r["source"] is None]
+    assert {r["slo_name"] for r in unchecked} >= {
+        "payment-service-payment-service-reversal_rate",
+        "payment-service-payment-service-hcf",
+    }
+    assert all(r["error"] == "No query to check" for r in unchecked)
+    assert all(r["all_found"] is False for r in unchecked)
+    assert [r for r in doc["results"] if r["source"] is not None]
+    assert code == 0
 
 
 # --- opensrm-zpc2: alerts evaluate --------------------------------------------

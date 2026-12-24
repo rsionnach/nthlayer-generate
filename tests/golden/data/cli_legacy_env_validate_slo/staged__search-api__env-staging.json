@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests_total{service=\"search-api\",status!~\"5..\"}[5m]))\n/\nsum(rate(http_requests_total{service=\"search-api\"}[5m]))\n",
-        "slo_name": "search-api-search-availability"
+        "slo_name": "search-api-search-availability",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -27,7 +28,8 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"search-api\"}[5m])\n)\n",
-        "slo_name": "search-api-search-latency-p95"
+        "slo_name": "search-api-search-latency-p95",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -40,7 +42,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(search_results_total{service=\"search-api\",status=\"found\"}[5m]))\n/\nsum(rate(search_results_total{service=\"search-api\"}[5m]))\n* 100\n",
-        "slo_name": "search-api-search-quality"
+        "slo_name": "search-api-search-quality",
+        "source": "own"
       }
     ],
     "service": "search-api"

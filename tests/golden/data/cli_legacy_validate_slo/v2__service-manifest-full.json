@@ -14,7 +14,24 @@
         ],
         "missing_metrics": [],
         "query": "(sum(rate(http_requests_total{service=\"payment-service\",status!~\"5..\"}[5m]))) / (sum(rate(http_requests_total{service=\"payment-service\"}[5m])))",
-        "slo_name": "payment-service-payment-availability"
+        "slo_name": "payment-service-payment-availability",
+        "source": "own"
+      },
+      {
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "missing_metrics": [],
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"payment-service\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"payment-service\",le=\"0.5\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"payment-service\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"payment-service\"}[5m]))",
+        "slo_name": "payment-service-payment-latency-p99",
+        "source": "canned"
       },
       {
         "all_found": false,
@@ -23,7 +40,8 @@
         "metrics": [],
         "missing_metrics": [],
         "query": "",
-        "slo_name": "payment-service-payment-latency-p99"
+        "slo_name": "payment-service-payment-service-reversal_rate",
+        "source": null
       },
       {
         "all_found": false,
@@ -32,16 +50,8 @@
         "metrics": [],
         "missing_metrics": [],
         "query": "",
-        "slo_name": "payment-service-payment-service-reversal_rate"
-      },
-      {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
-        "missing_metrics": [],
-        "query": "",
-        "slo_name": "payment-service-payment-service-hcf"
+        "slo_name": "payment-service-payment-service-hcf",
+        "source": null
       }
     ],
     "service": "payment-service"

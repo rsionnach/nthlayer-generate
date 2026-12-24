@@ -14,16 +14,24 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests_total{service=\"mobile-api\",code!~\"5..\"}[5m]))\n/\nsum(rate(http_requests_total{service=\"mobile-api\"}[5m]))\n",
-        "slo_name": "mobile-api-availability"
+        "slo_name": "mobile-api-availability",
+        "source": "own"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "mobile-api-latency-p95"
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"mobile-api\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"mobile-api\",le=\"2.0\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"mobile-api\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"mobile-api\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"mobile-api\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"mobile-api\"}[5m]))",
+        "slo_name": "mobile-api-latency-p95",
+        "source": "canned"
       },
       {
         "all_found": true,
@@ -36,7 +44,8 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.99,\n  rate(http_request_duration_seconds_bucket{service=\"mobile-api\"}[5m])\n)\n",
-        "slo_name": "mobile-api-latency-p99"
+        "slo_name": "mobile-api-latency-p99",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -49,7 +58,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(api_key_validations{service=\"mobile-api\",status=\"success\"}[5m]))\n/\nsum(rate(api_key_validations{service=\"mobile-api\"}[5m]))\n",
-        "slo_name": "mobile-api-auth-success-rate"
+        "slo_name": "mobile-api-auth-success-rate",
+        "source": "own"
       }
     ],
     "service": "mobile-api"

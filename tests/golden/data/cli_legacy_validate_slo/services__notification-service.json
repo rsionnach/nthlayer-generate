@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(job_runs{service=\"notification-service\",status=\"success\"}[5m]))\n/\nsum(rate(job_runs{service=\"notification-service\"}[5m]))\n",
-        "slo_name": "notification-service-job-success-rate"
+        "slo_name": "notification-service-job-success-rate",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -27,7 +28,8 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.95,\n  rate(job_duration_seconds_bucket{service=\"notification-service\"}[5m])\n)\n",
-        "slo_name": "notification-service-processing-time-p95"
+        "slo_name": "notification-service-processing-time-p95",
+        "source": "own"
       }
     ],
     "service": "notification-service"

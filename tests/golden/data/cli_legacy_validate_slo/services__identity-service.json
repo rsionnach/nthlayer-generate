@@ -14,25 +14,40 @@
         ],
         "missing_metrics": [],
         "query": "(sum(rate(http_requests_total{service=\"identity-service\",status!~\"5..\"}[5m]))) / (sum(rate(http_requests_total{service=\"identity-service\"}[5m])))",
-        "slo_name": "identity-service-availability"
+        "slo_name": "identity-service-availability",
+        "source": "own"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "identity-service-latency-p95"
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"identity-service\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.2\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"identity-service\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"identity-service\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"identity-service\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"identity-service\"}[5m]))",
+        "slo_name": "identity-service-latency-p95",
+        "source": "canned"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "identity-service-latency-p99"
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"identity-service\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"identity-service\",le=\"0.5\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"identity-service\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"identity-service\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"identity-service\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"identity-service\"}[5m]))",
+        "slo_name": "identity-service-latency-p99",
+        "source": "canned"
       }
     ],
     "service": "identity-service"

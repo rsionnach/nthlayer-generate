@@ -16,16 +16,24 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(pipeline_success_total{service=\"analytics-pipeline\"}[5m]))\n/\nsum(rate(pipeline_runs_total{service=\"analytics-pipeline\"}[5m]))\n",
-        "slo_name": "analytics-pipeline-success-rate"
+        "slo_name": "analytics-pipeline-success-rate",
+        "source": "own"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "analytics-pipeline-freshness-p95"
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"analytics-pipeline\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"analytics-pipeline\",le=\"43200.0\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"analytics-pipeline\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"analytics-pipeline\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"analytics-pipeline\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"analytics-pipeline\"}[5m]))",
+        "slo_name": "analytics-pipeline-freshness-p95",
+        "source": "canned"
       },
       {
         "all_found": true,
@@ -40,7 +48,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(pipeline_valid_records_total{service=\"analytics-pipeline\"}[5m]))\n/\nsum(rate(pipeline_processed_records_total{service=\"analytics-pipeline\"}[5m]))\n",
-        "slo_name": "analytics-pipeline-data-quality"
+        "slo_name": "analytics-pipeline-data-quality",
+        "source": "own"
       }
     ],
     "service": "analytics-pipeline"

@@ -22,6 +22,7 @@ from nthlayer_common.manifest import SLODefinition, load_manifest
 from rich.table import Table
 
 from nthlayer_generate.cli.ux import console, error, header
+from nthlayer_generate.recording_rules.manifest_builder import canned_queries
 
 # PromQL function names to exclude from metric extraction
 PROMQL_FUNCTIONS = {
@@ -149,6 +150,11 @@ class SLOValidationResult:
     missing_metrics: list[str] = field(default_factory=list)
     all_found: bool = True
     error: str | None = None
+    # Where the query came from, whether or not it could be checked: "own",
+    # the SLO's query; "canned", the series generate's recording rules count
+    # for its kind, when it has none (opensrm-ay7d); None, the SLO has no
+    # query at all ("No query to check").
+    source: str | None = None
 
     def to_dict(self) -> dict:
         """Serialize to dictionary."""
@@ -160,6 +166,7 @@ class SLOValidationResult:
             "missing_metrics": self.missing_metrics,
             "all_found": self.all_found,
             "error": self.error,
+            "source": self.source,
         }
 
 
@@ -211,6 +218,7 @@ def create_demo_slo_results() -> list[SLOValidationResult]:
     """Create demo SLO validation results."""
     return [
         SLOValidationResult(
+            source="own",
             slo_name="payment-api-availability",
             query=(
                 'sum(rate(http_requests_total{service="payment-api",status=~"2.."}[5m])) '
@@ -222,6 +230,7 @@ def create_demo_slo_results() -> list[SLOValidationResult]:
             all_found=True,
         ),
         SLOValidationResult(
+            source="own",
             slo_name="payment-api-latency",
             query=(
                 "histogram_quantile(0.95, sum(rate("
@@ -233,6 +242,7 @@ def create_demo_slo_results() -> list[SLOValidationResult]:
             all_found=True,
         ),
         SLOValidationResult(
+            source="own",
             slo_name="payment-api-error-rate",
             query=(
                 'sum(rate(http_errors_total{service="payment-api"}[5m])) '
@@ -314,6 +324,7 @@ async def validate_slo_metrics(
     slo_name: str,
     query: str,
     prometheus_url: str | None = None,
+    matcher: str = "",
 ) -> SLOValidationResult:
     """
     Validate that metrics in an SLO query exist.
@@ -322,11 +333,15 @@ async def validate_slo_metrics(
         slo_name: Name of the SLO
         query: PromQL query string
         prometheus_url: Optional Prometheus URL for live validation
+        matcher: A label matcher every metric is asked with, as
+            ``{service="..."}``. A canned series is generic, so only its
+            service label ties the check to this service (opensrm-ay7d).
 
     Returns:
         SLOValidationResult with found/missing metrics
     """
-    metrics = list(extract_metric_names(query))
+    # Sorted: a set's order follows the hash seed, so output would vary by run.
+    metrics = sorted(extract_metric_names(query))
 
     # Each early return below is an SLO that was not checked, so none is
     # all_found (opensrm-zpc2: each used to count as valid).
@@ -355,7 +370,7 @@ async def validate_slo_metrics(
     missing: list[str] = []
 
     for metric in metrics:
-        exists = await validate_metric_exists(prometheus_url, metric)
+        exists = await validate_metric_exists(prometheus_url, f"{metric}{matcher}")
         if exists is None:
             return SLOValidationResult(
                 slo_name=slo_name,
@@ -435,10 +450,23 @@ def validate_slo_command(
         for slo in manifest.slos:
             # The loader has already substituted ${var}.
             query = _validation_query(slo)
+            source = "own"
+            matcher = ""
+            if not query:
+                # No query of its own: check the series generate's recording
+                # rules count for it instead, each for this service, as the
+                # rules select it (opensrm-ay7d).
+                query = "\n".join(canned_queries(manifest, slo))
+                source = "canned"
+                matcher = f'{{service="{service_name}"}}'
 
             slo_name = f"{service_name}-{slo.name}"
 
-            result = asyncio.run(validate_slo_metrics(slo_name, query, prometheus_url=prom_url))
+            result = asyncio.run(
+                validate_slo_metrics(slo_name, query, prometheus_url=prom_url, matcher=matcher)
+            )
+            if result.error != NO_QUERY:
+                result.source = source
             results.append(result)
 
     # Output results

@@ -16,7 +16,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(job_success_total{service=\"email-worker\"}[5m]))\n/\nsum(rate(job_total{service=\"email-worker\"}[5m]))\n",
-        "slo_name": "email-worker-success-rate"
+        "slo_name": "email-worker-success-rate",
+        "source": "own"
       }
     ],
     "service": "email-worker"

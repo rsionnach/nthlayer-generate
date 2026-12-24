@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "max(stream_consumer_lag_seconds)",
-        "slo_name": "order-events-enricher-enrichment-consumer-lag"
+        "slo_name": "order-events-enricher-enrichment-consumer-lag",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -27,7 +28,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(stream_events_processed_total{outcome=\"success\"}[5m]))",
-        "slo_name": "order-events-enricher-enrichment-throughput"
+        "slo_name": "order-events-enricher-enrichment-throughput",
+        "source": "own"
       }
     ],
     "service": "order-events-enricher"

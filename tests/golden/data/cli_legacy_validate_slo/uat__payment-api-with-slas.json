@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m]))\n/\nsum(rate(http_requests_total{service=\"payment-api\"}[5m]))\n",
-        "slo_name": "payment-api-availability"
+        "slo_name": "payment-api-availability",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -27,7 +28,8 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.95,\n  sum(rate(http_request_duration_seconds_bucket{service=\"payment-api\"}[5m])) by (le)\n)\n",
-        "slo_name": "payment-api-latency-p95"
+        "slo_name": "payment-api-latency-p95",
+        "source": "own"
       }
     ],
     "service": "payment-api"

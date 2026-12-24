@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests_total{service=\"api-minimal\",code!~\"5..\"}[5m]))\n/\nsum(rate(http_requests_total{service=\"api-minimal\"}[5m]))\n",
-        "slo_name": "api-minimal-availability"
+        "slo_name": "api-minimal-availability",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -27,7 +28,8 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.95,\n  rate(http_request_duration_seconds_bucket{service=\"api-minimal\"}[5m])\n)\n",
-        "slo_name": "api-minimal-latency-p95"
+        "slo_name": "api-minimal-latency-p95",
+        "source": "own"
       }
     ],
     "service": "api-minimal"

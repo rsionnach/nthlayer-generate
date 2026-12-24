@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))) / (sum(rate(reconciliation_jobs_total[5m])))",
-        "slo_name": "invoice-reconciler-reconciliation-success-rate"
+        "slo_name": "invoice-reconciler-reconciliation-success-rate",
+        "source": "own"
       },
       {
         "all_found": true,
@@ -29,7 +30,8 @@
         ],
         "missing_metrics": [],
         "query": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m])))",
-        "slo_name": "invoice-reconciler-reconciliation-processing-time"
+        "slo_name": "invoice-reconciler-reconciliation-processing-time",
+        "source": "own"
       }
     ],
     "service": "invoice-reconciler"

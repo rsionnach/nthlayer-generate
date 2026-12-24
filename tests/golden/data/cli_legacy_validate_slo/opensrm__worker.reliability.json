@@ -1,34 +1,49 @@
 {
-  "exit": 2,
+  "exit": 0,
   "json": {
-    "all_valid": false,
+    "all_valid": true,
     "results": [
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_requests_total"
+        ],
+        "metrics": [
+          "http_requests_total"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "email-sender-availability"
+        "query": "sum(increase(http_requests_total{service=\"email-sender\"}[30d]))\n(sum(increase(http_requests_total{service=\"email-sender\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"email-sender\"}[30d]))))",
+        "slo_name": "email-sender-availability",
+        "source": "canned"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_requests_total"
+        ],
+        "metrics": [
+          "http_requests_total"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "email-sender-throughput"
+        "query": "sum(rate(http_requests_total{service=\"email-sender\"}[5m]))",
+        "slo_name": "email-sender-throughput",
+        "source": "canned"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_requests_total"
+        ],
+        "metrics": [
+          "http_requests_total"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "email-sender-error_rate"
+        "query": "sum(increase(http_requests_total{service=\"email-sender\"}[7d]))\n(sum(increase(http_requests_total{service=\"email-sender\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_requests_total{service=\"email-sender\"}[7d]))))",
+        "slo_name": "email-sender-error_rate",
+        "source": "canned"
       }
     ],
     "service": "email-sender"

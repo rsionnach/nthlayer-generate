@@ -14,16 +14,24 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests_total{service=\"auth-api\",code!~\"5..\"}[5m]))\n/\nsum(rate(http_requests_total{service=\"auth-api\"}[5m]))\n",
-        "slo_name": "auth-api-availability"
+        "slo_name": "auth-api-availability",
+        "source": "own"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
+        "metrics": [
+          "http_request_duration_seconds_bucket",
+          "http_request_duration_seconds_count"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "auth-api-latency-p95"
+        "query": "sum(increase(http_request_duration_seconds_count{service=\"auth-api\"}[30d]))\n(sum(increase(http_request_duration_seconds_bucket{service=\"auth-api\",le=\"0.2\"}[30d])) or (0 * sum(increase(http_request_duration_seconds_count{service=\"auth-api\"}[30d]))))\nhistogram_quantile(0.5, rate(http_request_duration_seconds_bucket{service=\"auth-api\"}[5m]))\nhistogram_quantile(0.95, rate(http_request_duration_seconds_bucket{service=\"auth-api\"}[5m]))\nhistogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service=\"auth-api\"}[5m]))",
+        "slo_name": "auth-api-latency-p95",
+        "source": "canned"
       },
       {
         "all_found": true,
@@ -36,7 +44,8 @@
         ],
         "missing_metrics": [],
         "query": "histogram_quantile(0.95,\n  rate(token_generation_duration_seconds_bucket{service=\"auth-api\"}[5m])\n)\n",
-        "slo_name": "auth-api-token-generation-latency"
+        "slo_name": "auth-api-token-generation-latency",
+        "source": "own"
       }
     ],
     "service": "auth-api"

@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "sum(rate(http_requests_total{service=\"payment-api\",status=~\"[1234]..\"}[5m]))\n/\nsum(rate(http_requests_total{service=\"payment-api\"}[5m]))\n",
-        "slo_name": "payment-api-availability"
+        "slo_name": "payment-api-availability",
+        "source": "own"
       }
     ],
     "service": "payment-api"

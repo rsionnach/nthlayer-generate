@@ -39,7 +39,8 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 def test_validate_slo_checks_each_slos_indicator_query():
     """examples/services/payment-api.yaml: availability and latency-p95 carry
-    spec.indicator.query; latency-p99 has none. The legacy read gave "" for all."""
+    spec.indicator.query; latency-p99 has none, so it is checked against its canned series. The
+    legacy read gave "" for all."""
     seen: dict[str, str] = {}
 
     async def record(slo_name, query, prometheus_url=None):
@@ -58,7 +59,12 @@ def test_validate_slo_checks_each_slos_indicator_query():
         "payment-api-latency-p95",
         "payment-api-latency-p99",
     }
-    assert seen["payment-api-latency-p99"] == ""
+    # No query of its own: the canned series generate's rules count
+    # (opensrm-ay7d).
+    assert extract_metric_names(seen["payment-api-latency-p99"]) == {
+        "http_request_duration_seconds_bucket",
+        "http_request_duration_seconds_count",
+    }
     # ${service} is substituted by common's loader, and the metrics are real.
     assert 'service="payment-api"' in seen["payment-api-latency-p95"]
     assert extract_metric_names(seen["payment-api-availability"]) == {"http_requests"}
@@ -155,7 +161,6 @@ def test_diff_envs_reports_a_malformed_spec(resources, tmp_path):
 # Rob, 2026-10-29 (wo62.4.4 correctness): srm/v1 puts a latency, throughput or
 # error_rate SLO's bound in target, so treating it as a 0-100 objective
 # printed "Objective: 5000.0%" and a negative budget, with exit 0.
-
 
 
 def _load(path: Path):

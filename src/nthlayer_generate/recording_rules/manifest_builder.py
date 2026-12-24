@@ -101,7 +101,9 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # calibration and feedback-latency names from THRESHOLD_SERIES.
 # Recording-rule OUTPUT names (``ai_gate:...``, ``service:ai_gate_...``) are
 # unchanged (opensrm-fyxh).
-CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric
+CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"][
+    "maximum_expected_calibration_error"
+].metric
 CALIBRATION_BRIER_SERIES = THRESHOLD_SERIES["calibration"]["maximum_brier_score"].metric
 FEEDBACK_LATENCY_SERIES = THRESHOLD_SERIES["feedback_latency"]["maximum_p50"].metric
 # high_confidence_failure still reads the pre-A1 counter with its
@@ -670,9 +672,7 @@ class ManifestRecordingRuleBuilder:
         judgment type is how the rules were already named.
         """
         try:
-            reversed_expr, decisions_expr = judgment_ratio_terms(
-                "reversal_rate", service, window
-            )
+            reversed_expr, decisions_expr = judgment_ratio_terms("reversal_rate", service, window)
         except ValueError as exc:
             logger.warning(
                 "judgment SLO has no rules",
@@ -1132,6 +1132,41 @@ def records_judgment_ratio(slo: SLODefinition) -> bool:
     as 100% incorrect. Other judgment types are unchanged.
     """
     return not (slo.judgment_type == "outcomes" and slo.indicator_query)
+
+
+def canned_queries(manifest: ReliabilityManifest, slo: SLODefinition) -> list[str]:
+    """The expressions of the rules generate writes for a standard SLO that read raw series.
+
+    What validate-slo checks for an SLO with no query of its own: the canned
+    series the recording rules count for its kind (opensrm-ay7d). A rule that
+    reads another record (a name with ``:``) is left out, since the record
+    exists only once the rules are deployed. Empty for a judgment SLO and for
+    a kind with no rules (freshness, lag, custom).
+    """
+    if slo.is_judgment_slo():
+        return []
+    rules = ManifestRecordingRuleBuilder(manifest)._build_standard_slo_rules(slo)
+    return [rule.expr for rule in rules if not _reads_a_record(rule.expr)]
+
+
+def _reads_a_record(expr: str) -> bool:
+    """True when ``expr`` selects a recording rule (``level:metric:op``) rather than a raw series."""
+    return any(":" in token for token in _selector_names(expr))
+
+
+def _selector_names(expr: str) -> list[str]:
+    """The series names ``expr`` selects: each name directly before a ``{`` or ``[``."""
+    names: list[str] = []
+    word = ""
+    for char in expr:
+        if char.isalnum() or char in "_:":
+            word += char
+            continue
+        if char in "{[" and word and not word[0].isdigit():
+            names.append(word)
+        if not char.isspace():
+            word = ""
+    return names
 
 
 def has_own_queries(slo: SLODefinition) -> bool:

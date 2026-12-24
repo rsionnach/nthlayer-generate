@@ -1,25 +1,35 @@
 {
-  "exit": 2,
+  "exit": 0,
   "json": {
-    "all_valid": false,
+    "all_valid": true,
     "results": [
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_requests_total"
+        ],
+        "metrics": [
+          "http_requests_total"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "daily-report-generator-availability"
+        "query": "sum(increase(http_requests_total{service=\"daily-report-generator\"}[30d]))\n(sum(increase(http_requests_total{service=\"daily-report-generator\",status!~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"daily-report-generator\"}[30d]))))",
+        "slo_name": "daily-report-generator-availability",
+        "source": "canned"
       },
       {
-        "all_found": false,
-        "error": "No query to check",
-        "found_metrics": [],
-        "metrics": [],
+        "all_found": true,
+        "error": null,
+        "found_metrics": [
+          "http_requests_total"
+        ],
+        "metrics": [
+          "http_requests_total"
+        ],
         "missing_metrics": [],
-        "query": "",
-        "slo_name": "daily-report-generator-error_rate"
+        "query": "sum(increase(http_requests_total{service=\"daily-report-generator\"}[7d]))\n(sum(increase(http_requests_total{service=\"daily-report-generator\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_requests_total{service=\"daily-report-generator\"}[7d]))))",
+        "slo_name": "daily-report-generator-error_rate",
+        "source": "canned"
       }
     ],
     "service": "daily-report-generator"

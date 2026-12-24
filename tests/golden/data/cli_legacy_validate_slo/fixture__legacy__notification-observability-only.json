@@ -14,7 +14,8 @@
         ],
         "missing_metrics": [],
         "query": "(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[5m]))) / (sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[5m])))",
-        "slo_name": "notification-observability-only-delivery-success"
+        "slo_name": "notification-observability-only-delivery-success",
+        "source": "own"
       }
     ],
     "service": "notification-observability-only"

@@ -902,7 +902,8 @@ class TestTeamGuardScope:
 
     The guard itself is now cli.migrate.is_ref_name (opensrm-hzc3), and
     is_valid_team and its unit tests are gone (opensrm-jg3f); what stays is
-    the end-to-end check below.
+    the two end-to-end checks below: every rejected team exits 1 writing
+    nothing, and a non-blank one is refused at init's own gate.
 
     Asserted structurally rather than by scraping the console, per the
     project's test-assertion rule. What that leaves UNASSERTED, stated rather

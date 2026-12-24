@@ -7,7 +7,8 @@ type as ``api``, so the builder reads the kind from the ``service`` ref: a
 service panels. v2 has no key naming its technology, so it gets no technology
 panels either, and is reported as skipped. The input is the spec's committed
 migration example, found through the corpus's V2_EXAMPLES like every other
-spec file these tests read.
+spec file these tests read. A typed v2 dependency never reaches the builder:
+nthlayer-common refuses it at load, which is pinned here too (opensrm-8jm7).
 """
 
 from __future__ import annotations

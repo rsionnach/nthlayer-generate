@@ -118,6 +118,8 @@ dependencies = [
     # 6.1.1 (opensrm-y7u9, from opensrm-tyid): the Backstage and Kubernetes
     # ownership providers take generate's dependency providers as
     # dep_provider, and PagerDuty ownership imports a module that exists.
+    # 6.5.1 (opensrm-8jm7): v2 refuses a dependency type key (opensrm-fyo4.3),
+    # which the dashboard builder's test pins, so its leftover-type branch goes.
     "nthlayer-common>=6.5.1,<7.0.0",
     "grafana-foundation-sdk>=0.0.11",
     "pydantic>=2.7.0,<3.0.0",

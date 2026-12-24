@@ -37,8 +37,8 @@ _TECHNOLOGY_SPEC_KEYS = {"database": "databases", "cache": "caches", "queue": "q
 # the srm/v1 parser from ``database_type`` (parser/v1.py). The v2 format has
 # no type key on a dependency (opensrm spec/v2 AUTHORING.md 7.5), so it loads
 # as an api dependency, and the builder reads the kind from its ref instead
-# (_is_untyped_resource); a leftover ``type: database`` is still read, and has
-# no key for its technology, hence no v2 entry. The legacy key fits an entry
+# (_is_untyped_resource); common refuses a v2 ``type`` key since 6.5.1
+# (opensrm-fyo4.3), and v2 has no key for a technology, hence no v2 entry. The legacy key fits an entry
 # under ``databases:``; one under the flat ``services:`` list has no such key.
 _TECHNOLOGY_KEYS = {
     SourceFormat.LEGACY: ("type", "the database entry"),

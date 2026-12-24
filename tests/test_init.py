@@ -921,6 +921,22 @@ class TestTeamGuardScope:
         assert init_command("svc", team, None, interactive=False) == 1
         assert not (tmp_path / "svc.yaml").exists()
 
+    @pytest.mark.parametrize("team", ["a b", "ops!", "o\tps", "Platform: Core"])
+    def test_init_refuses_the_team_at_its_own_gate(self, team, tmp_path, monkeypatch):
+        """The refusal comes from init's is_ref_name gate, not from the v2
+        conversion further on, which refuses the same teams (migrate's
+        legacy_to_v2): the conversion is never reached (opensrm-jg3f)."""
+        monkeypatch.chdir(tmp_path)
+        reached: list[str] = []
+        monkeypatch.setattr(
+            "nthlayer_generate.cli.init.legacy_text_to_v2",
+            lambda *a, **k: reached.append("legacy_text_to_v2"),
+        )
+
+        assert init_command("svc", team, None, interactive=False) == 1
+        assert reached == []
+        assert not (tmp_path / "svc.yaml").exists()
+
 
 # The quoting corpus of TestQuotingMechanismRoundTrips, at module scope so it
 # can be asserted non-empty at import: a parametrize over an empty list would

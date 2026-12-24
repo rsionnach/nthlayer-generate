@@ -429,7 +429,8 @@ class TestSecretResolver:
         )
 
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(None, "hvac not installed")
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(None, "hvac not installed"),
         ):
             with pytest.raises(SecretBackendUnavailableError):
                 SecretResolver(config)
@@ -443,7 +444,8 @@ class TestSecretResolver:
         )
 
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(None, "hvac not installed")
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(None, "hvac not installed"),
         ):
             resolver = SecretResolver(config)
 
@@ -478,7 +480,8 @@ class TestLoadCloudBackend:
 
         with patch.dict("sys.modules", {"hvac": None}):
             with patch(
-                "nthlayer_generate.config.secrets.backends", side_effect=ImportError("hvac not found")
+                "nthlayer_generate.config.secrets.backends",
+                side_effect=ImportError("hvac not found"),
             ):
                 backend, error = _load_cloud_backend(SecretBackend.VAULT, config)
 
@@ -589,7 +592,8 @@ class TestSecretResolverCloudBackends:
         mock_backend = MagicMock()
         mock_backend.get_secret.return_value = "from-vault"
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(mock_backend, None),
         ):
             resolver = SecretResolver(config)
 
@@ -605,7 +609,8 @@ class TestSecretResolverCloudBackends:
         mock_backend = MagicMock()
         mock_backend.get_secret.return_value = "from-aws"
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(mock_backend, None),
         ):
             resolver = SecretResolver(config)
 
@@ -620,7 +625,8 @@ class TestSecretResolverCloudBackends:
         mock_backend = MagicMock()
         mock_backend.get_secret.return_value = "from-azure"
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(mock_backend, None),
         ):
             resolver = SecretResolver(config)
 
@@ -635,7 +641,8 @@ class TestSecretResolverCloudBackends:
         mock_backend = MagicMock()
         mock_backend.get_secret.return_value = "from-gcp"
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(mock_backend, None),
         ):
             resolver = SecretResolver(config)
 
@@ -649,7 +656,8 @@ class TestSecretResolverCloudBackends:
         mock_backend = MagicMock()
         mock_backend.get_secret.return_value = "from-doppler"
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(mock_backend, None),
         ):
             resolver = SecretResolver(config)
 
@@ -665,7 +673,8 @@ class TestSecretResolverCloudBackends:
         mock_backend = MagicMock()
         mock_backend.get_secret.return_value = "from-doppler"
         with patch(
-            "nthlayer_generate.config.secrets._load_cloud_backend", return_value=(mock_backend, None)
+            "nthlayer_generate.config.secrets._load_cloud_backend",
+            return_value=(mock_backend, None),
         ):
             resolver = SecretResolver(config)
 
@@ -866,7 +875,8 @@ class TestLoadCloudBackendImportErrors:
         config = SecretConfig()
 
         with patch(
-            "nthlayer_generate.config.secrets.backends.AWSSecretBackend", side_effect=ImportError("boto3")
+            "nthlayer_generate.config.secrets.backends.AWSSecretBackend",
+            side_effect=ImportError("boto3"),
         ):
             backend, error = _load_cloud_backend(SecretBackend.AWS, config)
 

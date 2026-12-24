@@ -242,7 +242,9 @@ class TestConfigSetCommand:
         resolver.set_secret.return_value = True
         with patch("nthlayer_generate.config.cli.load_config", return_value=config):
             with patch("nthlayer_generate.config.cli.save_config"):
-                with patch("nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver):
+                with patch(
+                    "nthlayer_generate.config.cli.get_secret_resolver", return_value=resolver
+                ):
                     with patch(
                         "nthlayer_generate.config.cli.getpass.getpass", return_value="secret-value"
                     ):
@@ -696,7 +698,9 @@ class TestSecretsSetCommand:
             mock_instance.set_secret.return_value = True
             mock_resolver.return_value = mock_instance
 
-            with patch("nthlayer_generate.config.cli.getpass.getpass", return_value="prompted-value"):
+            with patch(
+                "nthlayer_generate.config.cli.getpass.getpass", return_value="prompted-value"
+            ):
                 result = secrets_set_command("grafana/api_key", None)
 
         assert result == 0

@@ -352,9 +352,7 @@ def test_openslo_bad_over_total_records_total_minus_bad(tmp_path: Path):
     bad = 'sum(rate(http_requests_total{service="checkout-api",code=~"5.."}[5m]))'
     assert by_record["slo:sli_total:rate"].expr == f"sum({total}\n)"
     # A bad query with no series is no errors, not no data (`or vector(0)`).
-    assert by_record["slo:sli_good:rate"].expr == (
-        f"sum({total}\n) - (sum({bad}\n) or vector(0))"
-    )
+    assert by_record["slo:sli_good:rate"].expr == (f"sum({total}\n) - (sum({bad}\n) or vector(0))")
     # W is the SLO's own window, 28d here, not the 30d default.
     assert "[28d]" in by_record["slo:sli:ratio"].expr
     (budget,) = _budgets(manifest)["checkout-availability"]

@@ -20,6 +20,7 @@ from nthlayer_generate.config.secrets import SecretResolver, get_secret_resolver
 
 class PrometheusType(StrEnum):
     """Prometheus backend types."""
+
     PROMETHEUS = "prometheus"
     MIMIR = "mimir"
     CORTEX = "cortex"
@@ -29,6 +30,7 @@ class PrometheusType(StrEnum):
 
 class GrafanaType(StrEnum):
     """Grafana backend types."""
+
     GRAFANA = "grafana"
     GRAFANA_CLOUD = "grafana-cloud"
     GRAFANA_ENTERPRISE = "grafana-enterprise"
@@ -37,19 +39,20 @@ class GrafanaType(StrEnum):
 @dataclass
 class PrometheusProfile:
     """Configuration for a Prometheus instance."""
+
     name: str
     type: PrometheusType = PrometheusType.PROMETHEUS
     url: str = "http://localhost:9090"
     username: str | None = None
     password_secret: str | None = None  # Secret path for password
     tenant_id: str | None = None  # For Mimir/Cortex
-    
+
     def get_password(self, resolver: SecretResolver | None = None) -> str | None:
         if not self.password_secret:
             return None
         resolver = resolver or get_secret_resolver()
         return resolver.resolve(self.password_secret)
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
@@ -61,7 +64,7 @@ class PrometheusProfile:
             "password_secret": self.password_secret,
             "tenant_id": self.tenant_id,
         }
-    
+
     @classmethod
     def from_dict(cls, name: str, data: dict[str, Any]) -> PrometheusProfile:
         return cls(
@@ -77,18 +80,19 @@ class PrometheusProfile:
 @dataclass
 class GrafanaProfile:
     """Configuration for a Grafana instance."""
+
     name: str
     type: GrafanaType = GrafanaType.GRAFANA
     url: str = "http://localhost:3000"
     org_id: int = 1
     api_key_secret: str | None = None  # Secret path for API key
-    
+
     def get_api_key(self, resolver: SecretResolver | None = None) -> str | None:
         if not self.api_key_secret:
             return None
         resolver = resolver or get_secret_resolver()
         return resolver.resolve(self.api_key_secret)
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
@@ -99,7 +103,7 @@ class GrafanaProfile:
             "org_id": self.org_id,
             "api_key_secret": self.api_key_secret,
         }
-    
+
     @classmethod
     def from_dict(cls, name: str, data: dict[str, Any]) -> GrafanaProfile:
         return cls(
@@ -114,30 +118,31 @@ class GrafanaProfile:
 @dataclass
 class PrometheusConfig:
     """Prometheus configuration with multiple profiles."""
+
     default: str = "local"
     profiles: dict[str, PrometheusProfile] = field(default_factory=dict)
-    
+
     def get_profile(self, name: str | None = None) -> PrometheusProfile | None:
         """Get a profile by name or the default profile."""
         profile_name = name or self.default
         return self.profiles.get(profile_name)
-    
+
     def add_profile(self, profile: PrometheusProfile):
         """Add or update a profile."""
         self.profiles[profile.name] = profile
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "default": self.default,
             "profiles": {name: p.to_dict() for name, p in self.profiles.items()},
         }
-    
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PrometheusConfig:
         profiles = {}
         for name, profile_data in data.get("profiles", {}).items():
             profiles[name] = PrometheusProfile.from_dict(name, profile_data)
-        
+
         return cls(
             default=data.get("default", "local"),
             profiles=profiles,
@@ -147,30 +152,31 @@ class PrometheusConfig:
 @dataclass
 class GrafanaConfig:
     """Grafana configuration with multiple profiles."""
+
     default: str = "local"
     profiles: dict[str, GrafanaProfile] = field(default_factory=dict)
-    
+
     def get_profile(self, name: str | None = None) -> GrafanaProfile | None:
         """Get a profile by name or the default profile."""
         profile_name = name or self.default
         return self.profiles.get(profile_name)
-    
+
     def add_profile(self, profile: GrafanaProfile):
         """Add or update a profile."""
         self.profiles[profile.name] = profile
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "default": self.default,
             "profiles": {name: p.to_dict() for name, p in self.profiles.items()},
         }
-    
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> GrafanaConfig:
         profiles = {}
         for name, profile_data in data.get("profiles", {}).items():
             profiles[name] = GrafanaProfile.from_dict(name, profile_data)
-        
+
         return cls(
             default=data.get("default", "local"),
             profiles=profiles,
@@ -180,23 +186,24 @@ class GrafanaConfig:
 @dataclass
 class PagerDutyConfig:
     """PagerDuty configuration."""
+
     api_key_secret: str | None = None
     default_escalation_policy: str | None = None
     enabled: bool = True
-    
+
     def get_api_key(self, resolver: SecretResolver | None = None) -> str | None:
         if not self.api_key_secret:
             return None
         resolver = resolver or get_secret_resolver()
         return resolver.resolve(self.api_key_secret)
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "api_key_secret": self.api_key_secret,
             "default_escalation_policy": self.default_escalation_policy,
             "enabled": self.enabled,
         }
-    
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PagerDutyConfig:
         return cls(
@@ -209,23 +216,24 @@ class PagerDutyConfig:
 @dataclass
 class SlackConfig:
     """Slack configuration."""
+
     webhook_url_secret: str | None = None
     default_channel: str = "#alerts"
     enabled: bool = True
-    
+
     def get_webhook_url(self, resolver: SecretResolver | None = None) -> str | None:
         if not self.webhook_url_secret:
             return None
         resolver = resolver or get_secret_resolver()
         return resolver.resolve(self.webhook_url_secret)
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "webhook_url_secret": self.webhook_url_secret,
             "default_channel": self.default_channel,
             "enabled": self.enabled,
         }
-    
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> SlackConfig:
         return cls(
@@ -238,23 +246,24 @@ class SlackConfig:
 @dataclass
 class DatadogConfig:
     """Datadog configuration."""
+
     api_key_secret: str | None = None
     app_key_secret: str | None = None
     site: str = "datadoghq.com"
     enabled: bool = False
-    
+
     def get_api_key(self, resolver: SecretResolver | None = None) -> str | None:
         if not self.api_key_secret:
             return None
         resolver = resolver or get_secret_resolver()
         return resolver.resolve(self.api_key_secret)
-    
+
     def get_app_key(self, resolver: SecretResolver | None = None) -> str | None:
         if not self.app_key_secret:
             return None
         resolver = resolver or get_secret_resolver()
         return resolver.resolve(self.app_key_secret)
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "api_key_secret": self.api_key_secret,
@@ -262,7 +271,7 @@ class DatadogConfig:
             "site": self.site,
             "enabled": self.enabled,
         }
-    
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> DatadogConfig:
         return cls(
@@ -273,20 +282,21 @@ class DatadogConfig:
         )
 
 
-@dataclass 
+@dataclass
 class AlertingConfig:
     """Alerting destinations configuration."""
+
     pagerduty: PagerDutyConfig = field(default_factory=PagerDutyConfig)
     slack: SlackConfig = field(default_factory=SlackConfig)
     datadog: DatadogConfig = field(default_factory=DatadogConfig)
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "pagerduty": self.pagerduty.to_dict(),
             "slack": self.slack.to_dict(),
             "datadog": self.datadog.to_dict(),
         }
-    
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AlertingConfig:
         return cls(
@@ -300,22 +310,23 @@ class AlertingConfig:
 class IntegrationConfig:
     """
     Complete integration configuration.
-    
+
     Combines all integration configs with profile support.
     """
+
     version: int = 1
     prometheus: PrometheusConfig = field(default_factory=PrometheusConfig)
     grafana: GrafanaConfig = field(default_factory=GrafanaConfig)
     alerting: AlertingConfig = field(default_factory=AlertingConfig)
-    
+
     def get_prometheus(self, profile: str | None = None) -> PrometheusProfile | None:
         """Get Prometheus profile."""
         return self.prometheus.get_profile(profile)
-    
+
     def get_grafana(self, profile: str | None = None) -> GrafanaProfile | None:
         """Get Grafana profile."""
         return self.grafana.get_profile(profile)
-    
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "version": self.version,
@@ -323,7 +334,7 @@ class IntegrationConfig:
             "grafana": self.grafana.to_dict(),
             "alerting": self.alerting.to_dict(),
         }
-    
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> IntegrationConfig:
         return cls(
@@ -332,24 +343,24 @@ class IntegrationConfig:
             grafana=GrafanaConfig.from_dict(data.get("grafana", {})),
             alerting=AlertingConfig.from_dict(data.get("alerting", {})),
         )
-    
+
     @classmethod
     def default(cls) -> IntegrationConfig:
         """Create default configuration with local profiles."""
         config = cls()
-        
+
         config.prometheus.profiles["local"] = PrometheusProfile(
             name="local",
             type=PrometheusType.PROMETHEUS,
             url="http://localhost:9090",
         )
-        
+
         config.grafana.profiles["local"] = GrafanaProfile(
             name="local",
             type=GrafanaType.GRAFANA,
             url="http://localhost:3000",
         )
-        
+
         return config
 
 
@@ -361,6 +372,7 @@ def get_integration_config() -> IntegrationConfig:
     global _integration_config
     if _integration_config is None:
         from nthlayer_generate.config.loader import load_config
+
         _integration_config = load_config()
     return _integration_config
 

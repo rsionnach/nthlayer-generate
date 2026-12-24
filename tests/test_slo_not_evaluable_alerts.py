@@ -113,7 +113,9 @@ def test_an_slo_with_its_own_queries_is_watched_on_its_own_ratio() -> None:
     # budget comes from slo:sli:ratio (ruling Z3), so that is the series
     # whose silence matters.
     (alert,) = [
-        a for a in build_slo_not_evaluable_alerts(_load(CHECKOUT)) if a.labels["slo"] == "availability"
+        a
+        for a in build_slo_not_evaluable_alerts(_load(CHECKOUT))
+        if a.labels["slo"] == "availability"
     ]
     assert "slo:sli:ratio{" in alert.expr
     assert "slo:availability:ratio" not in alert.expr

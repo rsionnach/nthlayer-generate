@@ -547,7 +547,7 @@ class TestPromptStyle:
 
         for class_name, _ in PROMPT_STYLE.style_rules:
             assert not class_name.startswith("class:"), (
-                f"Invalid style key '{class_name}': " "class: prefix is internal to prompt_toolkit"
+                f"Invalid style key '{class_name}': class: prefix is internal to prompt_toolkit"
             )
 
 

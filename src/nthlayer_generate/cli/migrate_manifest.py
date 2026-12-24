@@ -138,14 +138,18 @@ def migrate_manifest_command(
     elif api_version == "srm/v1":
         source = "srm/v1"
         if service_type is not None or allow_lossy:
-            warning("--service-type and --allow-lossy apply only to opensrm/v1 input; ignored for srm/v1")
+            warning(
+                "--service-type and --allow-lossy apply only to opensrm/v1 input; ignored for srm/v1"
+            )
         try:
             v2_data = convert_v1_to_v2(data)
         except ValueError as exc:
             error(f"Cannot convert {manifest_path}: {exc}")
             return 1
     else:
-        error(f"Cannot convert {manifest_path}: apiVersion {api_version!r} is not srm/v1 or opensrm/v1")
+        error(
+            f"Cannot convert {manifest_path}: apiVersion {api_version!r} is not srm/v1 or opensrm/v1"
+        )
         return 1
 
     # Before the round trip, so the parse below checks the values written.
@@ -189,7 +193,9 @@ def migrate_manifest_command(
     for ref, was in placed.climbing:
         if was is None:
             # Kept as written: only a different v1 path changes what is written.
-            advice = "move the file under that directory, point the v1 openslo path at it, and re-run"
+            advice = (
+                "move the file under that directory, point the v1 openslo path at it, and re-run"
+            )
         else:
             # Rewritten from an absolute path, relative to wherever the output goes.
             advice = (

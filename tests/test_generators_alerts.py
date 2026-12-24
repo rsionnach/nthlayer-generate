@@ -1,6 +1,5 @@
 """Tests for nthlayer.generators.alerts — alert generation from manifests."""
 
-
 import pytest
 import yaml
 

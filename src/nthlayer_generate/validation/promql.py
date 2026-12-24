@@ -160,8 +160,7 @@ class PintLinter:
                         rule_name="",
                         check="pint/not-installed",
                         message=(
-                            "pint not installed. "
-                            "Install: brew install cloudflare/cloudflare/pint"
+                            "pint not installed. Install: brew install cloudflare/cloudflare/pint"
                         ),
                     )
                 ],

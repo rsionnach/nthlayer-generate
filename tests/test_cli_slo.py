@@ -127,7 +127,6 @@ resources:
         yield tmpdir
 
 
-
 # A result from an SLO whose SLI was measured: collect exits 0 only with one
 # (opensrm-zpc2).
 _MEASURED_RESULT = {
@@ -141,6 +140,7 @@ _MEASURED_RESULT = {
     "percent_consumed": 50.0,
     "error": None,
 }
+
 
 class TestSloShowCommand:
     """Tests for slo_show_command function."""

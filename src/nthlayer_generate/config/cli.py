@@ -46,20 +46,20 @@ REQUIRED_SECRETS = [
 def config_show_command(reveal_secrets: bool = False) -> int:
     """Show current configuration."""
     config_path = get_config_path()
-    
+
     print("=" * 60)
     print("  NthLayer Configuration")
     print("=" * 60)
     print()
-    
+
     if config_path:
         print(f"Config file: {config_path}")
     else:
         print("Config file: (using defaults)")
     print()
-    
+
     config = load_config()
-    
+
     print("Prometheus:")
     print(f"  Default profile: {config.prometheus.default}")
     for name, profile in config.prometheus.profiles.items():
@@ -77,7 +77,7 @@ def config_show_command(reveal_secrets: bool = False) -> int:
             else:
                 print("    Password: ****")
     print()
-    
+
     print("Grafana:")
     print(f"  Default profile: {config.grafana.default}")
     for name, grafana_profile in config.grafana.profiles.items():
@@ -96,7 +96,7 @@ def config_show_command(reveal_secrets: bool = False) -> int:
             else:
                 print("    API Key: ****")
     print()
-    
+
     print("Alerting:")
     print(f"  PagerDuty: {'enabled' if config.alerting.pagerduty.enabled else 'disabled'}")
     if config.alerting.pagerduty.enabled:
@@ -106,7 +106,7 @@ def config_show_command(reveal_secrets: bool = False) -> int:
     if config.alerting.slack.enabled:
         print(f"    Default Channel: {config.alerting.slack.default_channel}")
     print(f"  Datadog: {'enabled' if config.alerting.datadog.enabled else 'disabled'}")
-    
+
     return 0
 
 
@@ -382,9 +382,9 @@ def config_init_command() -> int:
     print("  NthLayer Configuration Wizard")
     print("=" * 60)
     print()
-    
+
     config = IntegrationConfig.default()
-    
+
     print("Secrets Backend Configuration")
     print("-" * 40)
     print("Available backends:")
@@ -396,20 +396,27 @@ def config_init_command() -> int:
     print("  6. gcp     - Google Cloud Secret Manager")
     print("  7. doppler - Doppler")
     print()
-    
+
     backend_choice = input("Primary secrets backend [1-7] (1): ").strip() or "1"
     backend_map = {
-        "1": "env", "env": "env",
-        "2": "file", "file": "file",
-        "3": "vault", "vault": "vault",
-        "4": "aws", "aws": "aws",
-        "5": "azure", "azure": "azure",
-        "6": "gcp", "gcp": "gcp",
-        "7": "doppler", "doppler": "doppler",
+        "1": "env",
+        "env": "env",
+        "2": "file",
+        "file": "file",
+        "3": "vault",
+        "vault": "vault",
+        "4": "aws",
+        "aws": "aws",
+        "5": "azure",
+        "azure": "azure",
+        "6": "gcp",
+        "gcp": "gcp",
+        "7": "doppler",
+        "doppler": "doppler",
     }
     selected_backend = backend_map.get(backend_choice, "env")
     print(f"Using backend: {selected_backend}")
-    
+
     if selected_backend == "vault":
         vault_addr = input("Vault address (https://vault.example.com): ").strip()
         vault_auth = input("Auth method [token/kubernetes/aws_iam/approle] (token): ").strip()
@@ -429,16 +436,16 @@ def config_init_command() -> int:
         doppler_project = input("Doppler project (nthlayer): ").strip() or "nthlayer"
         doppler_config = input("Doppler config (prd): ").strip() or "prd"
         print(f"Doppler configured: {doppler_project}/{doppler_config}")
-    
+
     print()
-    
+
     print("Grafana Configuration")
     print("-" * 40)
     grafana_type = input("Grafana type [grafana/grafana-cloud] (grafana): ").strip()
     grafana_type = grafana_type or "grafana"
     grafana_url = input("Grafana URL (http://localhost:3000): ").strip()
     grafana_url = grafana_url or "http://localhost:3000"
-    
+
     profile = GrafanaProfile(
         name="default",
         type=(
@@ -448,25 +455,25 @@ def config_init_command() -> int:
         ),
         url=grafana_url,
     )
-    
+
     if input("Configure API key? [y/N]: ").strip().lower() == "y":
         api_key = getpass.getpass("API Key: ")
         resolver = get_secret_resolver()
         resolver.set_secret("grafana/api_key", api_key)
         profile.api_key_secret = "grafana/api_key"
         print("API key stored")
-    
+
     config.grafana.profiles["default"] = profile
     config.grafana.default = "default"
     print()
-    
+
     print("Prometheus Configuration")
     print("-" * 40)
     prom_type = input("Prometheus type [prometheus/mimir/grafana-cloud] (prometheus): ").strip()
     prom_type = prom_type or "prometheus"
     prom_url = input("Prometheus URL (http://localhost:9090): ").strip()
     prom_url = prom_url or "http://localhost:9090"
-    
+
     prom_profile = PrometheusProfile(
         name="default",
         type=(
@@ -476,39 +483,39 @@ def config_init_command() -> int:
         ),
         url=prom_url,
     )
-    
+
     config.prometheus.profiles["default"] = prom_profile
     config.prometheus.default = "default"
     print()
-    
+
     print("Alerting Configuration")
     print("-" * 40)
-    
+
     if input("Configure PagerDuty? [y/N]: ").strip().lower() == "y":
         config.alerting.pagerduty.enabled = True
         policy = input("Default escalation policy: ").strip()
         if policy:
             config.alerting.pagerduty.default_escalation_policy = policy
-        
+
         if input("Configure API key? [y/N]: ").strip().lower() == "y":
             api_key = getpass.getpass("PagerDuty API Key: ")
             resolver = get_secret_resolver()
             resolver.set_secret("pagerduty/api_key", api_key)
             config.alerting.pagerduty.api_key_secret = "pagerduty/api_key"
-    
+
     if input("Configure Slack? [y/N]: ").strip().lower() == "y":
         config.alerting.slack.enabled = True
         channel = input("Default channel (#alerts): ").strip() or "#alerts"
         config.alerting.slack.default_channel = channel
-        
+
         if input("Configure webhook URL? [y/N]: ").strip().lower() == "y":
             webhook = getpass.getpass("Slack Webhook URL: ")
             resolver = get_secret_resolver()
             resolver.set_secret("slack/webhook_url", webhook)
             config.alerting.slack.webhook_url_secret = "slack/webhook_url"
-    
+
     print()
-    
+
     config_path = Path.home() / ".nthlayer" / "config.yaml"
     try:
         save_config(config, config_path)
@@ -516,7 +523,7 @@ def config_init_command() -> int:
         # RecursionError: a kept section nested too deeply to dump (opensrm-qc4c)
         print(f"Could not save the configuration to {config_path}: {save_failure_reason(e)}")
         return 1
-    
+
     print("=" * 60)
     print(f"Configuration saved to: {config_path}")
     print()
@@ -524,7 +531,7 @@ def config_init_command() -> int:
     print("  1. Run 'nthlayer config show' to verify")
     print("  2. Run 'nthlayer secrets verify' to check secrets")
     print("  3. Run 'nthlayer apply <service>.yaml' to generate configs")
-    
+
     return 0
 
 
@@ -532,12 +539,12 @@ def secrets_list_command() -> int:
     """List available secrets."""
     resolver = get_secret_resolver()
     secrets_by_backend = resolver.list_secrets()
-    
+
     print("=" * 60)
     print("  Available Secrets")
     print("=" * 60)
     print()
-    
+
     if not secrets_by_backend:
         print("No secrets found.")
         print()
@@ -545,13 +552,13 @@ def secrets_list_command() -> int:
         print("  nthlayer secrets set grafana/api_key")
         print("  Or set environment variables: NTHLAYER_GRAFANA_API_KEY")
         return 0
-    
+
     for backend, secrets in secrets_by_backend.items():
         print(f"[{backend}]")
         for secret in secrets:
             print(f"  {secret}")
         print()
-    
+
     return 0
 
 
@@ -559,14 +566,14 @@ def secrets_verify_command(secrets: list[str] | None = None) -> int:
     """Verify required secrets exist."""
     required = secrets or REQUIRED_SECRETS
     resolver = get_secret_resolver()
-    
+
     print("=" * 60)
     print("  Secret Verification")
     print("=" * 60)
     print()
-    
+
     results = resolver.verify_secrets(required)
-    
+
     all_found = True
     for path, (found, backend) in results.items():
         if found:
@@ -574,9 +581,9 @@ def secrets_verify_command(secrets: list[str] | None = None) -> int:
         else:
             print(f"  {path}: NOT FOUND")
             all_found = False
-    
+
     print()
-    
+
     if all_found:
         print("All required secrets are available.")
         return 0
@@ -591,9 +598,9 @@ def secrets_set_command(path: str, value: str | None = None, backend: str | None
     """Set a secret."""
     if value is None:
         value = getpass.getpass(f"Enter secret value for {path}: ")
-    
+
     resolver = get_secret_resolver()
-    
+
     target_backend = None
     if backend:
         try:
@@ -601,9 +608,9 @@ def secrets_set_command(path: str, value: str | None = None, backend: str | None
         except ValueError:
             print(f"Unknown backend: {backend}")
             return 1
-    
+
     success = resolver.set_secret(path, value, target_backend)
-    
+
     if success:
         print(f"Secret stored: {path}")
         return 0
@@ -617,29 +624,26 @@ def secrets_get_command(path: str, reveal: bool = False) -> int:
     """Get a secret value."""
     resolver = get_secret_resolver()
     value = resolver.resolve(path)
-    
+
     if value is None:
         print(f"Secret not found: {path}")
         return 1
-    
+
     if reveal:
         print(value)
     else:
         masked = f"{value[:4]}...{value[-4:]}" if len(value) > 8 else "****"
         print(f"{path}: {masked}")
-    
+
     return 0
 
 
 def secrets_migrate_command(
-    source: str,
-    target: str,
-    secrets: list[str] | None = None,
-    dry_run: bool = False
+    source: str, target: str, secrets: list[str] | None = None, dry_run: bool = False
 ) -> int:
     """
     Migrate secrets between backends.
-    
+
     Examples:
         nthlayer secrets migrate env vault
         nthlayer secrets migrate file aws --secrets grafana/api_key pagerduty/token
@@ -649,7 +653,7 @@ def secrets_migrate_command(
     print("  Secrets Migration")
     print("=" * 60)
     print()
-    
+
     try:
         source_backend = SecretBackend(source)
         target_backend = SecretBackend(target)
@@ -657,40 +661,40 @@ def secrets_migrate_command(
         print(f"Invalid backend: {e}")
         print(f"Valid backends: {', '.join(b.value for b in SecretBackend)}")
         return 1
-    
+
     resolver = get_secret_resolver()
-    
+
     if source_backend not in resolver._backends:
         print(f"Source backend not available: {source}")
         print("Check your configuration and ensure required packages are installed.")
         return 1
-    
+
     if target_backend not in resolver._backends:
         print(f"Target backend not available: {target}")
         print("Check your configuration and ensure required packages are installed.")
         return 1
-    
+
     target_backend_impl = resolver._backends[target_backend]
     if not target_backend_impl.supports_write():
         print(f"Target backend does not support writing: {target}")
         return 1
-    
+
     source_backend_impl = resolver._backends[source_backend]
-    
+
     if secrets:
         secrets_to_migrate = secrets
     else:
         secrets_to_migrate = source_backend_impl.list_secrets()
-    
+
     if not secrets_to_migrate:
         print(f"No secrets found in {source} backend")
         return 0
-    
+
     print(f"Source: {source}")
     print(f"Target: {target}")
     print(f"Secrets to migrate: {len(secrets_to_migrate)}")
     print()
-    
+
     if dry_run:
         print("[DRY RUN] Would migrate:")
         for secret_path in secrets_to_migrate:
@@ -698,16 +702,16 @@ def secrets_migrate_command(
             status = "found" if value else "NOT FOUND"
             print(f"  {secret_path} ({status})")
         return 0
-    
+
     migrated = 0
     failed = 0
-    
+
     for secret_path in secrets_to_migrate:
         value = source_backend_impl.get_secret(secret_path)
         if value is None:
             print(f"  SKIP {secret_path} (not found in source)")
             continue
-        
+
         success = target_backend_impl.set_secret(secret_path, value)
         if success:
             print(f"  OK   {secret_path}")
@@ -715,8 +719,8 @@ def secrets_migrate_command(
         else:
             print(f"  FAIL {secret_path}")
             failed += 1
-    
+
     print()
     print(f"Migration complete: {migrated} migrated, {failed} failed")
-    
+
     return 0 if failed == 0 else 1

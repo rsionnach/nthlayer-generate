@@ -93,11 +93,17 @@ def test_inlining_the_recorded_terms_gives_the_query_workers_runs():
 
 @pytest.mark.parametrize("window", ["1h30m", "0d", "P7D", 30])
 def test_a_window_the_contract_refuses_gets_no_rules_and_a_warning(tmp_path, window):
-    manifest = load_manifest(_ai_gate_with_window(tmp_path, window), suppress_deprecation_warning=True)
+    manifest = load_manifest(
+        _ai_gate_with_window(tmp_path, window), suppress_deprecation_warning=True
+    )
     with structlog.testing.capture_logs() as logs:
         rules = _rules(manifest)
     assert RATIO_RECORD not in rules
-    assert not [r for r in rules if r.startswith(("ai_gate:decisions_total:", "ai_gate:decisions_reversed:"))]
+    assert not [
+        r
+        for r in rules
+        if r.startswith(("ai_gate:decisions_total:", "ai_gate:decisions_reversed:"))
+    ]
     (warning,) = [e for e in logs if e["event"] == "judgment SLO has no rules"]
     assert warning["log_level"] == "warning"
     assert (warning["service"], warning["window"]) == (SERVICE, window)
@@ -109,14 +115,18 @@ def test_a_window_the_contract_refuses_gets_no_rules_and_a_warning(tmp_path, win
 
 def test_a_refused_window_still_gets_its_not_evaluable_alert(tmp_path):
     # The alert watches the ratio record no rule writes, so it fires.
-    manifest = load_manifest(_ai_gate_with_window(tmp_path, "1h30m"), suppress_deprecation_warning=True)
+    manifest = load_manifest(
+        _ai_gate_with_window(tmp_path, "1h30m"), suppress_deprecation_warning=True
+    )
     alerts = build_slo_not_evaluable_alerts(manifest)
     assert [a for a in alerts if a.labels["slo"] == "reversal_rate" and RATIO_RECORD in a.expr]
 
 
 def test_a_name_the_contract_refuses_gets_no_reversal_rules(tmp_path):
     # srm/v1 loads metadata.name 123 as an int, unchecked.
-    manifest = load_manifest(_ai_gate_with_window(tmp_path, "7d", 123), suppress_deprecation_warning=True)
+    manifest = load_manifest(
+        _ai_gate_with_window(tmp_path, "7d", 123), suppress_deprecation_warning=True
+    )
     assert manifest.name == 123
     with structlog.testing.capture_logs() as logs:
         rules = _rules(manifest)
@@ -128,18 +138,24 @@ def test_the_ratio_selects_the_series_its_escaped_terms_record(tmp_path):
     # A quote is printable, so the contract builds it, escaped; the ratio
     # must select the same label value, escaped the same way.
     name = 'fraud"detector'
-    manifest = load_manifest(_ai_gate_with_window(tmp_path, "7d", name), suppress_deprecation_warning=True)
+    manifest = load_manifest(
+        _ai_gate_with_window(tmp_path, "7d", name), suppress_deprecation_warning=True
+    )
     rules = _rules(manifest)
     assert rules[RATIO_RECORD] == guarded_ratio(
         'ai_gate:decisions_reversed:7d{service="fraud\\"detector"}',
         'ai_gate:decisions_total:7d{service="fraud\\"detector"}',
     )
-    assert rules["ai_gate:decisions_total:7d"] == judgment_ratio_terms("reversal_rate", name, "7d")[1]
+    assert (
+        rules["ai_gate:decisions_total:7d"] == judgment_ratio_terms("reversal_rate", name, "7d")[1]
+    )
 
 
 def test_the_warning_names_the_slo_not_only_its_type(tmp_path):
     # v2 names a judgment SLO freely; the warning must say which one.
-    manifest = load_manifest(_ai_gate_with_window(tmp_path, "1h30m"), suppress_deprecation_warning=True)
+    manifest = load_manifest(
+        _ai_gate_with_window(tmp_path, "1h30m"), suppress_deprecation_warning=True
+    )
     manifest.slos = [
         dataclasses.replace(s, name="refund-reversals") if s.judgment_type == "reversal_rate" else s
         for s in manifest.slos

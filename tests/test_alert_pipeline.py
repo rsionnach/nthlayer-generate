@@ -60,7 +60,6 @@ class TestPipelineResult:
         assert pr.worst_severity == "healthy"
 
     def test_worst_severity_critical(self) -> None:
-
         pr = PipelineResult(
             service="x",
             events=[
@@ -336,8 +335,20 @@ class TestForDurationPipeline:
 
         # Create mock alerts that would come from templates
         mock_alerts = [
-            AlertRule(name="TestCritical", expr="up == 0", duration="5m", severity="critical", technology="test"),
-            AlertRule(name="TestWarning", expr="up == 0", duration="5m", severity="warning", technology="test"),
+            AlertRule(
+                name="TestCritical",
+                expr="up == 0",
+                duration="5m",
+                severity="critical",
+                technology="test",
+            ),
+            AlertRule(
+                name="TestWarning",
+                expr="up == 0",
+                duration="5m",
+                severity="warning",
+                technology="test",
+            ),
         ]
 
         mock_loader = MagicMock()
@@ -347,7 +358,9 @@ class TestForDurationPipeline:
             for_duration=ForDuration(page="1m", ticket="20m"),
         )
 
-        with patch("nthlayer_generate.generators.alerts.AlertTemplateLoader", return_value=mock_loader):
+        with patch(
+            "nthlayer_generate.generators.alerts.AlertTemplateLoader", return_value=mock_loader
+        ):
             result = _load_and_customize_alerts(
                 service_name="test-svc",
                 team="eng",
@@ -371,13 +384,21 @@ class TestForDurationPipeline:
         from nthlayer_generate.generators.alerts import _load_and_customize_alerts
 
         mock_alerts = [
-            AlertRule(name="TestAlert", expr="up == 0", duration="5m", severity="critical", technology="test"),
+            AlertRule(
+                name="TestAlert",
+                expr="up == 0",
+                duration="5m",
+                severity="critical",
+                technology="test",
+            ),
         ]
 
         mock_loader = MagicMock()
         mock_loader.load_technology.return_value = mock_alerts
 
-        with patch("nthlayer_generate.generators.alerts.AlertTemplateLoader", return_value=mock_loader):
+        with patch(
+            "nthlayer_generate.generators.alerts.AlertTemplateLoader", return_value=mock_loader
+        ):
             result = _load_and_customize_alerts(
                 service_name="test-svc",
                 team="eng",

@@ -457,8 +457,7 @@ class ConftestValidator:
                         rule_name="slo.ceiling.exceeded",
                         validator="native",
                         message=(
-                            f"SLO '{slo_name}': {ceiling_result.message}. "
-                            "Consider lowering target."
+                            f"SLO '{slo_name}': {ceiling_result.message}. Consider lowering target."
                         ),
                         suggestion=(
                             f"Max achievable: {ceiling_result.ceiling_slo:.2f}% based on: "

@@ -10,6 +10,7 @@ source tree. Catches:
   - dependency declared in dev but not in the wheel's runtime deps
   - circular import that only manifests post-install
 """
+
 from __future__ import annotations
 
 import importlib

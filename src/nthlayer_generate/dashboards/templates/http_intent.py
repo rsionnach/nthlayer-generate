@@ -13,15 +13,15 @@ from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTempla
 
 class HTTPIntentTemplate(IntentBasedTemplate):
     """HTTP/API service monitoring template using intent-based metrics."""
-    
+
     @property
     def name(self) -> str:
         return "http"
-    
+
     @property
     def display_name(self) -> str:
         return "HTTP/API"
-    
+
     def get_panel_specs(self, service_name: str = "$service") -> List[PanelSpec]:
         """Get HTTP panel specifications with intents."""
         return [
@@ -32,7 +32,7 @@ class HTTPIntentTemplate(IntentBasedTemplate):
             self._availability_spec(service_name),
             self._requests_in_flight_spec(service_name),
         ]
-    
+
     def get_health_panels(self, service_name: str = "$service") -> List:
         """Get core health panels for service dashboards."""
         specs = [
@@ -46,7 +46,7 @@ class HTTPIntentTemplate(IntentBasedTemplate):
             if panel:
                 panels.append(panel)
         return panels
-    
+
     def _request_rate_spec(self, service: str) -> PanelSpec:
         """Request rate panel spec."""
         return PanelSpec(
@@ -55,9 +55,9 @@ class HTTPIntentTemplate(IntentBasedTemplate):
             intent="http.requests_total",
             query_template=f'sum(rate({{{{metric}}}}{{service="{service}"}}[5m]))',
             unit="reqps",
-            description="Total requests per second"
+            description="Total requests per second",
         )
-    
+
     def _error_rate_spec(self, service: str) -> PanelSpec:
         """Error rate panel spec."""
         return PanelSpec(
@@ -68,13 +68,13 @@ class HTTPIntentTemplate(IntentBasedTemplate):
                     intent="http.requests_total",
                     query_template=f'sum(rate({{{{metric}}}}{{service="{service}",status=~"5.."}}[5m])) / sum(rate({{{{metric}}}}{{service="{service}"}}[5m])) * 100',
                     legend="error %",
-                    ref_id="A"
+                    ref_id="A",
                 ),
             ],
             unit="percent",
-            description="Percentage of requests returning 5xx errors"
+            description="Percentage of requests returning 5xx errors",
         )
-    
+
     def _latency_p95_spec(self, service: str) -> PanelSpec:
         """P95 latency panel spec."""
         return PanelSpec(
@@ -83,9 +83,9 @@ class HTTPIntentTemplate(IntentBasedTemplate):
             intent="http.request_duration",
             query_template=f'histogram_quantile(0.95, sum by (le) (rate({{{{metric}}}}{{service="{service}"}}[5m])))',
             unit="s",
-            description="95th percentile request duration"
+            description="95th percentile request duration",
         )
-    
+
     def _latency_p99_spec(self, service: str) -> PanelSpec:
         """P99 latency panel spec."""
         return PanelSpec(
@@ -94,9 +94,9 @@ class HTTPIntentTemplate(IntentBasedTemplate):
             intent="http.request_duration",
             query_template=f'histogram_quantile(0.99, sum by (le) (rate({{{{metric}}}}{{service="{service}"}}[5m])))',
             unit="s",
-            description="99th percentile request duration"
+            description="99th percentile request duration",
         )
-    
+
     def _availability_spec(self, service: str) -> PanelSpec:
         """Availability panel spec."""
         return PanelSpec(
@@ -107,13 +107,13 @@ class HTTPIntentTemplate(IntentBasedTemplate):
                     intent="http.requests_total",
                     query_template=f'sum(rate({{{{metric}}}}{{service="{service}",status!~"5.."}}[5m])) / sum(rate({{{{metric}}}}{{service="{service}"}}[5m])) * 100',
                     legend="availability %",
-                    ref_id="A"
+                    ref_id="A",
                 ),
             ],
             unit="percent",
-            description="Percentage of successful (non-5xx) requests"
+            description="Percentage of successful (non-5xx) requests",
         )
-    
+
     def _requests_in_flight_spec(self, service: str) -> PanelSpec:
         """Requests in flight panel spec."""
         return PanelSpec(
@@ -123,5 +123,5 @@ class HTTPIntentTemplate(IntentBasedTemplate):
             query_template=f'{{{{metric}}}}{{service="{service}"}}',
             unit="short",
             description="Current in-flight requests",
-            skip_if_unavailable=True
+            skip_if_unavailable=True,
         )

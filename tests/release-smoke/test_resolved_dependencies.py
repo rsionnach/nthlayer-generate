@@ -28,6 +28,7 @@ Resolving from the registry is not the same as checking WHAT it resolved, and
 no pre-existing smoke test asserts a version, so a range that is wrong but
 satisfiable produced a green container.
 """
+
 from __future__ import annotations
 
 from importlib.metadata import distribution, version
@@ -68,11 +69,7 @@ def _sibling_requirements() -> dict[str, Requirement]:
     fails loudly if one ever stops being.
     """
     reqs = _unconditional_requirements()
-    return {
-        n: r
-        for n, r in reqs.items()
-        if n == FRONT_DOOR or n.startswith(SIBLING_PREFIX)
-    }
+    return {n: r for n, r in reqs.items() if n == FRONT_DOOR or n.startswith(SIBLING_PREFIX)}
 
 
 def _unconditional_requirements() -> dict[str, Requirement]:

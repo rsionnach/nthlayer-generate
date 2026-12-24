@@ -1,4 +1,5 @@
 """Tests for the `nthlayer migrate-manifest` CLI command (opensrm-b22.2)."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -88,9 +89,7 @@ class TestMigrateManifestCommand:
         out_file = tmp_path / "svc.v2.yaml"
         out_file.write_text("# pre-existing")
 
-        rc = migrate_manifest_command(
-            str(in_file), output_path=str(out_file), force=True
-        )
+        rc = migrate_manifest_command(str(in_file), output_path=str(out_file), force=True)
         assert rc == 0
         assert "opensrm.nthlayer.io/v2" in out_file.read_text()
 
@@ -98,12 +97,19 @@ class TestMigrateManifestCommand:
         from nthlayer_generate.cli.migrate_manifest import migrate_manifest_command
 
         in_file = tmp_path / "svc.yaml"
-        in_file.write_text(yaml.safe_dump({
-            "apiVersion": "opensrm.nthlayer.io/v2",
-            "kind": "ServiceManifest",
-            "metadata": {"name": "svc", "labels": {"tier": "critical", "type": "api"}},
-            "spec": {"owner": {"group": "group:default/team-a"}, "service": {"name": "svc"}},
-        }))
+        in_file.write_text(
+            yaml.safe_dump(
+                {
+                    "apiVersion": "opensrm.nthlayer.io/v2",
+                    "kind": "ServiceManifest",
+                    "metadata": {"name": "svc", "labels": {"tier": "critical", "type": "api"}},
+                    "spec": {
+                        "owner": {"group": "group:default/team-a"},
+                        "service": {"name": "svc"},
+                    },
+                }
+            )
+        )
 
         rc = migrate_manifest_command(str(in_file))
         assert rc == 0
@@ -112,11 +118,13 @@ class TestMigrateManifestCommand:
 
     def test_missing_input_returns_1(self, tmp_path):
         from nthlayer_generate.cli.migrate_manifest import migrate_manifest_command
+
         rc = migrate_manifest_command(str(tmp_path / "nonexistent.yaml"))
         assert rc == 1
 
     def test_invalid_yaml_returns_1(self, tmp_path):
         from nthlayer_generate.cli.migrate_manifest import migrate_manifest_command
+
         in_file = tmp_path / "bad.yaml"
         in_file.write_text("apiVersion: srm/v1\n  bad indent: oops:")
         rc = migrate_manifest_command(str(in_file))
@@ -124,6 +132,7 @@ class TestMigrateManifestCommand:
 
     def test_unsupported_input_apiversion_returns_1(self, tmp_path):
         from nthlayer_generate.cli.migrate_manifest import migrate_manifest_command
+
         in_file = tmp_path / "weird.yaml"
         in_file.write_text(yaml.safe_dump({"apiVersion": "something/else"}))
         rc = migrate_manifest_command(str(in_file))
@@ -187,7 +196,9 @@ class TestMigratedTargetsHaveNoFloatNoise:
         src = DEMO_SPECS / filename
         out = tmp_path / f"{src.stem}.v2.yaml"
         assert migrate_manifest_command(str(src), output_path=str(out)) == 0
-        return yaml.safe_load(src.read_text())["spec"]["slos"], yaml.safe_load(out.read_text())["spec"]
+        return yaml.safe_load(src.read_text())["spec"]["slos"], yaml.safe_load(out.read_text())[
+            "spec"
+        ]
 
     @staticmethod
     def _nearest_float(value) -> float:
@@ -327,9 +338,7 @@ class TestAiGateJudgmentThresholds:
             "bins": 10,
             "window": src["calibration"]["window"],
         }
-        assert thresholds["feedback_latency"]["bounds"] == {
-            "maximum_p50": f"{int(lat_target)}s"
-        }
+        assert thresholds["feedback_latency"]["bounds"] == {"maximum_p50": f"{int(lat_target)}s"}
         slo_types = {s["judgment_type"] for s in spec["judgment_slo"]}  # inline items (a742)
         # Non-vacuous: the other judgment SLOs are still there.
         assert {"reversal_rate", "high_confidence_failure"} <= slo_types
@@ -475,7 +484,9 @@ class TestOpensrmV1:
                                     "good": {
                                         "metricSource": {
                                             "type": "Prometheus",
-                                            "spec": {"query": 'sum(rate(http_requests_total{code!~"5.."}[5m]))'},
+                                            "spec": {
+                                                "query": 'sum(rate(http_requests_total{code!~"5.."}[5m]))'
+                                            },
                                         }
                                     },
                                     "total": {
@@ -522,7 +533,9 @@ class TestOpensrmV1:
         (tmp_path / "svc").mkdir()
         p = self._with_openslo_ref(tmp_path / "svc", ref="placeholder")
         (tmp_path / "shared").mkdir()
-        target = (tmp_path / "svc" / "extra-slo.yaml").rename(tmp_path / "shared" / "extra-slo.yaml")
+        target = (tmp_path / "svc" / "extra-slo.yaml").rename(
+            tmp_path / "shared" / "extra-slo.yaml"
+        )
         doc = yaml.safe_load(p.read_text())
         doc["spec"]["slos"]["openslo"][0]["path"] = str(target.resolve())
         p.write_text(yaml.safe_dump(doc))
@@ -561,9 +574,14 @@ class TestOpensrmV1:
         p = self._shared_ref(tmp_path)
         assert self._run(str(p)) == 0
         out = tmp_path / "svc" / "svc.v2.yaml"
-        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
+        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {
+            "$ref": "../shared/extra-slo.yaml"
+        }
         (climbs,) = [c for c in calls if "climbs out" in c]
-        assert f"update the v1 path {str((tmp_path / 'shared' / 'extra-slo.yaml').resolve())!r}" in climbs
+        assert (
+            f"update the v1 path {str((tmp_path / 'shared' / 'extra-slo.yaml').resolve())!r}"
+            in climbs
+        )
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
     def test_the_climb_warning_offers_a_fix_the_cli_can_make(self, tmp_path, monkeypatch):
@@ -616,7 +634,9 @@ class TestOpensrmV1:
         p.write_text(yaml.safe_dump(doc))
         assert self._run(str(p)) == 0
         out = tmp_path / "svc" / "svc.v2.yaml"
-        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../shared/extra-slo.yaml"}
+        assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {
+            "$ref": "../shared/extra-slo.yaml"
+        }
         climbs = [c for c in calls if "climbs out" in c]
         assert len(climbs) == 1 and "update the v1 path" not in climbs[0]
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
@@ -738,9 +758,12 @@ def test_opensrm_example_migrates_per_field_map(tmp_path, monkeypatch, name):
     assert not out.exists()
     if service_type is not None:
         # Lossy acknowledged but the type is still missing.
-        assert migrate_manifest.migrate_manifest_command(
-            str(src), output_path=str(out), allow_lossy=True
-        ) == 1
+        assert (
+            migrate_manifest.migrate_manifest_command(
+                str(src), output_path=str(out), allow_lossy=True
+            )
+            == 1
+        )
         assert not out.exists()
 
     calls: list[str] = []

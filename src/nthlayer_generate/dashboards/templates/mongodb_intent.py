@@ -13,15 +13,15 @@ from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTempla
 
 class MongoDBIntentTemplate(IntentBasedTemplate):
     """MongoDB monitoring template using intent-based metrics."""
-    
+
     @property
     def name(self) -> str:
         return "mongodb"
-    
+
     @property
     def display_name(self) -> str:
         return "MongoDB"
-    
+
     def get_panel_specs(self, service_name: str = "$service") -> List[PanelSpec]:
         """Get MongoDB panel specifications with intents."""
         return [
@@ -29,7 +29,7 @@ class MongoDBIntentTemplate(IntentBasedTemplate):
             self._operations_spec(service_name),
             self._query_duration_spec(service_name),
         ]
-    
+
     def get_overview_panels(self, service_name: str = "$service") -> List:
         """Get most critical MongoDB panels."""
         specs = self.get_panel_specs(service_name)
@@ -39,7 +39,7 @@ class MongoDBIntentTemplate(IntentBasedTemplate):
             if panel:
                 panels.append(panel)
         return panels
-    
+
     def _connections_spec(self, service: str) -> PanelSpec:
         """MongoDB connections panel spec."""
         return PanelSpec(
@@ -48,9 +48,9 @@ class MongoDBIntentTemplate(IntentBasedTemplate):
             intent="mongodb.connections",
             query_template=f'{{{{metric}}}}{{service="{service}",state="current"}}',
             unit="short",
-            description="Active MongoDB connections"
+            description="Active MongoDB connections",
         )
-    
+
     def _operations_spec(self, service: str) -> PanelSpec:
         """MongoDB operations panel spec."""
         return PanelSpec(
@@ -59,9 +59,9 @@ class MongoDBIntentTemplate(IntentBasedTemplate):
             intent="mongodb.operations",
             query_template=f'rate({{{{metric}}}}{{service="{service}"}}[5m])',
             unit="ops",
-            description="Database operations per second by type"
+            description="Database operations per second by type",
         )
-    
+
     def _query_duration_spec(self, service: str) -> PanelSpec:
         """MongoDB query duration panel spec."""
         return PanelSpec(
@@ -71,5 +71,5 @@ class MongoDBIntentTemplate(IntentBasedTemplate):
             query_template=f'histogram_quantile(0.95, sum by (le) (rate({{{{metric}}}}{{service="{service}"}}[5m]))) * 1000',
             unit="ms",
             description="Query execution time (95th percentile)",
-            skip_if_unavailable=True
+            skip_if_unavailable=True,
         )

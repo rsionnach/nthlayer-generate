@@ -74,11 +74,18 @@ def mock_kazoo():
         mock_state.CONNECTED = "CONNECTED"
 
         with patch("nthlayer_generate.dependencies.providers.zookeeper.KAZOO_AVAILABLE", True):
-            with patch("nthlayer_generate.dependencies.providers.zookeeper.KazooClient", mock_client_class):
-                with patch("nthlayer_generate.dependencies.providers.zookeeper.KazooState", mock_state):
-                    with patch("nthlayer_generate.dependencies.providers.zookeeper.NoNodeError", Exception):
+            with patch(
+                "nthlayer_generate.dependencies.providers.zookeeper.KazooClient", mock_client_class
+            ):
+                with patch(
+                    "nthlayer_generate.dependencies.providers.zookeeper.KazooState", mock_state
+                ):
+                    with patch(
+                        "nthlayer_generate.dependencies.providers.zookeeper.NoNodeError", Exception
+                    ):
                         with patch(
-                            "nthlayer_generate.dependencies.providers.zookeeper.ZookeeperError", Exception
+                            "nthlayer_generate.dependencies.providers.zookeeper.ZookeeperError",
+                            Exception,
                         ):
                             yield mock_client
 

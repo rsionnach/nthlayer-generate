@@ -67,7 +67,6 @@ class Settings(BaseSettings):
     slack_default_channel: str | None = None
 
 
-
 @lru_cache
 def get_settings() -> Settings:
     """Get cached settings instance."""

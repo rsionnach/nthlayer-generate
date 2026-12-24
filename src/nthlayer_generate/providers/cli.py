@@ -20,7 +20,9 @@ def _resolve_lock_path(value: str | None) -> Path:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="nthlayer_generate.providers", description="NthLayer provider tooling")
+    parser = argparse.ArgumentParser(
+        prog="nthlayer_generate.providers", description="NthLayer provider tooling"
+    )
     subparsers = parser.add_subparsers(dest="command")
 
     list_parser = subparsers.add_parser("list", help="List available providers")
@@ -29,7 +31,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     info_parser = subparsers.add_parser("info", help="Show provider details")
     info_parser.add_argument("name", help="Provider name")
 
-    install_parser = subparsers.add_parser("install", help="Record provider version in the lockfile")
+    install_parser = subparsers.add_parser(
+        "install", help="Record provider version in the lockfile"
+    )
     install_parser.add_argument("name", help="Provider name")
     install_parser.add_argument("--lockfile", help="Path to provider lockfile", default=None)
 
@@ -70,7 +74,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         lock.set(args.name, spec.version or "unknown")
         save_lock(lock, lock_path)
         action = "Installed" if args.command == "install" else "Updated"
-        print(f"{action} provider '{args.name}' (version: {spec.version or 'unknown'}) in {lock_path}")
+        print(
+            f"{action} provider '{args.name}' (version: {spec.version or 'unknown'}) in {lock_path}"
+        )
         return 0
 
     parser.print_help()

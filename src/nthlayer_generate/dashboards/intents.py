@@ -11,7 +11,7 @@ The intent system enables:
 4. Custom overrides - users can specify their own metric names
 
 Intent Format:
-    "{technology}.{measurement}" 
+    "{technology}.{measurement}"
     e.g., "postgresql.connections", "redis.memory", "http.requests"
 """
 
@@ -22,6 +22,7 @@ from typing import Dict, List, Optional
 
 class MetricType(Enum):
     """Prometheus metric types."""
+
     COUNTER = "counter"
     GAUGE = "gauge"
     HISTOGRAM = "histogram"
@@ -32,7 +33,7 @@ class MetricType(Enum):
 @dataclass
 class MetricIntent:
     """Definition of a metric intent with resolution candidates."""
-    
+
     intent: str  # e.g., "postgresql.connections"
     description: str
     metric_type: MetricType
@@ -40,7 +41,7 @@ class MetricIntent:
     fallback: Optional[str] = None  # Fallback metric if none found
     synthesis: Optional[Dict[str, str]] = None  # Components for derived metric
     unit: str = "short"
-    
+
     def __post_init__(self):
         if self.synthesis is None:
             self.synthesis = {}
@@ -63,9 +64,8 @@ HTTP_INTENTS = {
             # OTel semantic convention
             "http_server_request_count",
         ],
-        unit="reqps"
+        unit="reqps",
     ),
-    
     "http.request_duration": MetricIntent(
         intent="http.request_duration",
         description="HTTP request duration histogram",
@@ -78,9 +78,8 @@ HTTP_INTENTS = {
             # OTel
             "http_server_duration_bucket",
         ],
-        unit="s"
+        unit="s",
     ),
-    
     "http.requests_in_flight": MetricIntent(
         intent="http.requests_in_flight",
         description="Current in-flight requests",
@@ -90,7 +89,7 @@ HTTP_INTENTS = {
             "http_server_requests_in_flight",
             "requests_in_progress",
         ],
-        unit="short"
+        unit="short",
     ),
 }
 
@@ -109,9 +108,8 @@ POSTGRESQL_INTENTS = {
             "postgresql_connections_active",
             "pgbouncer_pools_active",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.max_connections": MetricIntent(
         intent="postgresql.max_connections",
         description="Maximum allowed connections",
@@ -120,9 +118,8 @@ POSTGRESQL_INTENTS = {
             "pg_settings_max_connections",
             "postgres_max_connections",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.active_queries": MetricIntent(
         intent="postgresql.active_queries",
         description="Currently executing queries",
@@ -132,9 +129,8 @@ POSTGRESQL_INTENTS = {
             "postgres_stat_activity_count",
             "postgresql_active_queries",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.cache_hit": MetricIntent(
         intent="postgresql.cache_hit",
         description="Buffer cache hits",
@@ -143,9 +139,8 @@ POSTGRESQL_INTENTS = {
             "pg_stat_database_blks_hit",
             "postgres_blks_hit",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.cache_read": MetricIntent(
         intent="postgresql.cache_read",
         description="Disk blocks read",
@@ -154,9 +149,8 @@ POSTGRESQL_INTENTS = {
             "pg_stat_database_blks_read",
             "postgres_blks_read",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.transactions_committed": MetricIntent(
         intent="postgresql.transactions_committed",
         description="Committed transactions",
@@ -165,9 +159,8 @@ POSTGRESQL_INTENTS = {
             "pg_stat_database_xact_commit",
             "postgres_xact_commit",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.transactions_rolled_back": MetricIntent(
         intent="postgresql.transactions_rolled_back",
         description="Rolled back transactions",
@@ -176,9 +169,8 @@ POSTGRESQL_INTENTS = {
             "pg_stat_database_xact_rollback",
             "postgres_xact_rollback",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.database_size": MetricIntent(
         intent="postgresql.database_size",
         description="Database size in bytes",
@@ -188,9 +180,8 @@ POSTGRESQL_INTENTS = {
             "postgres_database_size_bytes",
             "postgresql_database_size",
         ],
-        unit="bytes"
+        unit="bytes",
     ),
-    
     "postgresql.query_duration": MetricIntent(
         intent="postgresql.query_duration",
         description="Query execution time histogram",
@@ -200,9 +191,8 @@ POSTGRESQL_INTENTS = {
             "postgres_query_duration_seconds_bucket",
             "postgresql_query_duration_bucket",
         ],
-        unit="s"
+        unit="s",
     ),
-    
     "postgresql.deadlocks": MetricIntent(
         intent="postgresql.deadlocks",
         description="Deadlock count",
@@ -211,9 +201,8 @@ POSTGRESQL_INTENTS = {
             "pg_stat_database_deadlocks",
             "postgres_deadlocks_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.replication_lag": MetricIntent(
         intent="postgresql.replication_lag",
         description="Replication lag in seconds",
@@ -223,9 +212,8 @@ POSTGRESQL_INTENTS = {
             "postgres_replication_lag",
             "postgresql_replication_lag_seconds",
         ],
-        unit="s"
+        unit="s",
     ),
-    
     "postgresql.table_bloat": MetricIntent(
         intent="postgresql.table_bloat",
         description="Dead tuples indicating table bloat",
@@ -235,9 +223,8 @@ POSTGRESQL_INTENTS = {
             "postgres_dead_tuples",
             "pg_table_bloat_ratio",  # Less common
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "postgresql.index_scans": MetricIntent(
         intent="postgresql.index_scans",
         description="Index scan count",
@@ -248,7 +235,7 @@ POSTGRESQL_INTENTS = {
         ],
         # Fallback to cache hit ratio if index metrics unavailable
         fallback="postgresql.cache_hit_ratio",
-        unit="short"
+        unit="short",
     ),
 }
 
@@ -266,9 +253,8 @@ REDIS_INTENTS = {
             "redis_used_memory",
             "redis_memory_bytes",
         ],
-        unit="bytes"
+        unit="bytes",
     ),
-    
     "redis.connections": MetricIntent(
         intent="redis.connections",
         description="Connected clients",
@@ -278,9 +264,8 @@ REDIS_INTENTS = {
             "redis_clients_connected",
             "redis_connections",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "redis.keys": MetricIntent(
         intent="redis.keys",
         description="Total keys in database",
@@ -290,9 +275,8 @@ REDIS_INTENTS = {
             "redis_keys_total",
             "redis_keyspace_keys",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "redis.hits": MetricIntent(
         intent="redis.hits",
         description="Cache hits",
@@ -302,9 +286,8 @@ REDIS_INTENTS = {
             "redis_keyspace_hits_total",
             "redis_hits_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "redis.misses": MetricIntent(
         intent="redis.misses",
         description="Cache misses",
@@ -314,9 +297,8 @@ REDIS_INTENTS = {
             "redis_keyspace_misses_total",
             "redis_misses_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "redis.evicted_keys": MetricIntent(
         intent="redis.evicted_keys",
         description="Evicted keys due to memory pressure",
@@ -326,9 +308,8 @@ REDIS_INTENTS = {
             "redis_evicted_keys",
             "redis_keyspace_evicted_keys",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "redis.expired_keys": MetricIntent(
         intent="redis.expired_keys",
         description="Keys expired by TTL",
@@ -338,9 +319,8 @@ REDIS_INTENTS = {
             "redis_expired_keys",
             "redis_keyspace_expired_keys",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "redis.commands": MetricIntent(
         intent="redis.commands",
         description="Commands processed per second",
@@ -349,7 +329,7 @@ REDIS_INTENTS = {
             "redis_commands_processed_total",
             "redis_commands_total",
         ],
-        unit="short"
+        unit="short",
     ),
 }
 
@@ -367,9 +347,8 @@ MONGODB_INTENTS = {
             "mongodb_ss_connections",
             "mongo_connections_current",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "mongodb.operations": MetricIntent(
         intent="mongodb.operations",
         description="Operations per second",
@@ -380,9 +359,8 @@ MONGODB_INTENTS = {
             "mongodb_operations_total",
             "mongo_operations_total",
         ],
-        unit="ops"
+        unit="ops",
     ),
-    
     "mongodb.query_duration": MetricIntent(
         intent="mongodb.query_duration",
         description="Query execution time",
@@ -391,7 +369,7 @@ MONGODB_INTENTS = {
             "mongodb_mongod_op_latencies_latency_bucket",
             "mongodb_query_duration_seconds_bucket",
         ],
-        unit="s"
+        unit="s",
     ),
 }
 
@@ -409,9 +387,8 @@ MYSQL_INTENTS = {
             "mysql_connections",
             "mysqld_exporter_threads_connected",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "mysql.max_connections": MetricIntent(
         intent="mysql.max_connections",
         description="Maximum connections",
@@ -420,9 +397,8 @@ MYSQL_INTENTS = {
             "mysql_global_variables_max_connections",
             "mysql_max_connections",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "mysql.queries": MetricIntent(
         intent="mysql.queries",
         description="Total queries executed",
@@ -431,7 +407,7 @@ MYSQL_INTENTS = {
             "mysql_global_status_queries_total",
             "mysql_queries_total",
         ],
-        unit="short"
+        unit="short",
     ),
 }
 
@@ -449,9 +425,8 @@ KAFKA_INTENTS = {
             "kafka_consumergroup_lag",
             "kafka_consumer_lag",
         ],
-        unit="s"
+        unit="s",
     ),
-    
     "kafka.messages_per_second": MetricIntent(
         intent="kafka.messages_per_second",
         description="Message throughput",
@@ -461,9 +436,8 @@ KAFKA_INTENTS = {
             "kafka_messages_in_total",
             "kafka_consumer_records_per_second",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "kafka.consumer_offset": MetricIntent(
         intent="kafka.consumer_offset",
         description="Consumer offset progress",
@@ -472,9 +446,8 @@ KAFKA_INTENTS = {
             "kafka_consumer_offset_total",
             "kafka_consumergroup_current_offset",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "kafka.partition_count": MetricIntent(
         intent="kafka.partition_count",
         description="Number of partitions",
@@ -483,7 +456,7 @@ KAFKA_INTENTS = {
             "kafka_topic_partitions",
             "kafka_partition_count",
         ],
-        unit="short"
+        unit="short",
     ),
 }
 
@@ -500,9 +473,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_cluster_health_status",
             "es_cluster_health_status",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "elasticsearch.active_shards": MetricIntent(
         intent="elasticsearch.active_shards",
         description="Active shards",
@@ -511,9 +483,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_cluster_health_active_shards",
             "es_cluster_active_shards",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "elasticsearch.relocating_shards": MetricIntent(
         intent="elasticsearch.relocating_shards",
         description="Relocating shards",
@@ -522,9 +493,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_cluster_health_relocating_shards",
             "es_cluster_relocating_shards",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "elasticsearch.search_rate": MetricIntent(
         intent="elasticsearch.search_rate",
         description="Search queries per second",
@@ -533,9 +503,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_indices_search_query_total",
             "es_search_query_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "elasticsearch.search_latency": MetricIntent(
         intent="elasticsearch.search_latency",
         description="Search query latency",
@@ -544,9 +513,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_indices_search_query_time_seconds_bucket",
             "es_search_latency_seconds_bucket",
         ],
-        unit="s"
+        unit="s",
     ),
-    
     "elasticsearch.indexing_rate": MetricIntent(
         intent="elasticsearch.indexing_rate",
         description="Indexing rate",
@@ -555,9 +523,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_indices_indexing_index_total",
             "es_indexing_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "elasticsearch.index_size": MetricIntent(
         intent="elasticsearch.index_size",
         description="Index size in bytes",
@@ -566,9 +533,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_indices_store_size_bytes",
             "es_indices_size_bytes",
         ],
-        unit="bytes"
+        unit="bytes",
     ),
-    
     "elasticsearch.docs_count": MetricIntent(
         intent="elasticsearch.docs_count",
         description="Total document count",
@@ -577,9 +543,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_indices_docs",
             "es_indices_docs_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "elasticsearch.jvm_heap_used": MetricIntent(
         intent="elasticsearch.jvm_heap_used",
         description="JVM heap memory used",
@@ -588,9 +553,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_jvm_memory_used_bytes",
             "es_jvm_heap_used_bytes",
         ],
-        unit="bytes"
+        unit="bytes",
     ),
-    
     "elasticsearch.jvm_heap_max": MetricIntent(
         intent="elasticsearch.jvm_heap_max",
         description="JVM heap memory max",
@@ -599,9 +563,8 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_jvm_memory_max_bytes",
             "es_jvm_heap_max_bytes",
         ],
-        unit="bytes"
+        unit="bytes",
     ),
-    
     "elasticsearch.gc_time": MetricIntent(
         intent="elasticsearch.gc_time",
         description="Garbage collection time",
@@ -610,7 +573,7 @@ ELASTICSEARCH_INTENTS = {
             "elasticsearch_jvm_gc_collection_seconds_sum",
             "es_jvm_gc_seconds_total",
         ],
-        unit="s"
+        unit="s",
     ),
 }
 
@@ -628,9 +591,8 @@ STREAM_INTENTS = {
             "stream_events_total",
             "messages_processed_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "stream.event_duration": MetricIntent(
         intent="stream.event_duration",
         description="Event processing duration",
@@ -641,7 +603,7 @@ STREAM_INTENTS = {
             "message_processing_duration_seconds_bucket",
             "kafka_consumer_processing_duration_bucket",
         ],
-        unit="s"
+        unit="s",
     ),
 }
 
@@ -657,9 +619,8 @@ WORKER_INTENTS = {
             "background_jobs_total",
             "worker_jobs_processed_total",
         ],
-        unit="short"
+        unit="short",
     ),
-    
     "worker.job_duration": MetricIntent(
         intent="worker.job_duration",
         description="Job processing duration",
@@ -670,7 +631,7 @@ WORKER_INTENTS = {
             "task_duration_seconds_bucket",
             "worker_job_duration_seconds_bucket",
         ],
-        unit="s"
+        unit="s",
     ),
 }
 
@@ -706,6 +667,6 @@ def list_technologies() -> List[str]:
     """List all supported technologies."""
     technologies = set()
     for intent in ALL_INTENTS.keys():
-        tech = intent.split('.')[0]
+        tech = intent.split(".")[0]
         technologies.add(tech)
     return sorted(technologies)

@@ -219,9 +219,7 @@ def _load_and_customize_alerts(
                 # Determine for_duration override from alerting config
                 for_override = None
                 if alerting_config and alerting_config.for_duration:
-                    for_override = alerting_config.for_duration.get_for_severity(
-                        alert.severity
-                    )
+                    for_override = alerting_config.for_duration.get_for_severity(alert.severity)
 
                 customized.append(
                     alert.customize_for_service(

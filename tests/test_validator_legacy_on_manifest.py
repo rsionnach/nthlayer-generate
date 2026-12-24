@@ -83,9 +83,7 @@ def test_known_variables_are_substituted_before_checking(tmp_path: Path):
     )
     result = _validate(path)
     assert result.valid
-    assert result.warnings == [
-        "Resource 'SLO/availability': Uses unknown template variables: a, b"
-    ]
+    assert result.warnings == ["Resource 'SLO/availability': Uses unknown template variables: a, b"]
 
 
 def test_duplicate_names_are_sorted(tmp_path: Path):
@@ -196,7 +194,8 @@ def test_nameless_resource_added_by_overlay_is_rejected(tmp_path: Path, name_yam
     )
     (tmp_path / "environments").mkdir()
     (tmp_path / "environments" / "dev.yaml").write_text(
-        "environment: dev\nresources:\n  - kind: SLO\n" + name_yaml
+        "environment: dev\nresources:\n  - kind: SLO\n"
+        + name_yaml
         + "    spec: {objective: 99.0}\n"
     )
     assert _validate(base).valid

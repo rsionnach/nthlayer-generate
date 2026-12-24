@@ -6,6 +6,7 @@ Catches:
   - import-time crash in the entry-point module
   - missing CLI dep that the wheel didn't declare as required
 """
+
 from __future__ import annotations
 
 import shutil
@@ -40,6 +41,5 @@ def test_help_runs_clean(script: str):
         f"stderr:\n{result.stderr}"
     )
     assert result.stdout.strip(), (
-        f"`{script} --help` produced no stdout — "
-        "argparse/click likely didn't render help text"
+        f"`{script} --help` produced no stdout — argparse/click likely didn't render help text"
     )

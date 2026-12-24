@@ -88,8 +88,7 @@ class KubernetesDepProvider(BaseDepProvider):
 
         if not _check_kubernetes_available():
             raise KubernetesDepProviderError(
-                "kubernetes package not installed. "
-                "Install with: pip install nthlayer[kubernetes]"
+                "kubernetes package not installed. Install with: pip install nthlayer[kubernetes]"
             )
 
         from kubernetes import client, config

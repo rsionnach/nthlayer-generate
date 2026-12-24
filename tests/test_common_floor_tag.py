@@ -8,6 +8,7 @@ from ``packaging``'s own PEP 508 parse, an independent reader, never from the
 script. Hostile shapes are PEP 508 forms (extras, markers, spaces, clause
 order, the parenthesised form) that a real declaration may take.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -56,7 +57,9 @@ def test_real_pyproject_matches_packaging():
 def test_cli_prints_the_tag_for_the_real_pyproject():
     result = subprocess.run(
         [sys.executable, str(SCRIPT), str(PYPROJECT)],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == cft.floor_tag(_declared())
@@ -180,7 +183,9 @@ def test_cli_exits_2_with_a_reason(tmp_path, body):
     path.write_text(body)
     result = subprocess.run(
         [sys.executable, str(SCRIPT), str(path)],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 2
     assert result.stdout == ""
@@ -190,7 +195,9 @@ def test_cli_exits_2_with_a_reason(tmp_path, body):
 def test_cli_exits_2_on_a_missing_file(tmp_path):
     result = subprocess.run(
         [sys.executable, str(SCRIPT), str(tmp_path / "absent.toml")],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 2
 
@@ -204,7 +211,8 @@ def _workflow(path: Path) -> dict:
 
 def _common_checkouts(job: dict) -> list[tuple[int, dict]]:
     return [
-        (index, step) for index, step in enumerate(job["steps"])
+        (index, step)
+        for index, step in enumerate(job["steps"])
         if step.get("with", {}).get("repository") == "rsionnach/nthlayer-common"
     ]
 
@@ -215,9 +223,7 @@ def test_ci_checks_out_common_at_the_floor_tag(job_name):
     checkouts = _common_checkouts(job)
     assert len(checkouts) == 1
     index, checkout = checkouts[0]
-    floor_steps = [
-        (i, step) for i, step in enumerate(job["steps"]) if step.get("id") == "floor"
-    ]
+    floor_steps = [(i, step) for i, step in enumerate(job["steps"]) if step.get("id") == "floor"]
     assert len(floor_steps) == 1
     floor_index, floor = floor_steps[0]
     assert floor_index < index

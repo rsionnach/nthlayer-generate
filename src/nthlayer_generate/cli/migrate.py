@@ -102,9 +102,7 @@ def _calibration_to_srm_v1(
     return entry
 
 
-def _feedback_latency_to_srm_v1(
-    bounds: dict[str, Any], lost: list[str]
-) -> dict[str, Any] | None:
+def _feedback_latency_to_srm_v1(bounds: dict[str, Any], lost: list[str]) -> dict[str, Any] | None:
     """The srm/v1 entry for a feedback_latency threshold; pops the bound it carries.
 
     Digits and unit as written: common's lift emits ``f"{int(target)}{unit}"``,
@@ -127,9 +125,7 @@ def _feedback_latency_to_srm_v1(
     return {"target": target, "unit": unit}
 
 
-def _threshold_to_srm_v1(
-    threshold: JudgmentThreshold, lost: list[str]
-) -> dict[str, Any] | None:
+def _threshold_to_srm_v1(threshold: JudgmentThreshold, lost: list[str]) -> dict[str, Any] | None:
     """The srm/v1 ``spec.slos`` entry for *threshold*, or None if it has no srm/v1 form.
 
     Anything srm/v1 cannot express is appended to *lost* as a message naming the

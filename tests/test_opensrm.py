@@ -306,6 +306,7 @@ service:
 
         assert manifest.name == "payment-api"
 
+
 class TestReliabilityManifest:
     """Test the ReliabilityManifest model."""
 
@@ -375,6 +376,7 @@ class TestServiceTypeConstants:
         # the predicate, which knows about the extension branch.
         assert "web" not in VALID_SERVICE_TYPES
         assert is_valid_service_type("x-web")
+
 
 class TestOpenSRMFileParser:
     """Test parsing OpenSRM files from disk."""
@@ -463,6 +465,7 @@ class TestContractValidation:
 
         errors = manifest.validate_contracts()
         assert len(errors) == 0
+
 
 class TestLoaderEdgeCases:
     """Test loader edge cases for better coverage."""
@@ -1554,6 +1557,7 @@ class TestManifestValidation:
                 type="api",
             )
 
+
 class TestManifestMethods:
     """Test ReliabilityManifest methods."""
 
@@ -1654,6 +1658,7 @@ class TestManifestMethods:
         assert data["spec"]["ownership"]["slack"] == "#test-oncall"
         assert data["spec"]["ownership"]["email"] == "test@example.com"
         assert data["spec"]["ownership"]["runbook"] == "https://wiki/runbooks/api"
+
 
 class TestLoaderExtended:
     """Extended tests for loader functionality."""

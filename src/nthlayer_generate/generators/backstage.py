@@ -58,6 +58,7 @@ def _gate_thresholds_for_tier(tier: str) -> dict[str, float | None]:
         "blocking": config.error_budget_blocking_pct,
     }
 
+
 # Score band to letter grade mapping.
 # ScoreBand(str, Enum) means dict.get("excellent") matches ScoreBand.EXCELLENT
 # as a key — no need for duplicate string entries.

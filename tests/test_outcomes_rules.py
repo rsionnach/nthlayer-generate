@@ -156,7 +156,13 @@ def test_the_target_label_is_the_ceiling_on_the_incorrect_rate(tmp_path):
 
 @pytest.mark.parametrize(
     ("declared", "label"),
-    [("0.95", "0.05"), ("0.999", "0.001"), ("1", "0.0"), ("0", "1.0"), ("0.123456789012", "0.876543210988")],
+    [
+        ("0.95", "0.05"),
+        ("0.999", "0.001"),
+        ("1", "0.0"),
+        ("0", "1.0"),
+        ("0.123456789012", "0.876543210988"),
+    ],
 )
 def test_the_ceiling_is_exact_to_twelve_places(tmp_path, declared, label):
     # 0 and 1 are the Ratio range's ends; 0.95 and 0.999 round-trip through

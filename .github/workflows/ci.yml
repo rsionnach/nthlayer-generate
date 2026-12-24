@@ -130,6 +130,11 @@ jobs:
       - name: Run ruff
         run: uv run ruff check src/ tests/
 
+      # The locked ruff's formatter, so `make format` and CI agree and a
+      # touched file's diff holds only its own change (opensrm-uji1).
+      - name: Check formatting
+        run: uv run ruff format --check src/ tests/
+
   security:
     runs-on: ubuntu-latest
     steps:

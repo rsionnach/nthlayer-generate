@@ -175,7 +175,9 @@ class TestDashboardBuilderSDKInit:
         """Initializes with validation when discovery client provided."""
         mock_client = MagicMock()
 
-        with patch("nthlayer_generate.dashboards.validator.DashboardValidator") as mock_validator_class:
+        with patch(
+            "nthlayer_generate.dashboards.validator.DashboardValidator"
+        ) as mock_validator_class:
             builder = DashboardBuilderSDK(
                 service_context=api_context,
                 resources=[slo_resource],
@@ -256,7 +258,9 @@ class TestBuildDashboard:
             "unresolved": 0,
         }
 
-        with patch("nthlayer_generate.dashboards.builder_sdk.create_resolver", return_value=mock_resolver):
+        with patch(
+            "nthlayer_generate.dashboards.builder_sdk.create_resolver", return_value=mock_resolver
+        ):
             builder = DashboardBuilderSDK(
                 service_context=api_context,
                 resources=[slo_resource],
@@ -295,7 +299,9 @@ class TestBuildDashboard:
             "unresolved": 2,
         }
 
-        with patch("nthlayer_generate.dashboards.builder_sdk.create_resolver", return_value=mock_resolver):
+        with patch(
+            "nthlayer_generate.dashboards.builder_sdk.create_resolver", return_value=mock_resolver
+        ):
             builder = DashboardBuilderSDK(
                 service_context=api_context,
                 resources=[slo_resource],
@@ -311,7 +317,9 @@ class TestBuildDashboard:
         mock_client = MagicMock()
         mock_validator = MagicMock()
 
-        with patch("nthlayer_generate.dashboards.validator.DashboardValidator", return_value=mock_validator):
+        with patch(
+            "nthlayer_generate.dashboards.validator.DashboardValidator", return_value=mock_validator
+        ):
             builder = DashboardBuilderSDK(
                 service_context=api_context,
                 resources=[slo_resource],
@@ -981,7 +989,9 @@ class TestValidatePanels:
         mock_client = MagicMock()
         mock_validator = MagicMock()
 
-        with patch("nthlayer_generate.dashboards.validator.DashboardValidator", return_value=mock_validator):
+        with patch(
+            "nthlayer_generate.dashboards.validator.DashboardValidator", return_value=mock_validator
+        ):
             builder = DashboardBuilderSDK(
                 service_context=api_context,
                 resources=[],
@@ -1215,4 +1225,3 @@ class TestOwnQueryLookupDecidesHttpPanels:
         resource = Resource(kind="SLO", name="availability", spec=spec)
         builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
         assert builder._build_health_panels() != []
-

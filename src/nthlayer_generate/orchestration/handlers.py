@@ -406,9 +406,7 @@ def _push_dashboard_to_grafana(dashboard_file: Path, service_name: str) -> None:
     except (OSError, ValueError) as e:
         raise ProviderError(f"--push-grafana: {dashboard_file} could not be read: {e}") from e
 
-    dashboard_json = (
-        dashboard_data.get("dashboard", {}) if isinstance(dashboard_data, dict) else {}
-    )
+    dashboard_json = dashboard_data.get("dashboard", {}) if isinstance(dashboard_data, dict) else {}
 
     if not dashboard_json:
         raise ProviderError(f"--push-grafana: {dashboard_file} has no dashboard to push")

@@ -13,15 +13,15 @@ from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTempla
 
 class ElasticsearchIntentTemplate(IntentBasedTemplate):
     """Elasticsearch monitoring template using intent-based metrics."""
-    
+
     @property
     def name(self) -> str:
         return "elasticsearch"
-    
+
     @property
     def display_name(self) -> str:
         return "Elasticsearch"
-    
+
     def get_panel_specs(self, service_name: str = "$service") -> List[PanelSpec]:
         """Get Elasticsearch panel specifications with intents."""
         return [
@@ -35,7 +35,7 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             self._jvm_heap_spec(service_name),
             self._gc_time_spec(service_name),
         ]
-    
+
     def get_overview_panels(self, service_name: str = "$service") -> List:
         """Get most critical Elasticsearch panels."""
         specs = [
@@ -49,7 +49,7 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             if panel:
                 panels.append(panel)
         return panels
-    
+
     def _cluster_health_spec(self, service: str) -> PanelSpec:
         """Cluster health status panel spec."""
         return PanelSpec(
@@ -58,9 +58,9 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             intent="elasticsearch.cluster_health",
             query_template=f'{{{{metric}}}}{{service="{service}"}}',
             unit="short",
-            description="Elasticsearch cluster health (0=green, 1=yellow, 2=red)"
+            description="Elasticsearch cluster health (0=green, 1=yellow, 2=red)",
         )
-    
+
     def _shards_spec(self, service: str) -> PanelSpec:
         """Active shards panel spec."""
         return PanelSpec(
@@ -71,19 +71,19 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
                     intent="elasticsearch.active_shards",
                     query_template=f'{{{{metric}}}}{{service="{service}"}}',
                     legend="Active",
-                    ref_id="A"
+                    ref_id="A",
                 ),
                 QuerySpec(
                     intent="elasticsearch.relocating_shards",
                     query_template=f'{{{{metric}}}}{{service="{service}"}}',
                     legend="Relocating",
-                    ref_id="B"
+                    ref_id="B",
                 ),
             ],
             unit="short",
-            description="Number of active and relocating shards"
+            description="Number of active and relocating shards",
         )
-    
+
     def _search_rate_spec(self, service: str) -> PanelSpec:
         """Search rate panel spec."""
         return PanelSpec(
@@ -92,9 +92,9 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             intent="elasticsearch.search_rate",
             query_template=f'sum(rate({{{{metric}}}}{{service="{service}"}}[5m]))',
             unit="short",
-            description="Search queries per second"
+            description="Search queries per second",
         )
-    
+
     def _search_latency_spec(self, service: str) -> PanelSpec:
         """Search latency panel spec."""
         return PanelSpec(
@@ -104,9 +104,9 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             query_template=f'histogram_quantile(0.95, sum by (le) (rate({{{{metric}}}}{{service="{service}"}}[5m])))',
             unit="s",
             description="Search query latency (95th percentile)",
-            skip_if_unavailable=True
+            skip_if_unavailable=True,
         )
-    
+
     def _indexing_rate_spec(self, service: str) -> PanelSpec:
         """Indexing rate panel spec."""
         return PanelSpec(
@@ -115,9 +115,9 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             intent="elasticsearch.indexing_rate",
             query_template=f'sum(rate({{{{metric}}}}{{service="{service}"}}[5m]))',
             unit="ops",
-            description="Documents indexed per second"
+            description="Documents indexed per second",
         )
-    
+
     def _index_size_spec(self, service: str) -> PanelSpec:
         """Index size panel spec."""
         return PanelSpec(
@@ -126,9 +126,9 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             intent="elasticsearch.index_size",
             query_template=f'sum({{{{metric}}}}{{service="{service}"}})',
             unit="bytes",
-            description="Total size of all indices"
+            description="Total size of all indices",
         )
-    
+
     def _docs_count_spec(self, service: str) -> PanelSpec:
         """Document count panel spec."""
         return PanelSpec(
@@ -137,9 +137,9 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             intent="elasticsearch.docs_count",
             query_template=f'sum({{{{metric}}}}{{service="{service}"}})',
             unit="short",
-            description="Total number of documents across all indices"
+            description="Total number of documents across all indices",
         )
-    
+
     def _jvm_heap_spec(self, service: str) -> PanelSpec:
         """JVM heap usage panel spec."""
         return PanelSpec(
@@ -151,13 +151,13 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
                     query_template=f'''{{{{metric}}}}{{service="{service}",area="heap"}} / 
 on() elasticsearch_jvm_memory_max_bytes{{service="{service}",area="heap"}} * 100''',
                     legend="Heap %",
-                    ref_id="A"
+                    ref_id="A",
                 ),
             ],
             unit="percent",
-            description="JVM heap memory utilization percentage"
+            description="JVM heap memory utilization percentage",
         )
-    
+
     def _gc_time_spec(self, service: str) -> PanelSpec:
         """Garbage collection time panel spec."""
         return PanelSpec(
@@ -166,5 +166,5 @@ on() elasticsearch_jvm_memory_max_bytes{{service="{service}",area="heap"}} * 100
             intent="elasticsearch.gc_time",
             query_template=f'rate({{{{metric}}}}{{service="{service}"}}[5m])',
             unit="s",
-            description="Garbage collection time per second"
+            description="Garbage collection time per second",
         )

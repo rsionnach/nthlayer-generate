@@ -87,8 +87,7 @@ def topology_export_command(
         error("No providers available")
         console.print()
         console.print(
-            "[muted]Provide Prometheus URL via --prometheus-url"
-            " or NTHLAYER_PROMETHEUS_URL[/muted]"
+            "[muted]Provide Prometheus URL via --prometheus-url or NTHLAYER_PROMETHEUS_URL[/muted]"
         )
         return 2
 

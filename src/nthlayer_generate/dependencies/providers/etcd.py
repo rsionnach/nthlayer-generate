@@ -94,7 +94,7 @@ class EtcdDepProvider(BaseDepProvider):
         """Validate etcd3 is available."""
         if not ETCD3_AVAILABLE:
             raise EtcdDepProviderError(
-                "etcd3 library is required for etcd provider. " "Install with: pip install etcd3"
+                "etcd3 library is required for etcd provider. Install with: pip install etcd3"
             )
 
     @property

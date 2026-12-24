@@ -1,4 +1,5 @@
 """Tests for Mimir Ruler API provider (BaseHTTPClient-based)."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -74,16 +75,12 @@ class TestMimirRulerProvider:
         assert "Authorization" not in headers
 
     def test_headers_with_tenant(self) -> None:
-        provider = MimirRulerProvider(
-            ruler_url="https://mimir:8080", tenant_id="my-tenant"
-        )
+        provider = MimirRulerProvider(ruler_url="https://mimir:8080", tenant_id="my-tenant")
         headers = provider._headers()
         assert headers["X-Scope-OrgID"] == "my-tenant"
 
     def test_headers_with_api_key(self) -> None:
-        provider = MimirRulerProvider(
-            ruler_url="https://mimir:8080", api_key="secret-key"
-        )
+        provider = MimirRulerProvider(ruler_url="https://mimir:8080", api_key="secret-key")
         headers = provider._headers()
         assert headers["Authorization"] == "Bearer secret-key"
 
@@ -194,7 +191,9 @@ class TestHealthCheck:
     async def test_health_check_unhealthy(self) -> None:
         provider = MimirRulerProvider(ruler_url="https://mimir:8080")
         with patch.object(
-            provider, "list_rules", new_callable=AsyncMock,
+            provider,
+            "list_rules",
+            new_callable=AsyncMock,
             side_effect=MimirRulerError("down"),
         ):
             result = await provider.health_check()
@@ -204,12 +203,15 @@ class TestHealthCheck:
 class TestBackwardCompat:
     def test_import_from_providers(self) -> None:
         from nthlayer_generate.providers.mimir import MimirRulerProvider as P
+
         assert P is MimirRulerProvider
 
     def test_import_from_common_providers(self) -> None:
         from nthlayer_common.providers.mimir import MimirRulerProvider as P
+
         assert P is MimirRulerProvider
 
     def test_import_from_common_clients(self) -> None:
         from nthlayer_common.clients.mimir import MimirRulerProvider as P
+
         assert P is MimirRulerProvider

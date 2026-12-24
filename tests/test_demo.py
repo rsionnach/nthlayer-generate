@@ -232,7 +232,9 @@ class TestDemoReconcileTeam:
     @pytest.mark.asyncio
     async def test_successful_reconciliation(self, tmp_path, monkeypatch, capsys):
         """Successfully runs team reconciliation demo."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 teams:
   - id: platform
     name: Platform Team
@@ -243,7 +245,8 @@ teams:
         role: manager
       - email: bob@example.com
         role: responder
-""")
+""",
+        )
 
         await demo_reconcile_team("platform")
 
@@ -269,7 +272,9 @@ class TestDemoReconcileService:
     @pytest.mark.asyncio
     async def test_successful_reconciliation(self, tmp_path, monkeypatch, capsys):
         """Successfully runs service reconciliation demo."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 services:
   - id: search-api
     name: Search API
@@ -288,7 +293,8 @@ alert_templates:
   tier_1:
     - name: HighLatency
       query: latency > 500
-""")
+""",
+        )
 
         await demo_reconcile_service("search-api")
 
@@ -302,7 +308,9 @@ class TestListServices:
 
     def test_lists_services(self, tmp_path, monkeypatch, capsys):
         """Lists available demo services."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 services:
   - id: service-a
     name: Service A
@@ -314,7 +322,8 @@ services:
     tier: 2
     team: team-b
     description: Second service
-""")
+""",
+        )
 
         list_services()
 
@@ -329,7 +338,9 @@ class TestListTeams:
 
     def test_lists_teams(self, tmp_path, monkeypatch, capsys):
         """Lists available demo teams."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 teams:
   - id: team-a
     name: Team A
@@ -338,7 +349,8 @@ teams:
     members:
       - email: a@example.com
       - email: b@example.com
-""")
+""",
+        )
 
         list_teams()
 
@@ -695,14 +707,17 @@ class TestMain:
 
     def test_list_services_command(self, tmp_path, monkeypatch, capsys):
         """list-services command runs successfully."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 services:
   - id: test-svc
     name: Test
     tier: 1
     team: test
     description: Test service
-""")
+""",
+        )
 
         main(["list-services"])
 
@@ -711,14 +726,17 @@ services:
 
     def test_list_teams_command(self, tmp_path, monkeypatch, capsys):
         """list-teams command runs successfully."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 teams:
   - id: test-team
     name: Test Team
     slack_channel: '#test'
     pagerduty_schedule: test-oncall
     members: []
-""")
+""",
+        )
 
         main(["list-teams"])
 
@@ -961,7 +979,9 @@ teams:
 
     def test_reconcile_team_command(self, tmp_path, monkeypatch, capsys):
         """reconcile-team command runs async demo."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 teams:
   - id: platform
     name: Platform Team
@@ -970,7 +990,8 @@ teams:
     members:
       - email: alice@example.com
       - email: bob@example.com
-""")
+""",
+        )
 
         main(["reconcile-team", "platform"])
 
@@ -979,7 +1000,9 @@ teams:
 
     def test_reconcile_service_command(self, tmp_path, monkeypatch, capsys):
         """reconcile-service command runs async demo."""
-        _use_demo_data(monkeypatch, """
+        _use_demo_data(
+            monkeypatch,
+            """
 services:
   - id: search-api
     name: Search API
@@ -996,7 +1019,8 @@ teams:
       - email: bob@example.com
 alert_templates:
   tier_1: []
-""")
+""",
+        )
 
         main(["reconcile-service", "search-api"])
 

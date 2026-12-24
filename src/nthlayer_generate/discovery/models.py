@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class MetricType(str, Enum):
     """Prometheus metric types."""
+
     COUNTER = "counter"
     GAUGE = "gauge"
     HISTOGRAM = "histogram"
@@ -19,6 +20,7 @@ class MetricType(str, Enum):
 
 class TechnologyGroup(str, Enum):
     """Technology classification for metrics."""
+
     POSTGRESQL = "postgresql"
     REDIS = "redis"
     MONGODB = "mongodb"
@@ -38,7 +40,9 @@ class DiscoveredMetric(BaseModel):
 
     name: str = Field(..., description="Metric name")
     type: MetricType = Field(MetricType.UNKNOWN, description="Metric type")
-    technology: TechnologyGroup = Field(TechnologyGroup.UNKNOWN, description="Technology classification")
+    technology: TechnologyGroup = Field(
+        TechnologyGroup.UNKNOWN, description="Technology classification"
+    )
     help_text: Optional[str] = Field(None, description="Metric help text from Prometheus")
     labels: Dict[str, List[str]] = Field(default_factory=dict, description="Available label values")
 

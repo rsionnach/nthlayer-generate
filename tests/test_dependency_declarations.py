@@ -18,6 +18,7 @@ turns every parametrised assertion below into `1 skipped, exit 0` — the same
 class of bug this file exists to catch, one coordinate over.
 test_at_least_one_sibling_is_guarded is the non-vacuity floor.
 """
+
 from __future__ import annotations
 
 import tomllib
@@ -45,6 +46,7 @@ FRONT_DOOR = "nthlayer"
 
 def _is_sibling(canonical_name: str) -> bool:
     return canonical_name == FRONT_DOOR or canonical_name.startswith(SIBLING_PREFIX)
+
 
 # Operators that bound a range from above. "~=" is here on measurement, not on
 # reasoning: packaging exposes a compatible-release specifier as the single
@@ -79,9 +81,7 @@ def _siblings() -> dict[str, Requirement]:
     would otherwise read as a different, undeclared package.
     """
     return {
-        canonicalize_name(r.name): r
-        for r in _declared()
-        if _is_sibling(canonicalize_name(r.name))
+        canonicalize_name(r.name): r for r in _declared() if _is_sibling(canonicalize_name(r.name))
     }
 
 
@@ -261,8 +261,7 @@ def test_declared_ceiling_is_exactly_the_next_major(name):
 
     ceilings = [s.version for s in specifier if s.operator == "<"]
     assert len(ceilings) == 1, (
-        f"'{name}{specifier}' declares {len(ceilings)} '<' bounds; this guard "
-        f"reads exactly one"
+        f"'{name}{specifier}' declares {len(ceilings)} '<' bounds; this guard reads exactly one"
     )
     expected = Version(f"{installed.major + 1}.0.0")
     assert Version(ceilings[0]) == expected, (

@@ -13,15 +13,15 @@ from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTempla
 
 class KafkaIntentTemplate(IntentBasedTemplate):
     """Kafka monitoring template using intent-based metrics."""
-    
+
     @property
     def name(self) -> str:
         return "kafka"
-    
+
     @property
     def display_name(self) -> str:
         return "Apache Kafka"
-    
+
     def get_panel_specs(self, service_name: str = "$service") -> List[PanelSpec]:
         """Get Kafka panel specifications with intents."""
         return [
@@ -29,7 +29,7 @@ class KafkaIntentTemplate(IntentBasedTemplate):
             self._throughput_spec(service_name),
             self._offset_progress_spec(service_name),
         ]
-    
+
     def get_overview_panels(self, service_name: str = "$service") -> List:
         """Get most critical Kafka panels."""
         specs = self.get_panel_specs(service_name)
@@ -39,7 +39,7 @@ class KafkaIntentTemplate(IntentBasedTemplate):
             if panel:
                 panels.append(panel)
         return panels
-    
+
     def _consumer_lag_spec(self, service: str) -> PanelSpec:
         """Kafka consumer lag panel spec."""
         return PanelSpec(
@@ -48,9 +48,9 @@ class KafkaIntentTemplate(IntentBasedTemplate):
             intent="kafka.consumer_lag",
             query_template=f'{{{{metric}}}}{{service="{service}"}}',
             unit="s",
-            description="Consumer lag in seconds behind latest messages"
+            description="Consumer lag in seconds behind latest messages",
         )
-    
+
     def _throughput_spec(self, service: str) -> PanelSpec:
         """Kafka throughput panel spec."""
         return PanelSpec(
@@ -59,9 +59,9 @@ class KafkaIntentTemplate(IntentBasedTemplate):
             intent="kafka.messages_per_second",
             query_template=f'rate({{{{metric}}}}{{service="{service}"}}[5m])',
             unit="short",
-            description="Records consumed/produced per second"
+            description="Records consumed/produced per second",
         )
-    
+
     def _offset_progress_spec(self, service: str) -> PanelSpec:
         """Kafka offset progress panel spec."""
         return PanelSpec(
@@ -70,5 +70,5 @@ class KafkaIntentTemplate(IntentBasedTemplate):
             intent="kafka.consumer_offset",
             query_template=f'rate({{{{metric}}}}{{service="{service}"}}[5m])',
             unit="short",
-            description="Message offset progression per partition"
+            description="Message offset progression per partition",
         )

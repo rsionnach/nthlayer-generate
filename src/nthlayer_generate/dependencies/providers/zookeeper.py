@@ -85,8 +85,7 @@ class ZookeeperDepProvider(BaseDepProvider):
         """Validate kazoo is available."""
         if not KAZOO_AVAILABLE:
             raise ZookeeperDepProviderError(
-                "kazoo library is required for Zookeeper provider. "
-                "Install with: pip install kazoo"
+                "kazoo library is required for Zookeeper provider. Install with: pip install kazoo"
             )
 
     @property

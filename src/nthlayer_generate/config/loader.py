@@ -419,9 +419,7 @@ def _replace_file(path: Path, text: str) -> None:
         os.umask(umask)
         mode = 0o666 & ~umask
     try:
-        fd, tmp_name = tempfile.mkstemp(
-            dir=target.parent, prefix=f".{target.name}.", suffix=".tmp"
-        )
+        fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
     except OSError as e:
         raise type(e)(e.errno, f"{e.strerror} (writing beside it)", str(path)) from e
     try:

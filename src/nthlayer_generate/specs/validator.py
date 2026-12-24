@@ -141,9 +141,7 @@ def _is_non_numeric(value: Any) -> bool:
     return value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)))
 
 
-def _non_numeric_availability_error(
-    manifest: Any, registry: ContractRegistry | None
-) -> str | None:
+def _non_numeric_availability_error(manifest: Any, registry: ContractRegistry | None) -> str | None:
     """The error for a contract check that hit a non-numeric availability.
 
     Names the service, contract and value: the manifest's own contracts first,

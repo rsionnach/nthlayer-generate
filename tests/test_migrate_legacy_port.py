@@ -264,7 +264,7 @@ def test_migrated_ai_gate_judgment_slos_load_as_thresholds(tmp_path: Path) -> No
             "spec": {
                 "objective": objective,
                 "window": "30d",
-                "indicator": {"type": name, "query": f"{name}{{service=\"${{service}}\"}}"},
+                "indicator": {"type": name, "query": f'{name}{{service="${{service}}"}}'},
             },
         }
         for name, objective in (("calibration", 0.05), ("feedback_latency", 3600))
@@ -320,7 +320,9 @@ def test_migrated_thresholds_round_trip_with_equal_bounds_and_window(
     assert calibration.measurement.window == calibration_window
     lost: list[str] = []
     out = tmp_path / "gate.reliability.yaml"
-    out.write_text(yaml.safe_dump(_legacy_to_srm_v1(legacy, lost), sort_keys=False), encoding="utf-8")
+    out.write_text(
+        yaml.safe_dump(_legacy_to_srm_v1(legacy, lost), sort_keys=False), encoding="utf-8"
+    )
 
     migrated = load_manifest(out)
 
@@ -374,16 +376,23 @@ def test_feedback_latency_round_trips_in_its_own_unit(
     so ``90m`` is written as target 90 unit m, not re-spelled as 5400s."""
     src = _legacy_gate_with(
         tmp_path,
-        [{"kind": "SLO", "name": "feedback_latency",
-          "spec": {"objective": target, "unit": unit, "window": "30d"}}],
+        [
+            {
+                "kind": "SLO",
+                "name": "feedback_latency",
+                "spec": {"objective": target, "unit": unit, "window": "30d"},
+            }
+        ],
     )
     legacy = load_manifest(src, suppress_deprecation_warning=True)
-    assert [t.bounds for t in legacy.judgment_thresholds] == [
-        {"maximum_p50": f"{target}{unit}"}
-    ], "fixture no longer yields the threshold"
+    assert [t.bounds for t in legacy.judgment_thresholds] == [{"maximum_p50": f"{target}{unit}"}], (
+        "fixture no longer yields the threshold"
+    )
     lost: list[str] = []
     out = tmp_path / "gate.reliability.yaml"
-    out.write_text(yaml.safe_dump(_legacy_to_srm_v1(legacy, lost), sort_keys=False), encoding="utf-8")
+    out.write_text(
+        yaml.safe_dump(_legacy_to_srm_v1(legacy, lost), sort_keys=False), encoding="utf-8"
+    )
 
     migrated = load_manifest(out)
 
@@ -403,8 +412,11 @@ def test_slo_name_srm_v1_rejects_is_reported_and_omitted(tmp_path: Path, name: s
         tmp_path,
         [
             {"kind": "SLO", "name": name, "spec": {"objective": 0.02, "window": "14d"}},
-            {"kind": "SLO", "name": "feedback_latency",
-             "spec": {"objective": 3600, "window": "30d"}},
+            {
+                "kind": "SLO",
+                "name": "feedback_latency",
+                "spec": {"objective": 3600, "window": "30d"},
+            },
         ],
     )
     legacy = load_manifest(src, suppress_deprecation_warning=True)
@@ -449,9 +461,18 @@ def test_threshold_description_and_labels_are_reported(
     objective = 0.05 if name == "calibration" else 3600
     src = _legacy_gate_with(
         tmp_path,
-        [{"kind": "SLO", "name": name,
-          "spec": {"objective": objective, "window": "30d",
-                   "description": "judgment quality", "labels": {"team": "payments"}}}],
+        [
+            {
+                "kind": "SLO",
+                "name": name,
+                "spec": {
+                    "objective": objective,
+                    "window": "30d",
+                    "description": "judgment quality",
+                    "labels": {"team": "payments"},
+                },
+            }
+        ],
     )
     messages: list[str] = []
     monkeypatch.setattr(migrate, "warning", messages.append)
@@ -518,15 +539,24 @@ def _auth_api_with(tmp_path: Path, edit: Any) -> Any:
 # _infer_legacy_slo_type), and keeps an indicator.type as written.
 _NON_LATENCY_BOUNDS = [
     pytest.param(
-        {"kind": "SLO", "name": "errors-p99",
-         "spec": {"objective": 99, "window": "30d", "threshold_ms": 300}},
+        {
+            "kind": "SLO",
+            "name": "errors-p99",
+            "spec": {"objective": 99, "window": "30d", "threshold_ms": 300},
+        },
         "error_rate",
         id="typed-by-name",
     ),
     pytest.param(
-        {"kind": "SLO", "name": "p99",
-         "spec": {"objective": 99, "window": "30d",
-                  "indicator": {"type": "Latency", "threshold_ms": 300}}},
+        {
+            "kind": "SLO",
+            "name": "p99",
+            "spec": {
+                "objective": 99,
+                "window": "30d",
+                "indicator": {"type": "Latency", "threshold_ms": 300},
+            },
+        },
         "Latency",
         id="type-as-written",
     ),

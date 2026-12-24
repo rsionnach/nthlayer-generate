@@ -1,7 +1,6 @@
 """Tests for Hybrid Dashboard Builder (SDK-based with intent resolution)."""
 
 
-
 class TestDashboardBuilderSDK:
     """Tests for DashboardBuilderSDK hybrid model."""
 
@@ -10,20 +9,13 @@ class TestDashboardBuilderSDK:
         from nthlayer_generate.dashboards.builder_sdk import DashboardBuilderSDK
         from nthlayer_generate.specs.models import Resource, ServiceContext
 
-        context = ServiceContext(
-            name="test-api",
-            team="platform",
-            tier="critical",
-            type="api"
-        )
+        context = ServiceContext(name="test-api", team="platform", tier="critical", type="api")
         resources = [
             Resource(kind="SLO", name="availability", spec={"objective": 99.9}),
         ]
 
         builder = DashboardBuilderSDK(
-            service_context=context,
-            resources=resources,
-            use_intent_templates=True
+            service_context=context, resources=resources, use_intent_templates=True
         )
         result = builder.build()
         dashboard = result.get("dashboard", result)
@@ -86,12 +78,12 @@ class TestStatusLabelConsistency:
 
         template = WorkerIntentTemplate()
         specs = template.get_panel_specs("$service")
-        
+
         error_spec = next((s for s in specs if "Error" in s.title), None)
         assert error_spec is not None
-        
+
         # Check query template uses status="failed"
-        if hasattr(error_spec, 'queries') and error_spec.queries:
+        if hasattr(error_spec, "queries") and error_spec.queries:
             query = error_spec.queries[0].query_template
             assert 'status="failed"' in query
 
@@ -101,12 +93,12 @@ class TestStatusLabelConsistency:
 
         template = StreamIntentTemplate()
         specs = template.get_panel_specs("$service")
-        
+
         error_spec = next((s for s in specs if "Error" in s.title), None)
         assert error_spec is not None
-        
+
         # Check query template uses status="error"
-        if hasattr(error_spec, 'queries') and error_spec.queries:
+        if hasattr(error_spec, "queries") and error_spec.queries:
             query = error_spec.queries[0].query_template
             assert 'status="error"' in query
 
@@ -122,8 +114,8 @@ class TestLabelConsistency:
 
         template = ElasticsearchIntentTemplate()
         specs = template.get_panel_specs("$service")
-        
+
         for spec in specs:
-            if hasattr(spec, 'query_template') and spec.query_template:
+            if hasattr(spec, "query_template") and spec.query_template:
                 assert 'cluster="$service"' not in spec.query_template
                 # Should use service="$service" or service="{service}"

@@ -42,9 +42,11 @@ def test_validate_slo_checks_each_slos_indicator_query():
     spec.indicator.query; latency-p99 has none, so it is checked against its canned series. The
     legacy read gave "" for all."""
     seen: dict[str, str] = {}
+    matchers: dict[str, str] = {}
 
-    async def record(slo_name, query, prometheus_url=None):
+    async def record(slo_name, query, prometheus_url=None, matcher=""):
         seen[slo_name] = query
+        matchers[slo_name] = matcher
         return SLOValidationResult(slo_name=slo_name, query=query, metrics=[])
 
     with patch("nthlayer_generate.cli.validate_slo.validate_slo_metrics", side_effect=record):
@@ -59,8 +61,13 @@ def test_validate_slo_checks_each_slos_indicator_query():
         "payment-api-latency-p95",
         "payment-api-latency-p99",
     }
-    # No query of its own: the canned series generate's rules count
-    # (opensrm-ay7d).
+    # No query of its own: the canned series generate's rules count, asked
+    # for this service (opensrm-ay7d); an own query is asked as written.
+    assert matchers == {
+        "payment-api-availability": "",
+        "payment-api-latency-p95": "",
+        "payment-api-latency-p99": '{service="payment-api"}',
+    }
     assert extract_metric_names(seen["payment-api-latency-p99"]) == {
         "http_request_duration_seconds_bucket",
         "http_request_duration_seconds_count",

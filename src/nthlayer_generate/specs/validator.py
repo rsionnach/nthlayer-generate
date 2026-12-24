@@ -185,14 +185,37 @@ def v2_schema_errors(document: dict[str, Any]) -> list[str]:
     common never validates schemas itself (its pyproject says so), so this is
     the one place a v2 file meets the spec's own schema (opensrm-t1hm).
     """
-    found = sorted(
-        _v2_schema_validator().iter_errors(document),
-        key=lambda e: [str(part) for part in e.absolute_path],
+    found = sorted(_v2_schema_validator().iter_errors(document), key=_document_order)
+    return [_describe(e) for e in found]
+
+
+def _document_order(error: Any) -> list[tuple[int, int | str]]:
+    """A schema error's path as a sort key: list indexes in number order, before keys."""
+    return [(0, p) if isinstance(p, int) else (1, str(p)) for p in error.absolute_path]
+
+
+def _path(parts: Any) -> str:
+    return "/".join(str(p) for p in parts)
+
+
+def _describe(error: Any) -> str:
+    """One schema error as ``Schema: <path>: <message>``.
+
+    A ``oneOf``/``anyOf`` error says only that the value matched no branch,
+    and prints the whole value; it names each branch's reason instead, since
+    no one branch is the author's intent (an inline SLO missing
+    ``apiVersion`` also fails the ``$ref`` branch).
+    """
+    where = _path(error.absolute_path) or "(document)"
+    if not error.context:
+        return f"Schema: {where}: {error.message}"
+    reasons = sorted(
+        {
+            f"{_path(c.relative_path)}: {c.message}" if c.relative_path else c.message
+            for c in error.context
+        }
     )
-    return [
-        f"Schema: {'/'.join(str(p) for p in e.absolute_path) or '(document)'}: {e.message}"
-        for e in found
-    ]
+    return f"Schema: {where}: matches no allowed form: {'; '.join(reasons)}"
 
 
 def validate_service_file(

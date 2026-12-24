@@ -84,3 +84,37 @@ def test_the_schema_refuses_before_common_loads(name: str, monkeypatch: pytest.M
     assert reached == []
     assert result.errors == validator.v2_schema_errors(_first_document(SPEC_V2 / name))
     assert result.errors
+
+
+def test_schema_errors_come_in_document_order() -> None:
+    """List indexes sort as numbers: contract 10 comes after contract 9."""
+    doc = _first_document(SPEC_V2 / "tests" / "invalid" / "n8-bare-int-throughput.yaml")
+    assert isinstance(doc, dict)
+    (bad,) = doc["spec"]["contracts"]
+    doc["spec"]["contracts"] = [bad] * 11
+
+    errors = validator.v2_schema_errors(doc)
+
+    expected = [
+        validator.v2_schema_errors({**doc, "spec": {**doc["spec"], "contracts": [bad]}})[0].replace(
+            "contracts/0/", f"contracts/{i}/"
+        )
+        for i in range(11)
+    ]
+    assert errors == expected
+
+
+def test_a_value_that_matches_no_allowed_form_names_each_reason() -> None:
+    """n110: an inline SLO with no apiVersion fails both SLO forms; the error
+    names each form's reason, not just the whole value."""
+    import jsonschema
+
+    doc = _first_document(SPEC_V2 / "tests" / "invalid" / "n110-inline-slo-missing-apiversion.yaml")
+    (raw,) = validator._v2_schema_validator().iter_errors(doc)
+    assert raw.context
+    (error,) = validator.v2_schema_errors(doc)  # type: ignore[arg-type]
+
+    reasons = {c.message for c in raw.context}
+    assert all(reason in error for reason in reasons)
+    assert jsonschema.exceptions.best_match(raw.context).message in error
+    assert str(raw.instance) not in error

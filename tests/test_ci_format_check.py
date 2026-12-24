@@ -16,9 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 
 
-def _lint_runs() -> list[list[str]]:
+def _lint_steps() -> list[dict]:
     workflow = yaml.safe_load(CI.read_text(encoding="utf-8"))
-    return [shlex.split(s["run"]) for s in workflow["jobs"]["lint"]["steps"] if "run" in s]
+    return workflow["jobs"]["lint"]["steps"]
+
+
+def _lint_runs() -> list[list[str]]:
+    return [shlex.split(s["run"]) for s in _lint_steps() if "run" in s]
 
 
 def test_the_lint_job_checks_formatting_of_what_it_lints() -> None:
@@ -34,3 +38,17 @@ def test_the_format_check_runs_with_the_synced_dev_tools() -> None:
     sync = runs.index(["uv", "sync", "--extra", "dev"])
     check = runs.index(["uv", "run", "ruff", "format", "--check", "src/", "tests/"])
     assert sync < check
+
+
+def test_a_format_failure_fails_the_job() -> None:
+    """Neither the step nor its job may swallow the check's exit, and the
+    step runs on every push (no ``if:``)."""
+    workflow = yaml.safe_load(CI.read_text(encoding="utf-8"))
+    assert not workflow["jobs"]["lint"].get("continue-on-error", False)
+    (step,) = [
+        s
+        for s in _lint_steps()
+        if "run" in s and shlex.split(s["run"])[:4] == ["uv", "run", "ruff", "format"]
+    ]
+    assert not step.get("continue-on-error", False)
+    assert "if" not in step

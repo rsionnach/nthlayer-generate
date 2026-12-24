@@ -22,6 +22,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # [tool.uv.sources] points at ../nthlayer-common, so the sync needs it
+      # beside this repo, at the tag the floor declares, as in ci.yml
+      # [opensrm-nzs2.6, opensrm-c466]. Assigned first, so a refused floor
+      # fails the step under bash -e.
+      - name: Read the nthlayer-common floor
+        id: floor
+        run: |
+          ref="$(python3 scripts/common_floor_tag.py pyproject.toml)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout nthlayer-common (sibling, at the floor tag)
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/nthlayer-common
+          path: nthlayer-common
+          ref: ${{ steps.floor.outputs.ref }}
+
+      - name: Place nthlayer-common beside this repo
+        run: mv nthlayer-common ../nthlayer-common
+
       - name: Install uv
         uses: astral-sh/setup-uv@v7
 

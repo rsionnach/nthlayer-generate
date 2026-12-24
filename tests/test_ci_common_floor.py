@@ -114,3 +114,31 @@ def test_the_floor_guard_still_exists_under_the_id_the_canary_deselects() -> Non
     path, name = FLOOR_GUARD.split("::")
     tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
     assert name in {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+
+
+# Every job in every workflow but the canary (which tests main) that syncs:
+# a sync with sources on and no ../nthlayer-common fails (opensrm-c466 found
+# deployment-gate.yml doing exactly that).
+_SYNCING_JOBS = sorted(
+    (path.name, name)
+    for path in (ROOT / ".github" / "workflows").glob("*.yml")
+    if path != CANARY
+    for name, job in _workflow(path)["jobs"].items()
+    if any("uv sync" in _runs(s) for s in job.get("steps", []))
+)
+assert ("deployment-gate.yml", "gate") in _SYNCING_JOBS, _SYNCING_JOBS
+
+
+@pytest.mark.parametrize(("workflow", "job_name"), _SYNCING_JOBS)
+def test_every_syncing_job_in_every_workflow_has_common_at_the_floor(
+    workflow: str, job_name: str
+) -> None:
+    steps = _workflow(ROOT / ".github" / "workflows" / workflow)["jobs"][job_name]["steps"]
+    floor = next(i for i, s in enumerate(steps) if s.get("id") == "floor")
+    (checkout,) = [i for i, s in enumerate(steps) if s.get("with", {}).get("repository") == COMMON]
+    path = steps[checkout]["with"]["path"]
+    place = next(i for i, s in enumerate(steps) if f"mv {path} ../nthlayer-common" in _runs(s))
+    sync = next(i for i, s in enumerate(steps) if "uv sync" in _runs(s))
+    assert 'ref="$(python3 scripts/common_floor_tag.py' in _runs(steps[floor])
+    assert steps[checkout]["with"]["ref"] == "${{ steps.floor.outputs.ref }}"
+    assert floor < checkout < place < sync

@@ -101,9 +101,7 @@ JUDGMENT_RATIO_RECORDS: dict[str, str] = {
 # calibration and feedback-latency names from THRESHOLD_SERIES.
 # Recording-rule OUTPUT names (``ai_gate:...``, ``service:ai_gate_...``) are
 # unchanged (opensrm-fyxh).
-CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"][
-    "maximum_expected_calibration_error"
-].metric
+CALIBRATION_ECE_SERIES = THRESHOLD_SERIES["calibration"]["maximum_expected_calibration_error"].metric
 CALIBRATION_BRIER_SERIES = THRESHOLD_SERIES["calibration"]["maximum_brier_score"].metric
 FEEDBACK_LATENCY_SERIES = THRESHOLD_SERIES["feedback_latency"]["maximum_p50"].metric
 # high_confidence_failure still reads the pre-A1 counter with its
@@ -672,7 +670,9 @@ class ManifestRecordingRuleBuilder:
         judgment type is how the rules were already named.
         """
         try:
-            reversed_expr, decisions_expr = judgment_ratio_terms("reversal_rate", service, window)
+            reversed_expr, decisions_expr = judgment_ratio_terms(
+                "reversal_rate", service, window
+            )
         except ValueError as exc:
             logger.warning(
                 "judgment SLO has no rules",

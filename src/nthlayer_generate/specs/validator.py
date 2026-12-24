@@ -141,7 +141,9 @@ def _is_non_numeric(value: Any) -> bool:
     return value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)))
 
 
-def _non_numeric_availability_error(manifest: Any, registry: ContractRegistry | None) -> str | None:
+def _non_numeric_availability_error(
+    manifest: Any, registry: ContractRegistry | None
+) -> str | None:
     """The error for a contract check that hit a non-numeric availability.
 
     Names the service, contract and value: the manifest's own contracts first,
@@ -230,6 +232,10 @@ def validate_service_file(
     Validate service YAML file.
 
     Checks:
+    0. (v2, before the load) The file matches the spec's JSON schema, bundled
+       from opensrm spec/v2/schema.json (opensrm-t1hm). That schema does not
+       close ``spec`` to unknown keys (AUTHORING 6.6), so a misspelled key
+       still passes until the spec does (opensrm-vquh).
     1. File loads through nthlayer-common (which rejects an invalid tier or
        type, so the first such error is the only one reported)
     2. Filename matches service name (optional)
@@ -238,10 +244,6 @@ def validate_service_file(
     5. (legacy files) Resource kinds are valid
     6. (legacy files) Resource specs use only known ${var}s (warning)
     7. (srm/v1, v2) Contracts, and the registry's expectations if given
-    9. (v2, checked first, before the load) The file matches the spec's JSON schema, bundled
-       from opensrm spec/v2/schema.json (opensrm-t1hm). That schema does not
-       close ``spec`` to unknown keys (AUTHORING 6.6), so a misspelled key
-       still passes until the spec does (opensrm-vquh).
     8. A template, if set, is noted (warning)
 
     Args:

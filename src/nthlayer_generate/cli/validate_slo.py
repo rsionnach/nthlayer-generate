@@ -150,8 +150,10 @@ class SLOValidationResult:
     missing_metrics: list[str] = field(default_factory=list)
     all_found: bool = True
     error: str | None = None
-    # "own": the SLO's query; "canned": the series generate's recording rules
-    # count for its kind, when it has none (opensrm-ay7d); None: nothing checked.
+    # Where the query came from, whether or not it could be checked: "own",
+    # the SLO's query; "canned", the series generate's recording rules count
+    # for its kind, when it has none (opensrm-ay7d); None, the SLO has no
+    # query at all ("No query to check").
     source: str | None = None
 
     def to_dict(self) -> dict:

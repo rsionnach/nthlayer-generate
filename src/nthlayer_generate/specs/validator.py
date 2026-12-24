@@ -10,9 +10,12 @@ model. Legacy files also get resource-level checks on the loaded raw data
 from __future__ import annotations
 
 import copy
+import json
 import re
 import warnings as stdlib_warnings
 from dataclasses import dataclass, field
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -138,9 +141,7 @@ def _is_non_numeric(value: Any) -> bool:
     return value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)))
 
 
-def _non_numeric_availability_error(
-    manifest: Any, registry: ContractRegistry | None
-) -> str | None:
+def _non_numeric_availability_error(manifest: Any, registry: ContractRegistry | None) -> str | None:
     """The error for a contract check that hit a non-numeric availability.
 
     Names the service, contract and value: the manifest's own contracts first,
@@ -163,6 +164,37 @@ def _non_numeric_availability_error(
     return None
 
 
+@cache
+def _v2_schema_validator() -> Any:
+    """The opensrm v2 schema's validator; jsonschema loads only when one is needed."""
+    import jsonschema
+
+    text = (
+        files("nthlayer_generate")
+        .joinpath("schemas/opensrm-v2.schema.json")
+        .read_text(encoding="utf-8")
+    )
+    schema = json.loads(text)
+    jsonschema.Draft7Validator.check_schema(schema)
+    return jsonschema.Draft7Validator(schema)
+
+
+def v2_schema_errors(document: dict[str, Any]) -> list[str]:
+    """Every way ``document`` breaks the opensrm v2 schema, in document order.
+
+    common never validates schemas itself (its pyproject says so), so this is
+    the one place a v2 file meets the spec's own schema (opensrm-t1hm).
+    """
+    found = sorted(
+        _v2_schema_validator().iter_errors(document),
+        key=lambda e: [str(part) for part in e.absolute_path],
+    )
+    return [
+        f"Schema: {'/'.join(str(p) for p in e.absolute_path) or '(document)'}: {e.message}"
+        for e in found
+    ]
+
+
 def validate_service_file(
     file_path: str | Path,
     environment: str | None = None,
@@ -183,6 +215,10 @@ def validate_service_file(
     5. (legacy files) Resource kinds are valid
     6. (legacy files) Resource specs use only known ${var}s (warning)
     7. (srm/v1, v2) Contracts, and the registry's expectations if given
+    9. (v2, checked first, before the load) The file matches the spec's JSON schema, bundled
+       from opensrm spec/v2/schema.json (opensrm-t1hm). That schema does not
+       close ``spec`` to unknown keys (AUTHORING 6.6), so a misspelled key
+       still passes until the spec does (opensrm-vquh).
     8. A template, if set, is noted (warning)
 
     Args:
@@ -213,6 +249,11 @@ def validate_service_file(
             valid=False,
             errors=[f"Failed to parse YAML: {e}"],
         )
+
+    if isinstance(raw_data, dict) and is_opensrm_v2_format(raw_data):
+        schema_errors = v2_schema_errors(raw_data)
+        if schema_errors:
+            return ValidationResult(valid=False, errors=schema_errors)
 
     # Every format loads through nthlayer-common. srm/v1 and v2 also get the
     # contract checks; legacy files keep their resource-level checks, run on

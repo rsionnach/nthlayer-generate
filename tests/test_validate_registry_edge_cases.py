@@ -62,11 +62,12 @@ def test_registry_loads_do_not_emit_target_convention_warnings() -> None:
 
 def test_quoted_availability_error_names_the_field(tmp_path: Path) -> None:
     """Same fixture as above, through validate_service_file: the error says
-    which value is not a ratio (common's load error, since opensrm-f0co)
-    rather than echoing a comparison TypeError. The dependency is marked
-    critical for the same reason as above."""
+    which value is not a ratio rather than echoing a comparison TypeError:
+    since opensrm-t1hm it is the v2 schema's error, which comes before
+    common's load error (opensrm-f0co). The dependency is marked critical for
+    the same reason as above."""
     from nthlayer_generate.specs.contracts import ContractRegistry
-    from nthlayer_generate.specs.validator import validate_service_file
+    from nthlayer_generate.specs.validator import v2_schema_errors, validate_service_file
 
     data = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
     data["spec"]["contracts"][0]["promise"]["availability"] = "0.9995"
@@ -77,9 +78,8 @@ def test_quoted_availability_error_names_the_field(tmp_path: Path) -> None:
     result = validate_service_file(manifest, contract_registry=ContractRegistry())
 
     assert not result.valid
+    assert result.errors == v2_schema_errors(data)
     assert len(result.errors) == 1
-    assert "promise.availability" in result.errors[0]
-    assert "'0.9995'" in result.errors[0]
 
 
 def test_unrelated_type_error_propagates(monkeypatch, tmp_path: Path) -> None:

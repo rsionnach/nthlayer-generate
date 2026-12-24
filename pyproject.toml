@@ -128,6 +128,9 @@ dependencies = [
     "pagerduty>=6.0.0,<7.0.0",
     "structlog>=24.1.0,<25.0.0",
     "pyyaml>=6.0.1,<7.0.0",
+    # validate checks a v2 file against the bundled opensrm spec/v2 schema
+    # (opensrm-t1hm); draft-07 support and Draft7Validator.check_schema.
+    "jsonschema>=4.21,<5",
     "rich>=13.7.0,<15.0.0",
     "rich-argparse>=1.4.0,<2.0.0",
     "questionary>=2.0.0,<3.0.0",

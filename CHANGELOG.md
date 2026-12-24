@@ -1,5 +1,23 @@
 # Changelog
 
+## [7.0.9](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.8...v7.0.9) (2026-12-24)
+
+
+### Bug Fixes
+
+* a typed v2 dependency is refused, not honoured (opensrm-8jm7) ([2717a45](https://github.com/rsionnach/nthlayer-generate/commit/2717a4573e70e0f3fe661dd89a33a4d736a4aac6))
+* generate-alerts prints its banner once (opensrm-ql8y) ([e34bbef](https://github.com/rsionnach/nthlayer-generate/commit/e34bbef3963a895abe3de066d86e343338da2786))
+
+
+### Code Refactoring
+
+* remove is_valid_team, which nothing calls (opensrm-jg3f) ([4ff7413](https://github.com/rsionnach/nthlayer-generate/commit/4ff74134b3d930151a7a82cd4704db237522b9e5))
+
+
+### Documentation
+
+* comments match the refused v2 dependency type (opensrm-rtnq) ([fee8bc5](https://github.com/rsionnach/nthlayer-generate/commit/fee8bc5a6abcd6f75e11f7c39acced7d5f86e365))
+
 ## [7.0.8](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.7...v7.0.8) (2026-12-23)
 
 

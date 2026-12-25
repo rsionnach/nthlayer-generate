@@ -85,8 +85,9 @@ def or_zero(numerator: str, denominator: str) -> str:
 
     A count of failures (or of successes) has no series until the first one
     happens; without this the ratio would be absent under healthy traffic.
-    The two sides must leave the same labels (here both are bare ``sum()``).
-    Whether there is traffic at all is the recording rules' ``_ratio``'s question, not this one's.
+    Callers pass two expressions that leave the same labels, such as two
+    bare ``sum()``s. Whether there is traffic at all is a question for the
+    ratio built from it, not for this.
     """
     return f"({numerator} or (0 * {denominator}))"
 
@@ -116,7 +117,7 @@ def budget_skip_reason(slo: SLODefinition) -> str | None:
     if not 50 <= slo.target < 100:
         return "objective_not_a_success_percentage"
     # A canned latency ratio counts requests under a bound; without one the
-    # manifest declared (threshold_ms), the builder falls back to the target
+    # manifest declared (threshold_ms), the recording-rules builder falls back to the target
     # (srm/v1 writes the bound there, opensrm-t13c) or to 500ms (a v2 SLO
     # without the latency-threshold annotation, opensrm-8jpp, or a legacy
     # SLO that declares no threshold_ms). A budget on a guessed bound is

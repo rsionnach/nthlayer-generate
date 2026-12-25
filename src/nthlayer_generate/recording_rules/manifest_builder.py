@@ -505,7 +505,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record="slo:throughput:rate5m",
-                expr=f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                expr=f"sum(rate({requests_selector(service)}[5m]))",
                 labels={
                     "service": service,
                     "slo": slo_name,
@@ -963,7 +963,7 @@ class ManifestRecordingRuleBuilder:
         group.add_rule(
             RecordingRule(
                 record="service:http_requests:rate5m",
-                expr=f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                expr=f"sum(rate({requests_selector(service)}[5m]))",
                 labels={"service": service},
             )
         )
@@ -973,10 +973,10 @@ class ManifestRecordingRuleBuilder:
                 record="service:http_errors:rate5m",
                 expr=_ratio(
                     or_zero(
-                        f'sum(rate(http_requests_total{{service="{service}",status=~"5.."}}[5m]))',
-                        f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                        f"sum(rate({requests_selector(service, SERVER_ERRORS)}[5m]))",
+                        f"sum(rate({requests_selector(service)}[5m]))",
                     ),
-                    f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                    f"sum(rate({requests_selector(service)}[5m]))",
                 ),
                 labels={"service": service},
             )

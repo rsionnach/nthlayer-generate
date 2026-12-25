@@ -40,11 +40,10 @@ from nthlayer_common.manifest import (
     load_manifest,
 )
 
+from nthlayer_generate.core.slo_queries import budget_skip_reason, has_own_queries
 from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
 from nthlayer_generate.recording_rules.manifest_builder import (
-    budget_skip_reason,
     build_recording_rules_from_manifest,
-    has_own_queries,
 )
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"

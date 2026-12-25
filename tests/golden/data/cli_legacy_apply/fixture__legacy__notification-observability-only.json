@@ -327,7 +327,7 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "((sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[{{.window}}]))\n)) - (sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[{{.window}}]))\n))) or (((sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[{{.window}}]))\n)) unless (sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[{{.window}}]))\n)) - (sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[{{.window}}]))\n))))",
+              "error_query": "sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[{{.window}}]))\n) - (sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\",status=\"delivered\"}[{{.window}}]))\n) or (0 * sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[{{.window}}]))\n)))",
               "total_query": "sum(sum(rate(notifications_sent_total{service=\"notification-observability-only\"}[{{.window}}]))\n)"
             }
           }

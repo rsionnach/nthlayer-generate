@@ -17,10 +17,15 @@ from nthlayer_common.manifest import ReliabilityManifest, SLODefinition
 
 from nthlayer_generate.core.placeholders import substitute_manifest_placeholders
 from nthlayer_generate.core.slo_kind import slo_kind
-from nthlayer_generate.recording_rules.manifest_builder import (
+from nthlayer_generate.core.slo_queries import (
+    SERVER_ERRORS,
     budget_skip_reason,
+    duration_bucket_selector,
+    duration_count_selector,
     has_own_queries,
-    prometheus_le,
+    or_zero,
+    requests_selector,
+    summed,
 )
 
 logger = structlog.get_logger()
@@ -302,13 +307,6 @@ def convert_indicator_to_sli(indicator: dict[str, Any]) -> dict[str, Any]:
         }
 
 
-def _summed(query: str, manifest: ReliabilityManifest) -> str:
-    """``sum(<author query>)``, placeholders substituted, the closing paren on
-    its own line so a trailing ``# comment`` in the query cannot swallow it
-    (as the recording rules write it)."""
-    return f"sum({substitute_manifest_placeholders(query, manifest)}\n)"
-
-
 def _comment_safe(query: str) -> str:
     """``query`` stripped, ending in a newline when it holds a ``#``.
 
@@ -432,13 +430,16 @@ def _own_query_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict
     nthlayer-common fills them from OpenSLO's ratioMetric or the legacy
     indicators[].success_ratio, and refuses good and bad together.
     """
-    total = _summed(slo.total_query or "", manifest)
+    total = summed(slo.total_query, manifest)
     if slo.good_query:
-        error = _bad_events(_summed(slo.good_query, manifest), total)
+        # Both sides are label-less sum()s, so _bad_events' per-group fill
+        # cannot arise: total minus good, a good query with no series yet
+        # being zero good, as the recording rules write it (opensrm-eu7f).
+        error = f"{total} - {or_zero(summed(slo.good_query, manifest), total)}"
     else:
         # A bad counter with no series yet (no failure since the exporter
         # started) is zero bad, not an error ratio with no sample.
-        error = f"({_summed(slo.bad_query or '', manifest)} or (0 * {total}))"
+        error = or_zero(summed(slo.bad_query, manifest), total)
     return {"events": {"error_query": error, "total_query": total}}
 
 
@@ -559,14 +560,14 @@ def _canned_events(slo: SLODefinition, manifest: ReliabilityManifest) -> dict[st
     service = manifest.name
     if slo_kind(slo) == "latency":
         # budget_skip_reason passed, so threshold_ms is declared.
-        le = prometheus_le((slo.threshold_ms or 0) / 1000)
-        total = f'sum(rate(http_request_duration_seconds_count{{service="{service}"}}[{_WINDOW}]))'
-        fast = f'sum(rate(http_request_duration_seconds_bucket{{service="{service}",le="{le}"}}[{_WINDOW}]))'
+        bound = (slo.threshold_ms or 0) / 1000
+        total = f"sum(rate({duration_count_selector(service)}[{_WINDOW}]))"
+        fast = f"sum(rate({duration_bucket_selector(service, bound)}[{_WINDOW}]))"
         return {"events": {"error_query": _bad_events(fast, total), "total_query": total}}
-    total = f'sum(rate(http_requests_total{{service="{service}"}}[{_WINDOW}]))'
+    total = f"sum(rate({requests_selector(service)}[{_WINDOW}]))"
     # No 5xx series yet (no failure since the exporter started) is zero bad.
-    errors = f'sum(rate(http_requests_total{{service="{service}",status=~"5.."}}[{_WINDOW}]))'
-    return {"events": {"error_query": f"({errors} or (0 * {total}))", "total_query": total}}
+    errors = f"sum(rate({requests_selector(service, SERVER_ERRORS)}[{_WINDOW}]))"
+    return {"events": {"error_query": or_zero(errors, total), "total_query": total}}
 
 
 class _ErrorQueryShape(Enum):

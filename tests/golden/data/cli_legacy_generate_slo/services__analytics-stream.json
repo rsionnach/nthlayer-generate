@@ -33,7 +33,7 @@
           "objective": 99.5,
           "sli": {
             "events": {
-              "error_query": "((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)) - (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))) or (((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)) unless (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)) - (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n))))",
+              "error_query": "sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n) - (sum(sum(rate(events_processed_total{service=\"analytics-stream\",status=\"success\"}[{{.window}}]))\n) or (0 * sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)))",
               "total_query": "sum(sum(rate(events_processed_total{service=\"analytics-stream\"}[{{.window}}]))\n)"
             }
           }

@@ -508,7 +508,7 @@
           "objective": 99.0,
           "sli": {
             "events": {
-              "error_query": "((sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)) - (sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))) or (((sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)) unless (sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))) and on() (((sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)) - (sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))) or on() absent(sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n))))",
+              "error_query": "sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n) - (sum(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[{{.window}}]))\n) or (0 * sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)))",
               "total_query": "sum(sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[{{.window}}]))\n)"
             }
           }

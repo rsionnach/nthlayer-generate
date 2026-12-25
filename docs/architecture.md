@@ -49,8 +49,8 @@
   - `manifest_builder.py` — `build_recording_rules_from_manifest`: per-kind
     SLO ratios, and `slo:error_budget_remaining:ratio` for every availability,
     latency and error_rate SLO through one writer (`_error_budget_rules`), with
-    `budget_skip_reason` refusing unusable objectives and guessed latency
-    bounds. An SLO's own good/total queries are recorded as
+    `budget_skip_reason` (from `core/slo_queries.py`) refusing unusable
+    objectives and guessed latency bounds. An SLO's own good/total queries are recorded as
     `slo:sli_good:rate` / `slo:sli_total:rate` and summed into `slo:sli:ratio`
     (opensrm-zo0o); an SLO with its own queries skips its kind's canned rules
     (latency: opensrm-lkfh, keeping only the percentile records; availability
@@ -61,6 +61,10 @@
   (opensrm-u9z8)
 - `core/placeholders.py` — `${service}`-style placeholder substitution shared
   by the Sloth generator and the recording-rule builder
+- `core/slo_queries.py` — the SLO query pieces the recording rules and the
+  Sloth generator share: `has_own_queries`, `budget_skip_reason`,
+  `prometheus_le`, `summed`, `or_zero` and the canned request selectors, so
+  both read the same series (opensrm-g6je)
 - `core/slo_kind.py` — `slo_kind`: the rule family an SLO dispatches to, shared
   by the recording rules, the Sloth generator, the dashboard builder, the
   alert pipeline, `slo show/list/collect` and the plan. None (custom,

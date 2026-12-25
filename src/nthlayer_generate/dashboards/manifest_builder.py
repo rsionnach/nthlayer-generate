@@ -14,12 +14,10 @@ import structlog
 from nthlayer_common.manifest import Dependency, ReliabilityManifest, SourceFormat
 
 from nthlayer_generate.core.slo_kind import slo_kind
+from nthlayer_generate.core.slo_queries import has_own_queries
 from nthlayer_generate.dashboards.builder_sdk import DashboardBuilderSDK
 from nthlayer_generate.dashboards.templates import get_template_or_none
-from nthlayer_generate.recording_rules.manifest_builder import (
-    has_own_queries,
-    slo_value_series_by_slo,
-)
+from nthlayer_generate.recording_rules.manifest_builder import slo_value_series_by_slo
 from nthlayer_generate.specs.context import service_context_from_manifest
 from nthlayer_generate.specs.helpers import dependency_technology
 from nthlayer_generate.specs.models import Resource, ServiceContext

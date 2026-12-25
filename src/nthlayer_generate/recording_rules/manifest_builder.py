@@ -11,7 +11,7 @@ Zero traffic (opensrm-r0bx, Rob 2026-11-25): every ratio written here is
 ABSENT when its denominator is zero or missing, because the expression says
 so: the denominator is filtered with ``> 0`` (``_ratio``). A ratio is never
 NaN, and never a made-up 0 or 1. With a positive denominator, a numerator
-that has no series counts as zero (``_or_zero``). reversal_rate and
+that has no series counts as zero (``or_zero``). reversal_rate and
 outcomes (opensrm-90xp) take the same two shapes from nthlayer-common's
 judgment ratio contract (``judgment_ratio_terms``, ``guarded_ratio``,
 opensrm-wo62.3), so their rules are the expressions workers' measure
@@ -26,8 +26,6 @@ The generated metrics are compatible with Backstage plugins:
 """
 
 from __future__ import annotations
-
-from decimal import Decimal
 
 import structlog
 from nthlayer_common.manifest import (
@@ -50,8 +48,19 @@ from nthlayer_common.manifest.target_validation import (
 )
 from nthlayer_common.manifest.thresholds import DURATION, THRESHOLD_BOUNDS
 
-from nthlayer_generate.core.placeholders import substitute_manifest_placeholders
 from nthlayer_generate.core.slo_kind import slo_kind
+from nthlayer_generate.core.slo_queries import (
+    NOT_SERVER_ERRORS,
+    SERVER_ERRORS,
+    budget_skip_reason,
+    duration_bucket_selector,
+    duration_count_selector,
+    has_own_queries,
+    or_zero,
+    prometheus_le,
+    requests_selector,
+    summed,
+)
 from nthlayer_generate.recording_rules.models import RecordingRule, RecordingRuleGroup
 
 logger = structlog.get_logger()
@@ -248,17 +257,17 @@ class ManifestRecordingRuleBuilder:
         # has_own_queries guarantees total and one of good/bad.
         # sum(): one series per (service, slo) whatever labels the author's
         # query leaves, so the ratio's `/` always matches exactly one pair.
-        total = self._summed(slo.total_query)
+        total = summed(slo.total_query, self.manifest)
         if slo.good_query:
             # `or (0 * total)`: a good query that matches nothing (a typo, or
             # no success yet) is zero good, an exhausted budget, rather than
             # no series at all, which readers take as no data.
-            good = f"({self._summed(slo.good_query)} or (0 * {total}))"
+            good = or_zero(summed(slo.good_query, self.manifest), total)
         else:
             # `or vector(0)`: a bad query with no series yet (no errors since
             # the exporter started) sums to nothing, and total - nothing is
             # nothing; every clean sample would then count as zero good.
-            good = f"{total} - ({self._summed(slo.bad_query)} or vector(0))"
+            good = f"{total} - ({summed(slo.bad_query, self.manifest)} or vector(0))"
         series_labels = {"service": service, "slo": slo_name}
 
         return [
@@ -281,15 +290,6 @@ class ManifestRecordingRuleBuilder:
             ),
         ]
 
-    def _substitute(self, query: str) -> str:
-        return substitute_manifest_placeholders(query, self.manifest)
-
-    def _summed(self, query: str | None) -> str:
-        """``sum(<author query>)``, the closing paren on its own line: a
-        trailing ``# comment`` in the author's query would otherwise swallow
-        it, and Prometheus would refuse the whole rule file."""
-        return f"sum({self._substitute(query or '')}\n)"
-
     def _build_availability_rules(
         self, service: str, slo_name: str, slo: SLODefinition
     ) -> list[RecordingRule]:
@@ -303,7 +303,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"slo:requests_total:{window}",
-                expr=f'sum(increase(http_requests_total{{service="{service}"}}[{window}]))',
+                expr=f"sum(increase({requests_selector(service)}[{window}]))",
                 labels={
                     "service": service,
                     "slo": slo_name,
@@ -315,9 +315,9 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"slo:requests_success:{window}",
-                expr=_or_zero(
-                    f'sum(increase(http_requests_total{{service="{service}",status!~"5.."}}[{window}]))',
-                    f'sum(increase(http_requests_total{{service="{service}"}}[{window}]))',
+                expr=or_zero(
+                    f"sum(increase({requests_selector(service, NOT_SERVER_ERRORS)}[{window}]))",
+                    f"sum(increase({requests_selector(service)}[{window}]))",
                 ),
                 labels={
                     "service": service,
@@ -373,7 +373,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"slo:latency_requests_total:{window}",
-                expr=f'sum(increase(http_request_duration_seconds_count{{service="{service}"}}[{window}]))',
+                expr=f"sum(increase({duration_count_selector(service)}[{window}]))",
                 labels={
                     "service": service,
                     "slo": slo_name,
@@ -385,10 +385,9 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"slo:latency_requests_fast:{window}",
-                expr=_or_zero(
-                    f'sum(increase(http_request_duration_seconds_bucket{{service="{service}",'
-                    f'le="{prometheus_le(threshold_sec)}"}}[{window}]))',
-                    f'sum(increase(http_request_duration_seconds_count{{service="{service}"}}[{window}]))',
+                expr=or_zero(
+                    f"sum(increase({duration_bucket_selector(service, threshold_sec)}[{window}]))",
+                    f"sum(increase({duration_count_selector(service)}[{window}]))",
                 ),
                 labels={
                     "service": service,
@@ -444,7 +443,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"slo:error_requests_total:{window}",
-                expr=f'sum(increase(http_requests_total{{service="{service}"}}[{window}]))',
+                expr=f"sum(increase({requests_selector(service)}[{window}]))",
                 labels={
                     "service": service,
                     "slo": slo_name,
@@ -456,9 +455,9 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"slo:error_requests_failed:{window}",
-                expr=_or_zero(
-                    f'sum(increase(http_requests_total{{service="{service}",status=~"5.."}}[{window}]))',
-                    f'sum(increase(http_requests_total{{service="{service}"}}[{window}]))',
+                expr=or_zero(
+                    f"sum(increase({requests_selector(service, SERVER_ERRORS)}[{window}]))",
+                    f"sum(increase({requests_selector(service)}[{window}]))",
                 ),
                 labels={
                     "service": service,
@@ -506,7 +505,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record="slo:throughput:rate5m",
-                expr=f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                expr=f"sum(rate({requests_selector(service)}[5m]))",
                 labels={
                     "service": service,
                     "slo": slo_name,
@@ -805,7 +804,7 @@ class ManifestRecordingRuleBuilder:
         rules.append(
             RecordingRule(
                 record=f"ai_gate:high_confidence_failures:{window}",
-                expr=_or_zero(
+                expr=or_zero(
                     f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
                     f'confidence_bucket="high",outcome="incorrect"}}[{window}]))',
                     f'sum(increase({PRE_A1_HIGH_CONFIDENCE_FAILURE_SERIES}{{service="{service}",'
@@ -964,7 +963,7 @@ class ManifestRecordingRuleBuilder:
         group.add_rule(
             RecordingRule(
                 record="service:http_requests:rate5m",
-                expr=f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                expr=f"sum(rate({requests_selector(service)}[5m]))",
                 labels={"service": service},
             )
         )
@@ -973,11 +972,11 @@ class ManifestRecordingRuleBuilder:
             RecordingRule(
                 record="service:http_errors:rate5m",
                 expr=_ratio(
-                    _or_zero(
-                        f'sum(rate(http_requests_total{{service="{service}",status=~"5.."}}[5m]))',
-                        f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                    or_zero(
+                        f"sum(rate({requests_selector(service, SERVER_ERRORS)}[5m]))",
+                        f"sum(rate({requests_selector(service)}[5m]))",
                     ),
-                    f'sum(rate(http_requests_total{{service="{service}"}}[5m]))',
+                    f"sum(rate({requests_selector(service)}[5m]))",
                 ),
                 labels={"service": service},
             )
@@ -1102,26 +1101,6 @@ def slo_value_series_by_slo(manifest: ReliabilityManifest) -> dict[str, str]:
     return series
 
 
-def prometheus_le(value: float) -> str:
-    """``value`` as exporters write an ``le`` label, so a selector on it matches.
-
-    Go's shortest ``%g`` (exponent form below 1e-4 and from 1e6), plus ".0"
-    on a plain integer, which is what the Go and Python clients and
-    Prometheus 3's ``le`` normalisation produce: 3600 is "3600.0", but two
-    weeks is "1.2096e+06", not "1209600.0".
-    """
-    if value == 0:
-        return "0.0"
-    shortest = Decimal(repr(float(value)))
-    exponent = shortest.adjusted()
-    if -4 <= exponent < 6:
-        # repr() of a float in this range always has a ".", so "3600.0" stays.
-        return format(shortest, "f")
-    digits = "".join(map(str, shortest.as_tuple().digits)).rstrip("0") or "0"
-    mantissa = digits[0] + (f".{digits[1:]}" if len(digits) > 1 else "")
-    return f"{mantissa}e{'+' if exponent >= 0 else '-'}{abs(exponent):02d}"
-
-
 def records_judgment_ratio(slo: SLODefinition) -> bool:
     """False for an outcomes SLO that declares its own indicator query.
 
@@ -1154,15 +1133,6 @@ def canned_queries(manifest: ReliabilityManifest, slo: SLODefinition) -> list[st
     ]
 
 
-def has_own_queries(slo: SLODefinition) -> bool:
-    """True when the SLO declares its own total query and a good or bad one.
-
-    nthlayer-common fills these from OpenSLO's ratioMetric or the legacy
-    indicators[].success_ratio, and refuses good and bad together.
-    """
-    return bool(slo.total_query) and bool(slo.good_query or slo.bad_query)
-
-
 def _ratio(numerator: str, denominator: str, *, on: str | None = None) -> str:
     """``numerator / (denominator > 0)``: absent when there is nothing to divide by.
 
@@ -1181,17 +1151,6 @@ def _label_value(value: str) -> str:
     as nthlayer-common's ``window_increase`` escapes the terms' selectors, so
     the ratio selects the series those terms were recorded under."""
     return value.replace("\\", "\\\\").replace('"', '\\"')
-
-
-def _or_zero(numerator: str, denominator: str) -> str:
-    """``numerator``, or zero where only ``denominator`` has a series.
-
-    A count of failures (or of successes) has no series until the first one
-    happens; without this the ratio would be absent under healthy traffic.
-    The two sides must leave the same labels (here both are bare ``sum()``).
-    Whether there is traffic at all is ``_ratio``'s question, not this one's.
-    """
-    return f"({numerator} or (0 * {denominator}))"
 
 
 def _slo_selector(record: str, service: str, slo_name: str) -> str:
@@ -1216,42 +1175,6 @@ def _latency_percentile_rules(service: str, slo_name: str) -> list[RecordingRule
         )
         for quantile in [0.50, 0.95, 0.99]
     ]
-
-
-def budget_skip_reason(slo: SLODefinition) -> str | None:
-    """Why ``slo`` must get no error budget, or None when it may have one.
-
-    Applies to every manifest format. (a) An objective outside [50, 100)
-    is not a usable success percentage; it catches srm/v1 error_rate
-    targets, which are maxima. (b) A canned latency SLO with no declared
-    threshold_ms counts requests under a guessed bound: srm/v1 keeps the
-    bound in its target, a v2 SLO without the
-    opensrm.nthlayer.io/latency-threshold annotation (CORE §4.2.1,
-    opensrm-8jpp) declares none, and a legacy SLO need not declare one.
-    An SLO with its own queries is exempt from (b): its bound is in the
-    good query.
-    Writing no budget is better than writing a wrong one: a reader treats
-    a missing series as no data.
-
-    TODO(opensrm-t13c): drop (a)'s error_rate case and (b)'s srm/v1 case
-    once common converts srm/v1 targets.
-    """
-    # opensrm-t13c: a request-ratio objective is a success percentage. Under
-    # 50 it is not one -- srm/v1 error_rate targets are MAXIMUM error rates
-    # (0.1 means at most 0.1% errors) -- and 100 or more leaves no budget
-    # to divide by.
-    if not 50 <= slo.target < 100:
-        return "objective_not_a_success_percentage"
-    # A canned latency ratio counts requests under a bound; without one the
-    # manifest declared (threshold_ms), the builder falls back to the target
-    # (srm/v1 writes the bound there, opensrm-t13c) or to 500ms (a v2 SLO
-    # without the latency-threshold annotation, opensrm-8jpp, or a legacy
-    # SLO that declares no threshold_ms). A budget on a guessed bound is
-    # confidently wrong. An SLO with its own queries carries its bound in
-    # the good query.
-    if slo_kind(slo) == "latency" and slo.threshold_ms is None and not has_own_queries(slo):
-        return "latency_bound_not_declared"
-    return None
 
 
 def _error_budget_rules(

@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.1.1](https://github.com/rsionnach/nthlayer-generate/compare/v7.1.0...v7.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* Sloth's own-query error query as the rules write it (opensrm-eu7f) ([260bb12](https://github.com/rsionnach/nthlayer-generate/commit/260bb12fa4955a4d0790a31d745ff6a81e5a5e7f))
+
+
+### Code Refactoring
+
+* Sloth and the recording rules share core/slo_queries (opensrm-g6je) ([68e50b8](https://github.com/rsionnach/nthlayer-generate/commit/68e50b8bb30c3f52389bc5d560f5cf83d15cc8cf))
+* the 5m service rules use the shared selectors (opensrm-0hl8) ([60ea542](https://github.com/rsionnach/nthlayer-generate/commit/60ea54207e6d618deb19ea12eda38e0d2f5b42d8))
+
 ## [7.1.0](https://github.com/rsionnach/nthlayer-generate/compare/v7.0.9...v7.1.0) (2026-12-24)
 
 

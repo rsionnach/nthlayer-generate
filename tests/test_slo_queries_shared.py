@@ -2,11 +2,10 @@
 
 Both generators build their canned request selectors from core.slo_queries.
 These tests read the real output of both generators for spec v2 manifests.
-Every series selector Sloth reads must also be read by some recording rule,
-so a selector changed in one generator and not the other goes red. The
-5xx split is compared apart: for availability the recording rules count the
-non-5xx requests as good where Sloth counts the 5xx as bad, the same series
-split from the two sides (``SERVER_ERRORS``, ``NOT_SERVER_ERRORS``).
+Every series selector Sloth reads, matchers and all, must also be read by
+some recording rule, so a selector changed in one generator and not the
+other goes red. Sloth counts 5xx as bad; the recording rules read the same
+5xx selector in ``service:http_errors:rate5m``.
 """
 
 from __future__ import annotations
@@ -18,14 +17,16 @@ import yaml
 from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import load_manifest
 
-from nthlayer_generate.core.slo_queries import NOT_SERVER_ERRORS, SERVER_ERRORS
 from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
 from nthlayer_generate.recording_rules.manifest_builder import (
     build_recording_rules_from_manifest,
 )
 
-# Spec v2 examples whose Sloth spec holds canned SLOs: availability (5xx
-# over all requests) and latency (requests under the declared bound).
+# Spec v2 examples whose Sloth spec reads the canned request series. Both
+# have a canned availability SLO (5xx over all requests). Only
+# api-full-v2.yaml has a canned latency SLO (requests under the declared
+# bound); api.yaml's latency SLO brings its own queries, which read the same
+# histogram.
 MANIFESTS = [
     V2_EXAMPLES / "services" / "api.yaml",
     V2_EXAMPLES / "migration" / "api-full-v2.yaml",
@@ -39,15 +40,12 @@ _RANGE_FUNCTIONS = ("rate(", "increase(")
 
 
 def _series(expr: str) -> set[str]:
-    """The series selector each range function in ``expr`` reads (its
-    argument up to the range ``[``), with the 5xx split removed."""
+    """The series selector each range function in ``expr`` reads: its
+    argument up to the range ``[``."""
     found = set()
     for opener in _RANGE_FUNCTIONS:
         for part in expr.split(opener)[1:]:
-            selector = part.split("[", 1)[0]
-            for status in (SERVER_ERRORS, NOT_SERVER_ERRORS):
-                selector = selector.replace(f",{status}", "")
-            found.add(selector)
+            found.add(part.split("[", 1)[0])
     return found
 
 
@@ -79,7 +77,7 @@ def test_every_canned_series_sloth_reads_is_one_a_recording_rule_counts(
 ) -> None:
     assert path.is_file(), path
     sloth = _sloth_selectors(path, tmp_path)
-    # Non-vacuous: the spec reads request counts and a latency bucket.
-    assert any(s.startswith("http_requests_total{") for s in sloth), sloth
+    # Non-vacuous: the spec reads the 5xx requests and a latency bucket.
+    assert any(s.startswith("http_requests_total{") and 'status=~"5.."' in s for s in sloth), sloth
     assert any("_bucket{" in s and ",le=" in s for s in sloth), sloth
     assert sloth <= _recorded_selectors(path)

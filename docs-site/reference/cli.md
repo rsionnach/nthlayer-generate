@@ -41,7 +41,8 @@ sibling (`../judgment-slos/audit.yaml`), name a directory that holds both:
 nthlayer generate-alerts services/refunds.yaml --ref-root .
 ```
 
-Every command that loads a manifest takes `--ref-root DIR`. `DIR` must be an
+Every command that loads a manifest takes `--ref-root DIR`, whether or not its
+entry below lists it. `DIR` must be an
 existing directory, and a manifest you name must lie inside it, or the command
 fails.
 

@@ -24,7 +24,8 @@ def add_ref_root_argument(parser: argparse.ArgumentParser) -> None:
         "--ref-root",
         type=_ref_root,
         metavar="DIR",
-        help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
+        help="Load root: a v2 manifest inside DIR may $ref any file inside DIR "
+        "(default: the manifest's directory)",
     )
 
 

@@ -201,7 +201,7 @@ def slo_list_command(ref_root: str | None = None) -> int:
     """List all SLOs across all services.
 
     ``ref_root`` is the load root for the v2 ``$ref`` paths of the manifests
-    it holds (see scan_ref_root).
+    inside that root (see scan_ref_root).
     """
     print()
     print("=" * 70)

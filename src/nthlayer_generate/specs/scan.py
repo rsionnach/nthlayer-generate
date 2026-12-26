@@ -35,7 +35,7 @@ def scan_ref_root(path: Path, ref_root: str | Path | None) -> str | Path | None:
     the file, else None, the file's own directory.
 
     common refuses to load a file its root does not hold, whatever the format.
-    That is right for a manifest the user named beside the root, but a scan
+    That is right for a manifest the user named along with the root, but a scan
     finds files nobody named: the root widens what those inside it may
     ``$ref``, and the others load as they do without it (opensrm-8znm).
     """

@@ -34,7 +34,7 @@ The `alerts` command family provides an intelligent alerts pipeline that combine
 | 2 | Critical or not evaluated | Critical alerts triggered, or a service could not be evaluated |
 
 "Not evaluated" is never reported as healthy: a run with no budget data, or
-with no manifest to evaluate, exits 2.
+with no manifest to evaluate, exits 2. So does a manifest that fails to load.
 
 ## Subcommand Reference
 

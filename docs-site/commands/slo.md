@@ -40,7 +40,8 @@ latency-p99
 
 List every SLO found in the service files under `services/` and
 `examples/services/` in the current directory. Its only option is
-`--ref-root DIR` (see [the `$ref` load root](../reference/cli.md#the-ref-load-root)), which `slo show` takes too.
+`--ref-root DIR` (see [the `$ref` load root](../reference/cli.md#the-ref-load-root)), which
+`slo show` and `slo collect` take too.
 
 ```bash
 nthlayer slo list

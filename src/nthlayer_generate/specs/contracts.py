@@ -132,7 +132,7 @@ class ContractRegistry:
         loaded and its contracts registered, any other YAML is skipped, and
         a file it cannot tell about is recorded in ``unclassified``
         (opensrm-3435). ``ref_root`` is the load root for the v2 ``$ref``
-        paths of the manifests it holds (see scan_ref_root).
+        paths of the manifests inside that root (see scan_ref_root).
         """
         from nthlayer_common.manifest import (
             ManifestFileKind,

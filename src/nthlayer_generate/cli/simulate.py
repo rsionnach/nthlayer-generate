@@ -53,7 +53,7 @@ def simulate_command(
         min_p_sla: Optional minimum P(meeting SLA) threshold for exit code.
         demo: If True, show demo output with sample data.
         ref_root: Load root for v2 ``$ref`` paths (default: each manifest's
-            directory); in manifests_dir, for the manifests it holds.
+            directory); in manifests_dir, for the manifests inside the root.
 
     Returns:
         Exit code (0, 1, or 2).
@@ -162,7 +162,7 @@ def _load_manifests_from_dir(
     Args:
         directory: Path to directory containing manifest files.
         exclude: Filename to exclude (e.g., the primary manifest already loaded).
-        ref_root: Load root for the manifests it holds (see scan_ref_root).
+        ref_root: Load root for the manifests inside that root (see scan_ref_root).
 
     Returns:
         List of ReliabilityManifest objects.

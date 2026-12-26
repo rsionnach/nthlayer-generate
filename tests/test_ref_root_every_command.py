@@ -227,7 +227,8 @@ def _takes_ref_root(parser: argparse.ArgumentParser) -> bool:
 
 def test_every_command_that_loads_a_manifest_takes_the_flag() -> None:
     commands = dict(_commands(build_parser()))
-    # slo list scans; the names with a space and a dash are the same command twice.
+    # NAMED_MANIFEST has a second entry, "X --dry-run", where X loads twice; and
+    # slo list scans, so it names no manifest.
     expected = {name.removesuffix(" --dry-run") for name in NAMED_MANIFEST} | {"slo list"}
     assert {name for name, parser in commands.items() if _takes_ref_root(parser)} == expected
 

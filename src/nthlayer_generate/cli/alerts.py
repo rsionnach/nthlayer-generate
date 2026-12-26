@@ -44,7 +44,7 @@ def alerts_evaluate_command(
     ``alerts test --simulate-burn`` to see what a given burn would fire.
     If ``--path`` is given, evaluates all manifests in the directory.
     ``ref_root`` is the load root for v2 ``$ref`` paths (default: the
-    manifest's directory); with ``--path``, for the manifests it holds.
+    manifest's directory); with ``--path``, for those inside the root.
     """
     from nthlayer_generate.slos.pipeline import AlertPipeline
 

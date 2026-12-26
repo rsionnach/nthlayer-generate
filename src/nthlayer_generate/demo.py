@@ -36,7 +36,7 @@ from nthlayer_generate.cli.recommend_metrics import (
     handle_recommend_metrics_command,
     register_recommend_metrics_parser,
 )
-from nthlayer_generate.cli.ref_root import add_ref_root_argument
+from nthlayer_generate.cli.ref_root import add_ref_root_argument, require_ref_root_directory
 from nthlayer_generate.cli.setup import handle_setup_command, register_setup_parser
 from nthlayer_generate.cli.simulate import handle_simulate_command, register_simulate_parser
 from nthlayer_generate.cli.slo import handle_slo_command, register_slo_parser
@@ -922,6 +922,7 @@ def _print_welcome() -> None:
 def main(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
+    require_ref_root_directory(parser, args)
 
     # Logs go to stderr, so a command's stdout carries only its output: plan
     # --format json and apply --output json were unparseable while structlog's

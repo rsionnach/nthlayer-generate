@@ -19,11 +19,11 @@ import json
 import sys
 from pathlib import Path
 
-from nthlayer_common.manifest import load_manifest
+from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest, load_manifest
 from rich.table import Table
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
-from nthlayer_generate.cli.ux import console, header
+from nthlayer_generate.cli.ux import console, error, header
 
 # -------------------------------------------------------------------------
 # Subcommand implementations
@@ -53,9 +53,9 @@ def alerts_evaluate_command(
     if path:
         results = _evaluate_directory(pipeline, path, ref_root)
     else:
-        manifest = load_manifest(
-            service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
-        )
+        manifest = _load_named_manifest(service_file, ref_root)
+        if manifest is None:
+            return 2
         results = [pipeline.evaluate_service(manifest)]
 
     if output_format == "json":
@@ -74,9 +74,9 @@ def alerts_show_command(
     """Show effective alert rules for a service (explicit + auto-generated)."""
     from nthlayer_generate.slos.pipeline import budget_alert_rules
 
-    manifest = load_manifest(
-        service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
-    )
+    manifest = _load_named_manifest(service_file, ref_root)
+    if manifest is None:
+        return 2
     effective = budget_alert_rules(manifest)
 
     if output_format in ("json", "yaml"):
@@ -113,9 +113,9 @@ def alerts_test_command(
     from nthlayer_generate.slos.pipeline import AlertPipeline
 
     pipeline = AlertPipeline()
-    manifest = load_manifest(
-        service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
-    )
+    manifest = _load_named_manifest(service_file, ref_root)
+    if manifest is None:
+        return 2
     result = pipeline.evaluate_service(manifest, simulate_burn_pct=simulate_burn)
 
     console.print()
@@ -164,6 +164,19 @@ def alerts_test_command(
 # -------------------------------------------------------------------------
 # Helpers
 # -------------------------------------------------------------------------
+
+
+def _load_named_manifest(service_file: str, ref_root: str | None) -> ReliabilityManifest | None:
+    """The manifest named on the command line, or None with the error printed.
+    The caller then exits 2, "not evaluated": a traceback exits 1, which here
+    says that warnings fired."""
+    try:
+        return load_manifest(
+            service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
+        )
+    except (OSError, ManifestLoadError, ValueError) as e:
+        error(f"Error loading manifest: {e}")
+        return None
 
 
 def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = None) -> list:

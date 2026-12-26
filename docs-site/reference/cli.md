@@ -41,8 +41,9 @@ sibling (`../judgment-slos/audit.yaml`), name a directory that holds both:
 nthlayer generate-alerts services/refunds.yaml --ref-root .
 ```
 
-Every command that loads a manifest takes `--ref-root DIR`. A manifest you name
-must lie inside it, or the command fails.
+Every command that loads a manifest takes `--ref-root DIR`. `DIR` must be an
+existing directory, and a manifest you name must lie inside it, or the command
+fails.
 
 Four commands also load manifests they find in a directory: `slo list`,
 `alerts evaluate --path`, `simulate --manifests-dir` and

@@ -81,15 +81,12 @@ def loads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _run(argv: list[str]) -> int | str | None:
-    """Run the CLI; its exit code, or the name of what a load error raised."""
+    """Run the CLI for its exit code. A load error must be reported, not raised."""
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         try:
             main(argv)
         except SystemExit as exit_info:
             return exit_info.code
-        except (loader.ManifestLoadError, ValueError) as exc:
-            # `alerts` lets a load error out, as it did before.
-            return type(exc).__name__
     return 0
 
 
@@ -241,10 +238,45 @@ def test_a_blank_root_is_refused_by_every_command() -> None:
         for action in parser._actions:
             if "--ref-root" in action.option_strings:
                 assert callable(action.type), name
-                with pytest.raises(argparse.ArgumentTypeError):
-                    action.type(" ")
+                for blank in ("", " "):
+                    with pytest.raises(argparse.ArgumentTypeError):
+                        action.type(blank)
                 checked += 1
     assert checked > 0
+
+
+@pytest.mark.parametrize("command", [*COMMANDS, "slo list", "validate --registry-dir"])
+def test_a_root_that_is_not_a_directory_is_refused_by_every_command(
+    command: str, examples: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A typo is refused by name. A scan loads what its root does not hold by
+    the default rule, so there it looked like the option not working."""
+    services = examples / "services"
+    if command == "slo list":
+        argv = ["slo", "list"]
+    elif command == "validate --registry-dir":
+        argv = ["validate", str(API), "--registry-dir", str(services)]
+    else:
+        argv = _argv(command, services / "ai-gate.yaml")
+    (tmp_path / "file").touch()
+    (tmp_path / "loop").symlink_to(tmp_path / "loop")
+
+    for wrong in (tmp_path / "typo", tmp_path / "file", tmp_path / "loop"):
+        with pytest.raises(SystemExit) as exit_info:
+            main([*argv, "--ref-root", str(wrong)])
+        assert exit_info.value.code == 2
+        last = capsys.readouterr().err.strip().splitlines()[-1]
+        assert last.endswith(f"error: argument --ref-root: not a directory: {wrong}")
+
+
+@pytest.mark.parametrize("command", ["alerts evaluate", "alerts show", "alerts test"])
+def test_alerts_reports_a_manifest_it_cannot_load_as_not_evaluated(
+    command: str, examples: Path
+) -> None:
+    """2, "critical or not evaluated" (docs-site commands/alerts.md): 1 would
+    say that warnings fired. It was a traceback, which exits 1."""
+    assert _run(_argv(command, examples / "services" / "ai-gate.yaml")) == 2
+    assert _run(_argv(command, examples / "services" / "missing.yaml")) == 2
 
 
 def test_every_load_in_the_package_passes_a_ref_root() -> None:

@@ -185,10 +185,14 @@ def migrate_manifest_command(
         else:
             # Rewritten from an absolute path, relative to wherever the output goes.
             advice = f"update the v1 path {was!r}, or write the output beside the file"
+        advice = f"move the file under {out_path.parent} and {advice}"
+        # A kept path may name another file, or none, from the output's
+        # directory; no root makes that load.
+        if (out_path.parent / ref).resolve() == (in_path.parent / (was or ref)).resolve():
+            advice = f"load the output with a --ref-root that holds it and the file, or {advice}"
         warning(
             f"openslo $ref {ref!r} climbs out of {out_path.parent}, which a "
-            "default load refuses; load the output with a --ref-root that holds it and "
-            f"the file, or move the file under {out_path.parent} and {advice}"
+            f"default load refuses; {advice}"
         )
     _warn_relative_refs(placed.kept, in_path, out_path)
 

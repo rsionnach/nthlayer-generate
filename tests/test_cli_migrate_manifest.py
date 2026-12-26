@@ -622,6 +622,28 @@ class TestOpensrmV1:
         assert "--ref-root" in climbs
         assert "write the output beside" not in climbs
 
+    def test_no_root_is_offered_for_a_kept_ref_that_names_another_file(self, tmp_path, monkeypatch):
+        """From an output at another depth the same words name a file that is
+        not there, and no --ref-root makes that load."""
+        calls = self._capture_warnings(monkeypatch)
+        p = self._shared_ref(tmp_path)
+        doc = yaml.safe_load(p.read_text())
+        doc["spec"]["slos"]["openslo"][0]["path"] = "../shared/extra-slo.yaml"
+        p.write_text(yaml.safe_dump(doc))
+        out = tmp_path / "b" / "c" / "svc.v2.yaml"
+        assert self._run(str(p), output_path=str(out)) == 0
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "--ref-root" not in climbs
+        assert "point the v1 openslo path at it, and re-run" in climbs
+
+        # A sibling directory at the same depth names the same file.
+        calls.clear()
+        out = tmp_path / "other" / "svc.v2.yaml"
+        assert self._run(str(p), output_path=str(out)) == 0
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "--ref-root" in climbs
+        assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
+
     def test_placing_refs_leaves_the_converted_manifest_unchanged(self, tmp_path):
         """_place_refs returns the manifest to write; it does not edit its
         argument (opensrm-rp5r)."""

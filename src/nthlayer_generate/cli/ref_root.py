@@ -7,6 +7,7 @@ opensrm-8znm).
 from __future__ import annotations
 
 import argparse
+import os
 
 
 def _ref_root(value: str) -> str:
@@ -25,3 +26,13 @@ def add_ref_root_argument(parser: argparse.ArgumentParser) -> None:
         metavar="DIR",
         help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
     )
+
+
+def require_ref_root_directory(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Refuse a root that is not a directory. No manifest is inside it, and a
+    directory scan loads what is outside the root by the default rule, so a
+    typo would look like the option not working. Checked after parsing, which
+    reads no files."""
+    root = getattr(args, "ref_root", None)
+    if root is not None and not os.path.isdir(root):
+        parser.error(f"argument --ref-root: not a directory: {root}")

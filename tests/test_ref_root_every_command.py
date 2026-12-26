@@ -300,10 +300,12 @@ def test_every_load_in_the_package_passes_a_ref_root() -> None:
 
 
 def test_the_collect_command_slo_show_prints_loads_the_same_manifest(
-    examples: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Read back from the output, on one line: the console wraps at its width,
-    and a command broken across lines does not run when pasted."""
+    and a command broken across lines does not run when pasted. It also reads
+    `[team]` as markup, and drops it from the path."""
+    examples = Path(shutil.copytree(V2_EXAMPLES, tmp_path / "[team]" / "examples"))
     manifest = examples / "services" / "ai-gate.yaml"
     code = slo_show_command("a b", str(manifest), ref_root=str(examples))
     assert code == 0
@@ -329,9 +331,11 @@ def test_slo_list_loads_the_ref_only_under_the_wider_root(loads: list[str], tmp_
     assert _run(["slo", "list"]) == 1
     assert loads == ["refused"]
 
-    loads.clear()
-    assert _run(["slo", "list", "--ref-root", str(tmp_path)]) == 0
-    assert loads == [AI_GATE_NAME]
+    # `.` is how docs-site/reference/cli.md writes it.
+    for root in (str(tmp_path), "."):
+        loads.clear()
+        assert _run(["slo", "list", "--ref-root", root]) == 0
+        assert loads == [AI_GATE_NAME]
 
 
 def test_simulate_loads_the_directory_under_the_root(loads: list[str], tmp_path: Path) -> None:

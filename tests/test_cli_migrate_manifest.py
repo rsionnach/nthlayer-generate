@@ -578,7 +578,9 @@ class TestOpensrmV1:
         out = tmp_path / "elsewhere" / "svc.v2.yaml"
         assert self._run(str(p), output_path=str(out)) == 0
         assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../extra-slo.yaml"}
-        assert [c for c in calls if "climbs out" in c and "../extra-slo.yaml" in c] != []
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "../extra-slo.yaml" in climbs
+        assert "--ref-root" in climbs
         # It was absolute, so the "relative ref moved" warning is not its.
         assert not [c for c in calls if "is relative" in c]
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]

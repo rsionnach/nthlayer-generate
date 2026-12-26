@@ -84,6 +84,7 @@ Comparing: staging → production
 | Option | Description |
 |--------|-------------|
 | `--show-all` | Show all fields, not just differences |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ### validate-env
 
@@ -99,6 +100,9 @@ nthlayer validate-env production --service services/payment-api.yaml
 # Strict mode (warnings become errors)
 nthlayer validate-env production --strict
 ```
+
+With `--service`, `--ref-root DIR` widens the directory that manifest's v2 `$ref`s
+may reach into; see [the `$ref` load root](../reference/cli.md#the-ref-load-root).
 
 **What gets validated:**
 

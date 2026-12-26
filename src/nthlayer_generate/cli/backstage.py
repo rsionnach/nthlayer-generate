@@ -17,6 +17,7 @@ def generate_backstage_command(
     environment: str | None = None,
     dry_run: bool = False,
     prometheus_url: str | None = None,
+    ref_root: str | None = None,
 ) -> int:
     """Generate Backstage entity JSON for a service.
 
@@ -29,6 +30,7 @@ def generate_backstage_command(
         environment: Optional environment name (dev, staging, prod)
         dry_run: Preview without writing file
         prometheus_url: Optional Prometheus URL for live data (not used in static mode)
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -68,6 +70,7 @@ def generate_backstage_command(
                 service_path,
                 environment=environment,
                 suppress_deprecation_warning=True,
+                ref_root=ref_root or None,
             )
 
             console.print("[muted]Dry run - backstage.json not written[/muted]")
@@ -89,6 +92,7 @@ def generate_backstage_command(
             output_dir=output_dir,
             prometheus_url=prometheus_url,
             environment=environment,
+            ref_root=ref_root,
         )
 
         if not result.success:

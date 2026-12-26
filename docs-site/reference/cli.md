@@ -31,6 +31,25 @@ Since generate 4.0.2, log warnings are no longer printed to stdout, and since
 4.0.3 neither is anything `apply --output json` prints besides the report.
 Capture stderr too (`2>&1`) if a script looked for them on stdout.
 
+### The ref load root
+
+A v2 manifest's `$ref` is a relative path, and the file it names must lie inside
+the load root: by default, the manifest's own directory. To let a `$ref` reach a
+sibling (`../judgment-slos/audit.yaml`), name a directory that holds both:
+
+```bash
+nthlayer generate-alerts services/refunds.yaml --ref-root .
+```
+
+Every command that loads a manifest takes `--ref-root DIR`. A manifest you name
+must lie inside it, or the command fails.
+
+Four commands also load manifests they find in a directory: `slo list`,
+`alerts evaluate --path`, `simulate --manifests-dir` and
+`validate --registry-dir`. There, `--ref-root` applies to the manifests inside
+it. One outside it loads as it does without the option, its `$ref`s kept to its
+own directory.
+
 ## Commands
 
 ### apply

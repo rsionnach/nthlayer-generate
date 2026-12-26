@@ -22,6 +22,7 @@ The `generate-alerts` command creates Prometheus alerting rules based on your se
 | `--dry-run` | Preview alerts without writing file |
 | `--runbook-url URL` | Base URL for runbook links |
 | `--notification-channel CHANNEL` | Notification channel (slack, etc.) |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ## Examples
 

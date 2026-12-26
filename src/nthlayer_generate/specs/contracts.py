@@ -24,7 +24,7 @@ from nthlayer_common.manifest import (
     SourceFormat,
 )
 
-from nthlayer_generate.specs.scan import could_not_tell_line
+from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root
 
 logger = structlog.get_logger()
 
@@ -122,14 +122,17 @@ class ContractRegistry:
         return registry
 
     @classmethod
-    def from_directory(cls, directory: str | Path) -> ContractRegistry:
+    def from_directory(
+        cls, directory: str | Path, ref_root: str | Path | None = None
+    ) -> ContractRegistry:
         """
         Build registry by scanning a directory for manifest files.
 
         Classifies each file with classify_manifest_file(): a manifest is
         loaded and its contracts registered, any other YAML is skipped, and
         a file it cannot tell about is recorded in ``unclassified``
-        (opensrm-3435).
+        (opensrm-3435). ``ref_root`` is the load root for the v2 ``$ref``
+        paths of the manifests it holds (see scan_ref_root).
         """
         from nthlayer_common.manifest import (
             ManifestFileKind,
@@ -164,7 +167,11 @@ class ContractRegistry:
                     # caller is validating.
                     with warnings.catch_warnings():
                         warnings.simplefilter("ignore", TargetConventionWarning)
-                        manifest = load_manifest(file_path, suppress_deprecation_warning=True)
+                        manifest = load_manifest(
+                            file_path,
+                            suppress_deprecation_warning=True,
+                            ref_root=scan_ref_root(file_path, ref_root),
+                        )
                 except (ManifestLoadError, OSError, ValueError) as e:
                     # The failures validate_service_file reports for the file
                     # it is given; OSError is a file that cannot be read.

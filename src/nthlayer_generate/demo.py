@@ -36,6 +36,7 @@ from nthlayer_generate.cli.recommend_metrics import (
     handle_recommend_metrics_command,
     register_recommend_metrics_parser,
 )
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.setup import handle_setup_command, register_setup_parser
 from nthlayer_generate.cli.simulate import handle_simulate_command, register_simulate_parser
 from nthlayer_generate.cli.slo import handle_slo_command, register_slo_parser
@@ -424,15 +425,6 @@ async def demo_grafana(
             print("ℹ️ Apply skipped")
 
 
-def _ref_root_arg(value: str) -> str:
-    """--ref-root DIR. A blank value (an unset variable in a script) is
-    refused, not read as the current directory or as the default
-    (opensrm-vuxm)."""
-    if not value.strip():
-        raise argparse.ArgumentTypeError("--ref-root needs a directory")
-    return value
-
-
 def build_parser() -> argparse.ArgumentParser:
     from rich_argparse import RichHelpFormatter
 
@@ -452,11 +444,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plan_parser.add_argument("service_yaml", help="Path to service YAML file")
     plan_parser.add_argument("--env", help="Environment (dev, staging, prod)")
-    plan_parser.add_argument(
-        "--ref-root",
-        type=_ref_root_arg,
-        help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
-    )
+    add_ref_root_argument(plan_parser)
     plan_parser.add_argument(
         "--format",
         "-f",
@@ -477,11 +465,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_parser = subparsers.add_parser("apply", help="Generate all resources for a service")
     apply_parser.add_argument("service_yaml", help="Path to service YAML file")
     apply_parser.add_argument("--env", help="Environment (dev, staging, prod)")
-    apply_parser.add_argument(
-        "--ref-root",
-        type=_ref_root_arg,
-        help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
-    )
+    add_ref_root_argument(apply_parser)
     apply_parser.add_argument("--output-dir", help="Output directory for generated files")
     apply_parser.add_argument(
         "--dry-run", action="store_true", help="Preview without writing files"
@@ -539,6 +523,7 @@ def build_parser() -> argparse.ArgumentParser:
         "generate-slo", help="Generate SLOs from service definition"
     )
     generate_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(generate_parser)
     generate_parser.add_argument(
         "--output", dest="output_dir", default="generated", help="Output directory"
     )
@@ -564,6 +549,7 @@ def build_parser() -> argparse.ArgumentParser:
         "generate-alerts", help="Generate alerts from awesome-prometheus-alerts"
     )
     generate_alerts_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(generate_alerts_parser)
     generate_alerts_parser.add_argument(
         "--output", "-o", help="Output file path (default: generated/alerts/{service}.yaml)"
     )
@@ -591,6 +577,7 @@ def build_parser() -> argparse.ArgumentParser:
         "generate-backstage", help="Generate Backstage entity JSON from service definition"
     )
     generate_backstage_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(generate_backstage_parser)
     generate_backstage_parser.add_argument(
         "--output", "-o", help="Output directory (default: generated/{service}/)"
     )
@@ -616,6 +603,7 @@ def build_parser() -> argparse.ArgumentParser:
         "generate-docs", help="Generate service documentation from reliability manifest"
     )
     generate_docs_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(generate_docs_parser)
     generate_docs_parser.add_argument(
         "--output", "-o", help="Output directory (default: generated/{service}/)"
     )
@@ -634,11 +622,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate_parser = subparsers.add_parser("validate", help="Validate service definition")
     validate_parser.add_argument("service_file", help="Path to service YAML file")
-    validate_parser.add_argument(
-        "--ref-root",
-        type=_ref_root_arg,
-        help="Directory every v2 $ref must stay inside (default: the manifest's directory)",
-    )
+    add_ref_root_argument(validate_parser)
     validate_parser.add_argument(
         "--env", "--environment", dest="environment", help="Environment name (dev, staging, prod)"
     )
@@ -664,6 +648,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     pagerduty_parser = subparsers.add_parser("setup-pagerduty", help="Setup PagerDuty integration")
     pagerduty_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(pagerduty_parser)
     pagerduty_parser.add_argument(
         "--api-key", help="PagerDuty API key (or use PAGERDUTY_API_KEY env var)"
     )
@@ -705,6 +690,7 @@ def build_parser() -> argparse.ArgumentParser:
         "diff-envs", help="Compare configurations between environments"
     )
     diff_envs_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(diff_envs_parser)
     diff_envs_parser.add_argument("env1", help="First environment name")
     diff_envs_parser.add_argument("env2", help="Second environment name")
     diff_envs_parser.add_argument(
@@ -718,6 +704,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate_env_parser.add_argument(
         "--service", dest="service_file", help="Service file to test against"
     )
+    add_ref_root_argument(validate_env_parser)
     validate_env_parser.add_argument("--directory", help="Directory containing environments")
     validate_env_parser.add_argument(
         "--strict", action="store_true", help="Treat warnings as errors"
@@ -728,6 +715,7 @@ def build_parser() -> argparse.ArgumentParser:
         "generate-dashboard", help="Generate Grafana dashboard from service spec"
     )
     dashboard_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(dashboard_parser)
     dashboard_parser.add_argument(
         "--output", "-o", help="Output file path (default: generated/dashboards/{service}.json)"
     )
@@ -761,6 +749,7 @@ def build_parser() -> argparse.ArgumentParser:
         "generate-recording-rules", help="Generate Prometheus recording rules from service spec"
     )
     recording_parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(recording_parser)
     recording_parser.add_argument(
         "--output",
         "-o",
@@ -1009,6 +998,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 format=args.format,
                 environment=env,
                 dry_run=args.dry_run,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1030,6 +1020,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 runbook_url=args.runbook_url or "",
                 notification_channel=args.notification_channel or "",
                 grafana_url=getattr(args, "grafana_url", None) or "",
+                ref_root=args.ref_root,
             )
         )
 
@@ -1053,6 +1044,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 environment=env,
                 dry_run=args.dry_run,
                 prometheus_url=prom_url,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1067,6 +1059,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 include_adr=args.include_adr,
                 include_api=args.include_api,
                 dry_run=args.dry_run,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1116,6 +1109,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 api_key=args.api_key,
                 environment=env,
                 dry_run=args.dry_run,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1155,6 +1149,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 args.env1,
                 args.env2,
                 show_all=args.show_all,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1167,6 +1162,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 service_file=args.service_file,
                 directory=args.directory,
                 strict=args.strict,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1236,6 +1232,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 dry_run=args.dry_run,
                 full_panels=getattr(args, "full", False),
                 prometheus_url=prom_url,
+                ref_root=args.ref_root,
             )
         )
 
@@ -1254,6 +1251,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 output=args.output,
                 environment=env,
                 dry_run=args.dry_run,
+                ref_root=args.ref_root,
             )
         )
 

@@ -308,6 +308,7 @@ class TestHandleLokiCommand:
         args.service_file = "test.yaml"
         args.output = "output.yaml"
         args.dry_run = True
+        args.ref_root = "specs"
 
         result = handle_loki_command(args)
 
@@ -316,6 +317,7 @@ class TestHandleLokiCommand:
             service_file="test.yaml",
             output="output.yaml",
             dry_run=True,
+            ref_root="specs",
         )
 
     @patch("nthlayer_generate.cli.generate_loki.generate_loki_command")
@@ -333,4 +335,5 @@ class TestHandleLokiCommand:
             service_file="test.yaml",
             output=None,
             dry_run=False,
+            ref_root=None,
         )

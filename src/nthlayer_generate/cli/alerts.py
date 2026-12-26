@@ -22,6 +22,7 @@ from pathlib import Path
 from nthlayer_common.manifest import load_manifest
 from rich.table import Table
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, header
 
 # -------------------------------------------------------------------------
@@ -33,6 +34,7 @@ def alerts_evaluate_command(
     service_file: str,
     output_format: str = "table",
     path: str | None = None,
+    ref_root: str | None = None,
 ) -> int:
     """
     Evaluate alert rules against measured budget data.
@@ -41,15 +43,19 @@ def alerts_evaluate_command(
     reported as not evaluated and the command exits 2 (opensrm-zpc2); use
     ``alerts test --simulate-burn`` to see what a given burn would fire.
     If ``--path`` is given, evaluates all manifests in the directory.
+    ``ref_root`` is the load root for v2 ``$ref`` paths (default: the
+    manifest's directory); with ``--path``, for the manifests it holds.
     """
     from nthlayer_generate.slos.pipeline import AlertPipeline
 
     pipeline = AlertPipeline()
 
     if path:
-        results = _evaluate_directory(pipeline, path)
+        results = _evaluate_directory(pipeline, path, ref_root)
     else:
-        manifest = load_manifest(service_file, suppress_deprecation_warning=True)
+        manifest = load_manifest(
+            service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
+        )
         results = [pipeline.evaluate_service(manifest)]
 
     if output_format == "json":
@@ -63,11 +69,14 @@ def alerts_evaluate_command(
 def alerts_show_command(
     service_file: str,
     output_format: str = "table",
+    ref_root: str | None = None,
 ) -> int:
     """Show effective alert rules for a service (explicit + auto-generated)."""
     from nthlayer_generate.slos.pipeline import budget_alert_rules
 
-    manifest = load_manifest(service_file, suppress_deprecation_warning=True)
+    manifest = load_manifest(
+        service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
+    )
     effective = budget_alert_rules(manifest)
 
     if output_format in ("json", "yaml"):
@@ -97,13 +106,16 @@ def alerts_show_command(
 def alerts_test_command(
     service_file: str,
     simulate_burn: float = 80.0,
+    ref_root: str | None = None,
 ) -> int:
     """Simulate budget burn and show what would fire. Nothing is sent:
     notification dispatch belongs to nthlayer-workers."""
     from nthlayer_generate.slos.pipeline import AlertPipeline
 
     pipeline = AlertPipeline()
-    manifest = load_manifest(service_file, suppress_deprecation_warning=True)
+    manifest = load_manifest(
+        service_file, suppress_deprecation_warning=True, ref_root=ref_root or None
+    )
     result = pipeline.evaluate_service(manifest, simulate_burn_pct=simulate_burn)
 
     console.print()
@@ -154,12 +166,12 @@ def alerts_test_command(
 # -------------------------------------------------------------------------
 
 
-def _evaluate_directory(pipeline: object, dir_path: str) -> list:
+def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = None) -> list:
     """Load all manifest files from a directory and evaluate them."""
     from nthlayer_common.manifest import ManifestFileKind, classify_manifest_file
 
     from nthlayer_generate.slos.pipeline import AlertPipeline, PipelineResult
-    from nthlayer_generate.specs.scan import could_not_tell_line
+    from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root
 
     assert isinstance(pipeline, AlertPipeline)
     results: list[PipelineResult] = []
@@ -180,7 +192,11 @@ def _evaluate_directory(pipeline: object, dir_path: str) -> list:
         if kind is not ManifestFileKind.MANIFEST:
             continue
         try:
-            manifest = load_manifest(yaml_file, suppress_deprecation_warning=True)
+            manifest = load_manifest(
+                yaml_file,
+                suppress_deprecation_warning=True,
+                ref_root=scan_ref_root(yaml_file, ref_root),
+            )
             results.append(pipeline.evaluate_service(manifest))
         except Exception as exc:
             pr = PipelineResult(service=str(yaml_file))
@@ -311,10 +327,12 @@ def register_alerts_parser(subparsers: argparse._SubParsersAction) -> None:
         "--path",
         help="Evaluate all manifests in directory",
     )
+    add_ref_root_argument(eval_p)
 
     # show
     show_p = alerts_sub.add_parser("show", help="Show effective alert rules")
     show_p.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(show_p)
     show_p.add_argument(
         "--format",
         choices=["table", "json", "yaml"],
@@ -325,6 +343,7 @@ def register_alerts_parser(subparsers: argparse._SubParsersAction) -> None:
     # test
     test_p = alerts_sub.add_parser("test", help="Simulate burn and show what would fire")
     test_p.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(test_p)
     test_p.add_argument(
         "--simulate-burn",
         type=float,
@@ -342,18 +361,21 @@ def handle_alerts_command(args: argparse.Namespace) -> int:
             service_file=getattr(args, "service_file", None) or "",
             output_format=getattr(args, "format", "table"),
             path=getattr(args, "path", None),
+            ref_root=getattr(args, "ref_root", None),
         )
 
     if sub == "show":
         return alerts_show_command(
             service_file=args.service_file,
             output_format=getattr(args, "format", "table"),
+            ref_root=getattr(args, "ref_root", None),
         )
 
     if sub == "test":
         return alerts_test_command(
             service_file=args.service_file,
             simulate_burn=getattr(args, "simulate_burn", 80.0),
+            ref_root=getattr(args, "ref_root", None),
         )
 
     console.print("Usage: nthlayer alerts {evaluate|show|test}")

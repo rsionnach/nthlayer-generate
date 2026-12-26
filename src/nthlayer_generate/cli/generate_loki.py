@@ -4,6 +4,7 @@ from pathlib import Path
 
 import structlog
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header, success
 
 logger = structlog.get_logger()
@@ -13,6 +14,7 @@ def generate_loki_command(
     service_file: str,
     output: str | None = None,
     dry_run: bool = False,
+    ref_root: str | None = None,
 ) -> int:
     """Generate Loki LogQL alerts for a service based on dependencies.
 
@@ -23,6 +25,7 @@ def generate_loki_command(
         service_file: Path to service YAML file
         output: Output path (default: generated/{service}/loki-alerts.yaml)
         dry_run: Preview alerts without writing file
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -52,7 +55,9 @@ def generate_loki_command(
         from nthlayer_generate.loki import LokiAlertGenerator
         from nthlayer_generate.specs.helpers import extract_dependency_technologies
 
-        manifest = load_manifest(service_path, suppress_deprecation_warning=True)
+        manifest = load_manifest(
+            service_path, suppress_deprecation_warning=True, ref_root=ref_root or None
+        )
 
         dependencies = extract_dependency_technologies(manifest)
 
@@ -123,6 +128,7 @@ def register_loki_parser(subparsers) -> None:
         action="store_true",
         help="Preview alerts without writing file",
     )
+    add_ref_root_argument(parser)
 
 
 def handle_loki_command(args) -> int:
@@ -131,4 +137,5 @@ def handle_loki_command(args) -> int:
         service_file=args.service_file,
         output=getattr(args, "output", None),
         dry_run=getattr(args, "dry_run", False),
+        ref_root=getattr(args, "ref_root", None),
     )

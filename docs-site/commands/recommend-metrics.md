@@ -36,6 +36,7 @@ This helps teams instrument services consistently and ensures critical metrics a
 | `--show-code` | Show instrumentation code snippets |
 | `--env, -e ENV` | Environment for variable substitution |
 | `--selector-label LABEL` | Prometheus label for service selection (default: `service`) |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ## Examples
 

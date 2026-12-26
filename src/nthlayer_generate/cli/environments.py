@@ -153,7 +153,13 @@ def list_environments_command(service_file: str | None = None, directory: str | 
     return 0
 
 
-def diff_envs_command(service_file: str, env1: str, env2: str, show_all: bool = False) -> int:
+def diff_envs_command(
+    service_file: str,
+    env1: str,
+    env2: str,
+    show_all: bool = False,
+    ref_root: str | None = None,
+) -> int:
     """Compare configurations between two environments.
 
     Args:
@@ -161,6 +167,7 @@ def diff_envs_command(service_file: str, env1: str, env2: str, show_all: bool = 
         env1: First environment name
         env2: Second environment name
         show_all: Show all fields (not just differences)
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -177,8 +184,18 @@ def diff_envs_command(service_file: str, env1: str, env2: str, show_all: bool = 
     # (wo62.4 D7), not the raw resource dicts.
     try:
         view1, view2 = _manifest_views(
-            load_manifest(service_file, environment=env1, suppress_deprecation_warning=True),
-            load_manifest(service_file, environment=env2, suppress_deprecation_warning=True),
+            load_manifest(
+                service_file,
+                environment=env1,
+                suppress_deprecation_warning=True,
+                ref_root=ref_root or None,
+            ),
+            load_manifest(
+                service_file,
+                environment=env2,
+                suppress_deprecation_warning=True,
+                ref_root=ref_root or None,
+            ),
         )
     except _LOAD_ERRORS as e:
         error(f"Error parsing service: {e}")
@@ -260,6 +277,7 @@ def validate_env_command(
     service_file: str | None = None,
     directory: str | None = None,
     strict: bool = False,
+    ref_root: str | None = None,
 ) -> int:
     """Validate an environment configuration file.
 
@@ -268,6 +286,8 @@ def validate_env_command(
         service_file: Optional service file to test against
         directory: Optional directory containing environments
         strict: Treat warnings as errors
+        ref_root: Load root for the service file's v2 ``$ref`` paths (default:
+            its directory)
 
     Returns:
         Exit code (0 for valid, 1 for invalid)
@@ -404,7 +424,10 @@ def validate_env_command(
         console.print("[cyan]Testing with service file...[/cyan]")
         try:
             manifest = load_manifest(
-                service_file, environment=environment, suppress_deprecation_warning=True
+                service_file,
+                environment=environment,
+                suppress_deprecation_warning=True,
+                ref_root=ref_root or None,
             )
             success(f"Successfully merged with {Path(service_file).name}")
             console.print(

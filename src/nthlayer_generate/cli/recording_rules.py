@@ -18,6 +18,7 @@ def generate_recording_rules_command(
     output: Optional[str] = None,
     environment: Optional[str] = None,
     dry_run: bool = False,
+    ref_root: Optional[str] = None,
 ) -> int:
     """Generate Prometheus recording rules from service specification.
 
@@ -26,6 +27,7 @@ def generate_recording_rules_command(
         output: Output file path (default: generated/recording-rules/{service}.yaml)
         environment: Environment name (dev, staging, prod)
         dry_run: If True, print YAML to stdout instead of writing file
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -52,7 +54,10 @@ def generate_recording_rules_command(
         # Parse service specification
         console.print("[bold]Parsing service specification...[/bold]")
         manifest = load_manifest(
-            service_file, environment=environment, suppress_deprecation_warning=True
+            service_file,
+            environment=environment,
+            suppress_deprecation_warning=True,
+            ref_root=ref_root or None,
         )
 
         # Print service info

@@ -21,6 +21,7 @@ def generate_alerts_command(
     runbook_url: str = "",
     notification_channel: str = "",
     grafana_url: str = "",
+    ref_root: str | None = None,
 ) -> int:
     """Generate alerts for a service based on dependencies.
 
@@ -35,6 +36,7 @@ def generate_alerts_command(
         runbook_url: Base URL for runbook links
         notification_channel: Notification channel (pagerduty, slack, etc.)
         grafana_url: Base URL for Grafana dashboard links
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -71,7 +73,10 @@ def generate_alerts_command(
 
     try:
         manifest = load_manifest(
-            service_path, environment=environment, suppress_deprecation_warning=True
+            service_path,
+            environment=environment,
+            suppress_deprecation_warning=True,
+            ref_root=ref_root or None,
         )
 
         # Show alert filtering strategy if environment specified

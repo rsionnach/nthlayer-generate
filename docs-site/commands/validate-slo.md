@@ -17,6 +17,7 @@ nthlayer validate-slo <service.yaml> [options]
 | `--env ENVIRONMENT` | Environment name (dev, staging, prod) |
 | `--format {table,json}` | Output format (default: table) |
 | `--prometheus-url URL` | Prometheus server URL |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 | `--demo` | Show demo output with sample data |
 
 ## Environment Variables

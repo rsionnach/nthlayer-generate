@@ -20,6 +20,7 @@ import yaml
 from nthlayer_common.manifest import load_manifest
 from rich.table import Table
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header, info, success
 from nthlayer_generate.metrics.discovery import discover_service_metrics
 from nthlayer_generate.metrics.models import MetricMatch, MetricRecommendation
@@ -35,6 +36,7 @@ def recommend_metrics_command(
     show_code: bool = False,
     environment: str | None = None,
     selector_label: str = "service",
+    ref_root: str | None = None,
 ) -> int:
     """
     Generate metric recommendations for a service.
@@ -56,6 +58,7 @@ def recommend_metrics_command(
         show_code: Show instrumentation code snippets
         environment: Optional environment name
         selector_label: Prometheus label for service selection
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0, 1, or 2)
@@ -70,7 +73,10 @@ def recommend_metrics_command(
     # Parse service file
     try:
         manifest = load_manifest(
-            service_file, environment=environment, suppress_deprecation_warning=True
+            service_file,
+            environment=environment,
+            suppress_deprecation_warning=True,
+            ref_root=ref_root or None,
         )
     except Exception as e:
         error(f"Error parsing service file: {e}")
@@ -394,6 +400,7 @@ def register_recommend_metrics_parser(subparsers: argparse._SubParsersAction) ->
         default="service",
         help="Prometheus label for service selection (default: service)",
     )
+    add_ref_root_argument(parser)
 
 
 def handle_recommend_metrics_command(args: argparse.Namespace) -> int:
@@ -407,4 +414,5 @@ def handle_recommend_metrics_command(args: argparse.Namespace) -> int:
         show_code=getattr(args, "show_code", False),
         environment=getattr(args, "environment", None),
         selector_label=getattr(args, "selector_label", "service"),
+        ref_root=getattr(args, "ref_root", None),
     )

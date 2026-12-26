@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 from typing import Optional
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error
 from nthlayer_generate.simulate.engine import run_simulation
 from nthlayer_generate.simulate.graph import build_dependency_models, build_failure_models
@@ -18,6 +19,7 @@ from nthlayer_generate.simulate.models import (
 )
 from nthlayer_generate.simulate.output import print_simulation_table
 from nthlayer_generate.simulate.what_if import apply_scenario, parse_what_if
+from nthlayer_generate.specs.scan import scan_ref_root
 
 
 def simulate_command(
@@ -30,6 +32,7 @@ def simulate_command(
     output_format: str = "table",
     min_p_sla: Optional[float] = None,
     demo: bool = False,
+    ref_root: Optional[str] = None,
 ) -> int:
     """
     Run Monte Carlo SLO simulation.
@@ -49,6 +52,8 @@ def simulate_command(
         output_format: Output format ("table" or "json").
         min_p_sla: Optional minimum P(meeting SLA) threshold for exit code.
         demo: If True, show demo output with sample data.
+        ref_root: Load root for v2 ``$ref`` paths (default: each manifest's
+            directory); in manifests_dir, for the manifests it holds.
 
     Returns:
         Exit code (0, 1, or 2).
@@ -60,7 +65,7 @@ def simulate_command(
     try:
         from nthlayer_common.manifest import load_manifest
 
-        manifests = [load_manifest(manifest_file)]
+        manifests = [load_manifest(manifest_file, ref_root=ref_root or None)]
     except FileNotFoundError:
         error(f"Manifest file not found: {manifest_file}")
         return 2
@@ -75,7 +80,9 @@ def simulate_command(
 
     # Load additional manifests from directory
     if manifests_dir:
-        dir_manifests = _load_manifests_from_dir(manifests_dir, exclude=manifest_file)
+        dir_manifests = _load_manifests_from_dir(
+            manifests_dir, exclude=manifest_file, ref_root=ref_root
+        )
         # A directory manifest with the target's name is another copy of the
         # target (or the same file by another path): the named one wins, or its
         # SLA was replaced by the copy's (opensrm-gxgo edge-cases).
@@ -145,7 +152,9 @@ def simulate_command(
     return exit_code
 
 
-def _load_manifests_from_dir(directory: str, exclude: str = "") -> list:
+def _load_manifests_from_dir(
+    directory: str, exclude: str = "", ref_root: Optional[str] = None
+) -> list:
     """Load all manifest YAML files from a directory.
 
     Silently skips files that are not valid manifests.
@@ -153,6 +162,7 @@ def _load_manifests_from_dir(directory: str, exclude: str = "") -> list:
     Args:
         directory: Path to directory containing manifest files.
         exclude: Filename to exclude (e.g., the primary manifest already loaded).
+        ref_root: Load root for the manifests it holds (see scan_ref_root).
 
     Returns:
         List of ReliabilityManifest objects.
@@ -172,7 +182,7 @@ def _load_manifests_from_dir(directory: str, exclude: str = "") -> list:
         if str(yaml_file) == exclude or yaml_file.name == exclude:
             continue
         try:
-            manifest = load_manifest(str(yaml_file))
+            manifest = load_manifest(str(yaml_file), ref_root=scan_ref_root(yaml_file, ref_root))
             manifests.append(manifest)
         except Exception:
             pass  # intentionally ignored: non-manifest YAML files in directory are skipped
@@ -278,6 +288,7 @@ def register_simulate_parser(subparsers: argparse._SubParsersAction) -> None:
         "--manifests-dir",
         help="Directory containing additional manifest files for dependencies",
     )
+    add_ref_root_argument(simulate_parser)
     simulate_parser.add_argument(
         "--runs",
         "-n",
@@ -339,4 +350,5 @@ def handle_simulate_command(args: argparse.Namespace) -> int:
         output_format=getattr(args, "output_format", "table"),
         min_p_sla=getattr(args, "min_p_sla", None),
         demo=getattr(args, "demo", False),
+        ref_root=getattr(args, "ref_root", None),
     )

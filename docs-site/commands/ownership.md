@@ -20,6 +20,7 @@ nthlayer ownership <service.yaml> [options]
 | `--pagerduty-token TOKEN` | PagerDuty API token |
 | `--k8s-namespace NAMESPACE` | Kubernetes namespace to search. Kubernetes is queried only when a namespace is named, here or in `NTHLAYER_K8S_NAMESPACE`, and needs the `kubernetes` extra (`pip install nthlayer-generate[kubernetes]`) |
 | `--codeowners-root PATH` | Root directory for CODEOWNERS file |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 | `--demo` | Show demo output with sample data |
 
 ## Environment Variables

@@ -22,6 +22,7 @@ The `generate-dashboard` command creates Grafana dashboards tailored to your ser
 | `--dry-run` | Print dashboard JSON without writing file |
 | `--full` | Include all template panels (default: overview only) |
 | `--prometheus-url, -p URL` | Prometheus URL for metric discovery |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ## Examples
 

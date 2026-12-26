@@ -96,14 +96,15 @@ formatting, and validation.
 
 ### 6. No orphaned TODOs
 
-Every `TODO` comment must reference a Beads issue ID:
-`# TODO(bd-xxxx): description`. TODOs without issue references rot
-and become invisible tech debt.
+Every `TODO` comment (and `FIXME`, `HACK`, `XXX`) must reference a Beads
+issue ID: `# TODO(opensrm-xxxx): description` (or `bd-xxxx`). TODOs without
+issue references rot and become invisible tech debt. When the bead closes,
+resolve the TODO, or reword it as a plain note of the decision.
 
 **Why:** Agents generate TODOs liberally as placeholders. Without tracking,
 they accumulate indefinitely.
 
-**Enforcement:** [LINT] — see `scripts/lint/no-orphan-todos.sh`
+**Enforcement:** [LINT] — see `scripts/lint/check-no-orphan-todos.sh` (comments in tracked Python, YAML, TOML and shell files)
 
 ## Promotion Ladder
 

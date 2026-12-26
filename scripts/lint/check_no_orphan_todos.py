@@ -43,17 +43,16 @@ def _is_word_char(char: str) -> bool:
 
 def _names_a_bead(rest: str) -> bool:
     """True when ``rest`` starts with ``(<prefix><id>)``: a bead prefix and a
-    non-empty id of letters, digits and dots (opensrm-6kqs.11)."""
+    non-empty id of letters, digits and dots, as in ``(opensrm-ab12)`` or a
+    child bead's ``(opensrm-ab12.3)``."""
     if not rest.startswith("(") or ")" not in rest:
         return False
     reference = rest[1 : rest.index(")")]
     for prefix in BEAD_PREFIXES:
+        if not reference.startswith(prefix):
+            continue
         bead_id = reference[len(prefix) :]
-        if (
-            reference.startswith(prefix)
-            and bead_id
-            and all(c.isalnum() or c == "." for c in bead_id)
-        ):
+        if bead_id and all(c.isalnum() or c == "." for c in bead_id):
             return True
     return False
 

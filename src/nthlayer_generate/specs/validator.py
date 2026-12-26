@@ -330,8 +330,9 @@ def validate_service_file(
         # v2 parser refuses one at load since 5.12.3, opensrm-f0co, so a v2
         # manifest never gets here with one.) A TypeError anywhere else, or
         # here with every availability a number, is a bug and propagates.
-        # TODO(opensrm-ev8r): drop the catch and
-        # _non_numeric_availability_error once srm/v1 checks the value too.
+        # The catch and _non_numeric_availability_error stay while srm/v1 is
+        # read: a srm/v1 ruling on the value is won't-fix under the srm/v1
+        # deprecation (opensrm-ev8r, closed 2026-12-18).
         try:
             warnings.extend(manifest.validate_contracts())
             if contract_registry is not None:

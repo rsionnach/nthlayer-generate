@@ -183,8 +183,9 @@ def _with_query(manifest: ReliabilityManifest, slo_name: str, query: str) -> Rel
 def test_an_slo_with_an_empty_error_query_is_left_out(tmp_path: Path) -> None:
     # A budgeted error_rate SLO with an indicator query reaches the generic
     # branch, which writes an empty error query: no window, so Sloth would
-    # refuse it. TODO(opensrm-8th0): the recording rules budget it, so Sloth
-    # should keep it; this pins today's skip.
+    # refuse it. The recording rules budget it; keeping it in Sloth is
+    # won't-fix (opensrm-8th0, Rob 2026-12-21: srm/v2 never sets
+    # indicator_query), and this test is the record of the skip.
     path = tmp_path / "query-service.yaml"
     path.write_text(_LEGACY_ERROR_RATE, encoding="utf-8")
     manifest = _load(path)

@@ -107,8 +107,9 @@ def budget_skip_reason(slo: SLODefinition) -> str | None:
     Writing no budget is better than writing a wrong one: a reader treats
     a missing series as no data.
 
-    TODO(opensrm-t13c): drop (a)'s error_rate case and (b)'s srm/v1 case
-    once common converts srm/v1 targets.
+    (a)'s error_rate case and (b)'s srm/v1 case stay while srm/v1 is read:
+    converting srm/v1 targets in common is won't-fix under the srm/v1
+    deprecation (opensrm-t13c, closed 2026-12-18).
     """
     # opensrm-t13c: a request-ratio objective is a success percentage. Under
     # 50 it is not one -- srm/v1 error_rate targets are MAXIMUM error rates

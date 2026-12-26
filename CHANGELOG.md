@@ -1,5 +1,22 @@
 # Changelog
 
+## [7.2.0](https://github.com/rsionnach/nthlayer-generate/compare/v7.1.2...v7.2.0) (2026-12-26)
+
+
+### Features
+
+* every manifest command takes --ref-root (opensrm-8znm) ([1f59443](https://github.com/rsionnach/nthlayer-generate/commit/1f59443280e814d4e757fa1fdade7616e9ada982))
+
+
+### Bug Fixes
+
+* migrate-manifest previews ref warnings (opensrm-xsz2) ([467a475](https://github.com/rsionnach/nthlayer-generate/commit/467a4758560ec571220482a6f147ebd312b70cff))
+
+
+### Documentation
+
+* say which manifests --ref-root covers (opensrm-0i7a) ([d6d2710](https://github.com/rsionnach/nthlayer-generate/commit/d6d2710c15b4469e06f3eeac1c3e0bc01bbbfe6c))
+
 ## [7.1.2](https://github.com/rsionnach/nthlayer-generate/compare/v7.1.1...v7.1.2) (2026-12-26)
 
 

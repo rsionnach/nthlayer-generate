@@ -25,7 +25,7 @@ from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest.parser import loader
 
 import nthlayer_generate
-from nthlayer_generate.cli.slo import _collect_hint
+from nthlayer_generate.cli.slo import _collect_hint, slo_show_command
 from nthlayer_generate.demo import build_parser, main
 from nthlayer_generate.specs.contracts import ContractRegistry
 
@@ -267,12 +267,24 @@ def test_every_load_in_the_package_passes_a_ref_root() -> None:
     assert without == ["cli/init.py"]
 
 
-def test_the_collect_command_slo_show_suggests_loads_the_same_manifest() -> None:
-    hint = _collect_hint("a b", str(AI_GATE), str(V2_EXAMPLES))
+def test_the_collect_command_slo_show_prints_loads_the_same_manifest(
+    examples: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Read back from the output, on one line: the console wraps at its width,
+    and a command broken across lines does not run when pasted."""
+    manifest = examples / "services" / "ai-gate.yaml"
+    code = slo_show_command("a b", str(manifest), ref_root=str(examples))
+    assert code == 0
+
+    (hint,) = [
+        line for line in capsys.readouterr().out.splitlines() if "nthlayer slo collect" in line
+    ]
     args = build_parser().parse_args(shlex.split(hint)[1:])
     assert (args.command, args.slo_command, args.service) == ("slo", "collect", "a b")
-    assert (args.file, args.ref_root) == (str(AI_GATE), str(V2_EXAMPLES))
-    # Unchanged without a root: the goldens pin it.
+    assert (args.file, args.ref_root) == (str(manifest), str(examples))
+
+
+def test_the_collect_hint_is_unchanged_without_a_root() -> None:
     assert _collect_hint("svc", str(API), None) == "nthlayer slo collect svc"
 
 

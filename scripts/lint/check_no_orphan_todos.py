@@ -8,7 +8,10 @@ Only comments count, as the rule says. Python comments are read with
 ``tokenize``, so a marker inside a string literal (a placeholder that a
 generator writes into its output, say) is not a comment. YAML, TOML and
 shell comments start at a ``#`` at the start of the line or after
-whitespace. Prose in Markdown is not scanned: a sentence about TODOs is not
+whitespace. That reading is a heuristic with two known gaps: a `` #`` inside
+a quoted value or a YAML block scalar is read as a comment (a false
+positive), and a comment right after a non-space character (``a=1;# x``) is
+missed. Prose in Markdown is not scanned: a sentence about TODOs is not
 a TODO. The files are the ones git tracks, so nothing generated or ignored
 is read.
 
@@ -22,6 +25,7 @@ it to check.
 from __future__ import annotations
 
 import io
+import os
 import subprocess
 import sys
 import tokenize
@@ -126,13 +130,18 @@ def tracked_files(root: Path) -> list[str]:
     listed = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z"],
         capture_output=True,
-        text=True,
         check=True,
     )
-    return sorted(p for p in listed.stdout.split("\0") if p.endswith(SUFFIXES))
+    # Paths are bytes; decode them as the OS does, so a name that is not
+    # UTF-8 still opens.
+    paths = (os.fsdecode(p) for p in listed.stdout.split(b"\0") if p)
+    return sorted(p for p in paths if p.endswith(SUFFIXES))
 
 
 def main(argv: list[str]) -> int:
+    # A path that is not UTF-8 is printed escaped, not refused.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="backslashreplace")
     root = Path(argv[1] if len(argv) > 1 else ".")
     try:
         paths = tracked_files(root)

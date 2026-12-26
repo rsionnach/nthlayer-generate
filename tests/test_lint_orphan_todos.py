@@ -7,6 +7,7 @@ state it. Only comments count; prose and string literals are not TODOs.
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 from pathlib import Path
 
@@ -124,6 +125,18 @@ def test_a_file_that_cannot_be_checked_exits_2(tmp_path: Path, rel: str, content
     )
     assert result.returncode == 2
     assert result.stderr == b""  # reported, not a traceback
+
+
+def test_a_tracked_file_whose_name_is_not_utf8_is_checked(tmp_path: Path) -> None:
+    root = _repo(tmp_path, {"pkg/mod.py": "x = 1\n"})
+    name = os.fsencode(str(root)) + b"/caf\xe9.py"
+    with open(name, "wb") as handle:
+        handle.write(b"# TODO: tag me\n")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    result = subprocess.run(
+        ["bash", str(LINT / "check-no-orphan-todos.sh"), str(root)], capture_output=True
+    )
+    assert (result.returncode, result.stderr) == (1, b"")
 
 
 def test_an_untracked_file_is_not_read(tmp_path: Path) -> None:

@@ -7,8 +7,10 @@ Usage::
     nthlayer migrate-manifest service.yaml --dry-run
     nthlayer migrate-manifest service.yaml --allow-lossy --service-type api
 
-Acceptance (opensrm-b22.2): converts every demo spec; output round-trips
-through the v2 parser without loss of canonical fields.
+Acceptance: converts every srm/v1 demo spec (opensrm-b22.2) and every
+published opensrm/v1 example (opensrm-pnmv), and the output parses with the v2
+parser. An opensrm/v1 field v2 has no place for is listed, and refused unless
+``--allow-lossy``.
 """
 
 from __future__ import annotations
@@ -59,7 +61,7 @@ def register_migrate_manifest_parser(
         action="store_true",
         help=(
             "Write the v2 manifest even though some opensrm/v1 fields have no v2 "
-            "equivalent (they are listed)"
+            "equivalent (each one is listed in a warning)"
         ),
     )
     p.add_argument(
@@ -110,31 +112,17 @@ def migrate_manifest_command(
         error(f"Manifest is not a YAML object: {manifest_path}")
         return 1
 
-    if data.get("apiVersion") == "opensrm.nthlayer.io/v2":
+    api_version = data.get("apiVersion")
+    if api_version == "opensrm.nthlayer.io/v2":
         success(f"{in_path.name} is already opensrm.nthlayer.io/v2 — no migration needed.")
         return 0
 
-    api_version = data.get("apiVersion")
     if is_opensrm_v1_format(data):
         source = "opensrm/v1"
-        try:
-            result = convert_opensrm_v1_to_v2(data, service_type=service_type)
-        except ValueError as exc:
-            error(f"Cannot convert {manifest_path}: {exc}")
+        converted = _convert_opensrm_v1(data, manifest_path, allow_lossy, service_type)
+        if converted is None:
             return 1
-        for field in result.unmapped:
-            if field.kind == "dropped":
-                warning(f"Not migrated: {field.path} — {field.reason}")
-            else:
-                warning(f"Converted with an assumption: {field.path} — {field.reason} (check it)")
-        if result.lossy and not allow_lossy:
-            dropped = sum(1 for f in result.unmapped if f.kind == "dropped")
-            error(
-                f"{dropped} field(s) in {manifest_path} have no v2 equivalent; "
-                "nothing written. Re-run with --allow-lossy to write the v2 manifest without them."
-            )
-            return 1
-        v2_data = result.manifest
+        v2_data = converted
     elif api_version == "srm/v1":
         source = "srm/v1"
         if service_type is not None or allow_lossy:
@@ -189,23 +177,20 @@ def migrate_manifest_command(
         + yaml.safe_dump(placed.written, default_flow_style=False, sort_keys=False)
     )
 
-    # Before the dry-run return, so a preview says so too.
+    # Before the dry-run return, so a preview warns as the write would.
     for ref, was in placed.climbing:
         if was is None:
             # Kept as written: only a different v1 path changes what is written.
-            advice = (
-                "move the file under that directory, point the v1 openslo path at it, and re-run"
-            )
+            advice = "point the v1 openslo path at it, and re-run"
         else:
             # Rewritten from an absolute path, relative to wherever the output goes.
-            advice = (
-                f"move the file under that directory (and update the v1 path {was!r}), "
-                "or write the output beside the file"
-            )
+            advice = f"update the v1 path {was!r}, or write the output beside the file"
         warning(
             f"openslo $ref {ref!r} climbs out of {out_path.parent}, which a "
-            f"default load refuses; {advice}"
+            "default load refuses; load the output with a --ref-root that holds it and "
+            f"the file, or move the file under {out_path.parent} and {advice}"
         )
+    _warn_relative_refs(placed.kept, in_path, out_path)
 
     if dry_run:
         header(f"Migration preview: {in_path.name}")
@@ -216,8 +201,6 @@ def migrate_manifest_command(
     if out_path.exists() and not force:
         error(f"Output file exists: {out_path} — use --force to overwrite")
         return 1
-
-    _warn_relative_refs(placed.kept, in_path, out_path)
 
     # An output directory that exists as a file, or cannot be written, is an
     # ordinary filesystem state, not a crash (opensrm-mnzi).
@@ -230,6 +213,33 @@ def migrate_manifest_command(
 
     success(f"Migrated {in_path.name} → {out_path}")
     return 0
+
+
+def _convert_opensrm_v1(
+    data: dict[str, Any], manifest_path: str, allow_lossy: bool, service_type: str | None
+) -> dict[str, Any] | None:
+    """Convert an opensrm/v1 document, warning of every field that did not
+    carry over exactly. None, with the error reported, when it cannot be
+    converted or would drop a field without *allow_lossy*."""
+    try:
+        result = convert_opensrm_v1_to_v2(data, service_type=service_type)
+    except ValueError as exc:
+        error(f"Cannot convert {manifest_path}: {exc}")
+        return None
+    dropped = 0
+    for field in result.unmapped:
+        if field.kind == "dropped":
+            dropped += 1
+            warning(f"Not migrated: {field.path} — {field.reason}")
+        else:
+            warning(f"Converted with an assumption: {field.path} — {field.reason} (check it)")
+    if dropped and not allow_lossy:
+        error(
+            f"{dropped} field(s) in {manifest_path} have no v2 equivalent (listed above); "
+            "nothing written. Re-run with --allow-lossy to write the v2 manifest without them."
+        )
+        return None
+    return result.manifest
 
 
 _TIDY_PLACES = 12

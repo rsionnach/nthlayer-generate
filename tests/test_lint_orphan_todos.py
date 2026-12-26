@@ -35,6 +35,7 @@ _spec.loader.exec_module(check)
         "# TODO(opensrm-6kqs.11): a child bead",
         "# PXXXXXX is a PagerDuty id placeholder",  # not a whole word
         "# TODOs rot when untracked",  # prose: not the marker word
+        "# MY_TODO and TODO_LIST are identifiers",  # _ is a word character
     ],
 )
 def test_a_tagged_marker_or_no_marker_passes(comment: str) -> None:
@@ -52,9 +53,28 @@ def test_a_tagged_marker_or_no_marker_passes(comment: str) -> None:
         ("# TODO(opensrm-) no id", "TODO"),
         ("# TODO(PROJ-12) not a bead", "TODO"),
         ("# TODO (opensrm-ab12) space before the reference", "TODO"),
+        ("# TODO(opensrm-a b) a space in the id", "TODO"),
+        ("# TODO(opensrm-ab/12) a slash in the id", "TODO"),
+        ("# TODO(opensrm-ab12 never closed", "TODO"),
+        ("# TODO(opensrm-ab12", "TODO"),  # the reference must close
     ],
 )
 def test_an_untagged_marker_is_reported(comment: str, marker: str) -> None:
+    assert check.untagged_markers(comment) == [marker]
+
+
+def test_every_occurrence_of_a_marker_is_checked() -> None:
+    """A tagged TODO earlier in the comment does not cover a later one."""
+    assert check.untagged_markers("# TODO(opensrm-ab12) done, TODO: this one") == ["TODO"]
+
+
+@pytest.mark.parametrize(
+    ("comment", "marker"),
+    [
+        ("# TODO_LIST fine, but TODO: not this", "TODO"),
+    ],
+)
+def test_an_identifier_does_not_hide_a_later_marker(comment: str, marker: str) -> None:
     assert check.untagged_markers(comment) == [marker]
 
 
@@ -137,6 +157,34 @@ def test_a_tracked_file_whose_name_is_not_utf8_is_checked(tmp_path: Path) -> Non
         ["bash", str(LINT / "check-no-orphan-todos.sh"), str(root)], capture_output=True
     )
     assert (result.returncode, result.stderr) == (1, b"")
+
+
+def test_a_tracked_file_that_cannot_be_opened_exits_2(tmp_path: Path) -> None:
+    """A tracked name that is a directory (here a symlink to one) raises an
+    OSError on read: reported, exit 2."""
+    root = _repo(tmp_path, {"pkg/mod.py": "x = 1\n"})
+    (root / "linked.py").symlink_to(root / "pkg", target_is_directory=True)
+    subprocess.run(["git", "-C", str(root), "add", "linked.py"], check=True)
+    result = subprocess.run(
+        ["bash", str(LINT / "check-no-orphan-todos.sh"), str(root)], capture_output=True
+    )
+    assert (result.returncode, result.stderr) == (2, b"")
+
+
+def test_a_root_git_cannot_list_exits_2(tmp_path: Path) -> None:
+    (tmp_path / "mod.py").write_text("# TODO: here\n", encoding="utf-8")
+    assert _run(tmp_path) == 2
+
+
+@pytest.mark.parametrize(("source", "code"), [("x = 1\n", 0), ("x = 1  # TODO: tag me\n", 1)])
+def test_the_wrapper_checks_the_current_directory_by_default(
+    tmp_path: Path, source: str, code: int
+) -> None:
+    root = _repo(tmp_path, {"pkg/mod.py": source})
+    result = subprocess.run(
+        ["bash", str(LINT / "check-no-orphan-todos.sh")], capture_output=True, cwd=root
+    )
+    assert result.returncode == code
 
 
 def test_an_untracked_file_is_not_read(tmp_path: Path) -> None:

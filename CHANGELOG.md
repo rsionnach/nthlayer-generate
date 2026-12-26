@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.1.2](https://github.com/rsionnach/nthlayer-generate/compare/v7.1.1...v7.1.2) (2026-12-26)
+
+
+### Documentation
+
+* _names_a_bead's docstring and order (opensrm-m71q) ([38a2411](https://github.com/rsionnach/nthlayer-generate/commit/38a24118ca587673f8ad9252044d7a755c3efd00))
+* TODOs naming closed beads become notes (opensrm-wr76) ([14032c4](https://github.com/rsionnach/nthlayer-generate/commit/14032c4a4d7db53a6b43bbaa67ff3c44de3181c2))
+
 ## [7.1.1](https://github.com/rsionnach/nthlayer-generate/compare/v7.1.0...v7.1.1) (2026-12-25)
 
 

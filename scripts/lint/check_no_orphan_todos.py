@@ -13,7 +13,10 @@ a TODO. The files are the ones git tracks, so nothing generated or ignored
 is read.
 
 Usage: check_no_orphan_todos.py [REPO_ROOT]. Exit 1 when any marker is
-untagged, 2 when the files could not be listed.
+untagged; 2 when the check could not run: the files could not be listed, or
+a tracked file could not be read as UTF-8 or, for Python, tokenized. A
+tracked file deleted from the working tree is skipped: there is nothing in
+it to check.
 """
 
 from __future__ import annotations
@@ -85,12 +88,34 @@ def hash_comments(source: str) -> list[tuple[int, str]]:
     return comments
 
 
+class UnreadableFileError(Exception):
+    """A tracked file the check could not read or tokenize."""
+
+    def __init__(self, rel: str, error: Exception) -> None:
+        super().__init__(f"{rel}: {error}")
+        self.rel = rel
+
+
+def _comments(root: Path, rel: str) -> list[tuple[int, str]]:
+    """The comments in one tracked file; none when it was deleted."""
+    path = root / rel
+    if not path.exists():
+        return []
+    try:
+        source = path.read_text(encoding="utf-8")
+        return python_comments(source) if rel.endswith(".py") else hash_comments(source)
+    except (OSError, UnicodeDecodeError, SyntaxError, tokenize.TokenError) as error:
+        raise UnreadableFileError(rel, error) from error
+
+
 def violations(root: Path, paths: list[str]) -> list[tuple[str, int, str]]:
-    """``(path, line, comment)`` for each comment holding an untagged marker."""
+    """``(path, line, comment)`` for each comment holding an untagged marker.
+
+    Raises UnreadableFileError for a file it cannot read or tokenize.
+    """
     found = []
     for rel in paths:
-        source = (root / rel).read_text(encoding="utf-8")
-        comments = python_comments(source) if rel.endswith(".py") else hash_comments(source)
+        comments = _comments(root, rel)
         for line, comment in comments:
             if untagged_markers(comment):
                 found.append((rel, line, comment.strip()))
@@ -114,7 +139,11 @@ def main(argv: list[str]) -> int:
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"ERROR: could not list the files git tracks in {root}: {error}")
         return 2
-    found = violations(root, paths)
+    try:
+        found = violations(root, paths)
+    except UnreadableFileError as error:
+        print(f"ERROR: could not check {error}")
+        return 2
     for rel, line, comment in found:
         print(f"ERROR: Orphaned TODO at {rel}:{line}")
         print(f"  Found: {comment}")

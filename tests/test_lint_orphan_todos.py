@@ -100,6 +100,32 @@ def test_a_hash_comment_orphan_fails_the_script(tmp_path: Path, rel: str) -> Non
     assert _run(root) == 1
 
 
+def test_a_tracked_file_deleted_from_the_tree_is_skipped(tmp_path: Path) -> None:
+    root = _repo(tmp_path, {"pkg/mod.py": "x = 1\n", "gone.py": "# TODO(opensrm-ab12): ok\n"})
+    (root / "gone.py").unlink()
+    assert _run(root) == 0
+
+
+@pytest.mark.parametrize(
+    ("rel", "content"),
+    [
+        ("latin1.py", "# caf\xe9\n".encode("latin-1")),
+        ("latin1.yaml", "k: caf\xe9\n".encode("latin-1")),
+        ("broken.py", b'x = """never closed\n'),
+        ("dedent.py", b"if x:\n        y = 1\n    z = 2\n"),
+    ],
+)
+def test_a_file_that_cannot_be_checked_exits_2(tmp_path: Path, rel: str, content: bytes) -> None:
+    root = _repo(tmp_path, {"pkg/mod.py": "x = 1\n"})
+    (root / rel).write_bytes(content)
+    subprocess.run(["git", "-C", str(root), "add", rel], check=True)
+    result = subprocess.run(
+        ["bash", str(LINT / "check-no-orphan-todos.sh"), str(root)], capture_output=True
+    )
+    assert result.returncode == 2
+    assert result.stderr == b""  # reported, not a traceback
+
+
 def test_an_untracked_file_is_not_read(tmp_path: Path) -> None:
     root = _repo(tmp_path, {"pkg/mod.py": "x = 1\n"})
     (root / "scratch.py").write_text("# TODO: untracked\n", encoding="utf-8")

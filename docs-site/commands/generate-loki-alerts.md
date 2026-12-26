@@ -18,6 +18,7 @@ Automatically generates LogQL alert rules for Grafana Loki Ruler based on your s
 |--------|-------------|
 | `--output`, `-o` | Output file path (default: `generated/{service}/loki-alerts.yaml`) |
 | `--dry-run` | Preview alerts without writing file |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ## Examples
 

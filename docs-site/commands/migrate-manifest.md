@@ -32,7 +32,7 @@ A file that is already `opensrm.nthlayer.io/v2` is reported and left alone
 | `--output`, `-o <path>` | Where to write the v2 manifest. Default: beside the input, as `<name>.v2.yaml`. |
 | `--dry-run` | Print the v2 YAML instead of writing a file. |
 | `--force` | Overwrite an existing output file. |
-| `--allow-lossy` | Write the v2 manifest even though some `opensrm/v1` fields have no v2 equivalent (they are listed). |
+| `--allow-lossy` | Write the v2 manifest even though some `opensrm/v1` fields have no v2 equivalent (each one is listed in a warning). |
 | `--service-type <type>` | The `spec.service.type` to use when an `opensrm/v1` manifest has no `spec.type`. |
 
 `--allow-lossy` and `--service-type` apply only to `opensrm/v1` input. With
@@ -77,12 +77,14 @@ An `opensrm/v1` manifest can point at OpenSLO files
   directory, so it names the same file wherever the output is written.
   Symlinks are resolved first, as the loader resolves them.
 - **A relative path** is kept as written. It is checked against the input's
-  directory. If you write the output to a different directory, a warning says
-  the reference will resolve differently from there.
+  directory. If you write the output to a different directory (or preview that
+  with `--dry-run`), a warning says the reference will resolve differently from
+  there.
 - **A reference that climbs out of the output's directory** (`../...`) is
   written, with a warning, because a default load refuses it. Move the file
-  under the output's directory, write the output beside the file, or give
-  `validate`, `plan` and `apply` a wider `--ref-root` that holds both.
+  under the output's directory, write the output beside the file, or load the
+  output with a wider `--ref-root` that holds both (see
+  [the `$ref` load root](../reference/cli.md#the-ref-load-root)).
 
 ## Exit codes
 

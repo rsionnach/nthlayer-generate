@@ -1,4 +1,8 @@
-"""What a directory scan says about files it could not classify (opensrm-3435).
+"""What the directory scans share.
+
+``could_not_tell_line`` is what a scan says about files it could not classify
+(opensrm-3435); ``scan_ref_root`` is the load root it gives each file
+(opensrm-8znm).
 
 nthlayer-common's ``classify_manifest_file`` answers UNREADABLE when it cannot
 tell whether a file is a manifest: the file cannot be read, or it does not
@@ -24,3 +28,20 @@ def could_not_tell_line(paths: Sequence[Path]) -> str | None:
         f"parse though it names an OpenSRM format; fix it, or name a manifest "
         f"<service>.reliability.yaml to see its own load error): {names}"
     )
+
+
+def scan_ref_root(path: Path, ref_root: str | Path | None) -> str | Path | None:
+    """The ``--ref-root`` to load a scanned *path* with: *ref_root* when it holds
+    the file, else None, the file's own directory.
+
+    common refuses to load a file its root does not hold, whatever the format.
+    That is right for a manifest the user named along with the root, but a scan
+    finds files nobody named: the root widens what those inside it may
+    ``$ref``, and the others load as they do without it (opensrm-8znm).
+    """
+    if not ref_root:
+        return None
+    # path.parent, resolved, as common's loader compares them.
+    if path.parent.resolve().is_relative_to(Path(ref_root).resolve()):
+        return ref_root
+    return None

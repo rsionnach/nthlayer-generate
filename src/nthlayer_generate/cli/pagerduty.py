@@ -39,6 +39,7 @@ def setup_pagerduty_command(
     api_key: str | None = None,
     environment: str | None = None,
     dry_run: bool = False,
+    ref_root: str | None = None,
 ) -> int:
     """
     Setup PagerDuty integration for a service.
@@ -48,6 +49,7 @@ def setup_pagerduty_command(
         api_key: PagerDuty API key (or use PAGERDUTY_API_KEY env var)
         environment: Optional environment name (dev, staging, prod)
         dry_run: Preview what would be created without making changes
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 = success, 1 = error)
@@ -77,7 +79,10 @@ def setup_pagerduty_command(
     # Parse service file with optional environment overrides
     try:
         manifest = load_manifest(
-            service_file, environment=environment, suppress_deprecation_warning=True
+            service_file,
+            environment=environment,
+            suppress_deprecation_warning=True,
+            ref_root=ref_root or None,
         )
     except Exception as e:
         error(f"Error parsing service file: {e}")

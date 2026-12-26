@@ -37,6 +37,7 @@ def generate_dashboard_command(
     full_panels: bool = False,
     quiet: bool = False,
     prometheus_url: Optional[str] = None,
+    ref_root: Optional[str] = None,
 ) -> int:
     """Generate Grafana dashboard from service specification.
 
@@ -49,6 +50,7 @@ def generate_dashboard_command(
             accepted for old scripts with a FutureWarning (opensrm-l0xo)
         quiet: Suppress output (for use in orchestrator)
         prometheus_url: Optional Prometheus URL for metric discovery
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -84,7 +86,10 @@ def generate_dashboard_command(
         # Parse service file
         log("Parsing service specification...")
         manifest = load_manifest(
-            service_file, environment=environment, suppress_deprecation_warning=True
+            service_file,
+            environment=environment,
+            suppress_deprecation_warning=True,
+            ref_root=ref_root or None,
         )
 
         log(f"   Service: {manifest.name}")

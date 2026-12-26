@@ -12,13 +12,17 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import shlex
 from pathlib import Path
 from typing import Any
 
 from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceFormat, load_manifest
+from rich.markup import escape
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, header
 from nthlayer_generate.core.slo_kind import slo_kind
+from nthlayer_generate.specs.scan import scan_ref_root
 
 
 def _is_objective(manifest: ReliabilityManifest, slo: SLODefinition) -> bool:
@@ -76,11 +80,27 @@ def _target_label(manifest: ReliabilityManifest, slo: SLODefinition) -> str:
     return f"{slo.target} {slo.unit}" if slo.unit else f"{slo.target}"
 
 
+def _collect_hint(service: str, service_file: str | None, ref_root: str | None) -> str:
+    """The ``slo collect`` command to run next. A manifest that needed
+    ``--ref-root`` needs it, and the same file, there too (opensrm-8znm)."""
+    if not ref_root:
+        return f"nthlayer slo collect {service}"
+    argv = ["nthlayer", "slo", "collect", service]
+    if service_file:
+        argv += ["--file", service_file]
+    return shlex.join([*argv, "--ref-root", ref_root])
+
+
 def slo_show_command(
     service: str,
     service_file: str | None = None,
+    ref_root: str | None = None,
 ) -> int:
-    """Show SLOs and current error budget for a service."""
+    """Show SLOs and current error budget for a service.
+
+    ``ref_root`` is the load root for v2 ``$ref`` paths (default: the
+    manifest's directory).
+    """
     console.print()
     header(f"SLO Status: {service}")
     console.print()
@@ -104,7 +124,9 @@ def slo_show_command(
             return 1
 
     try:
-        manifest = load_manifest(service_path, suppress_deprecation_warning=True)
+        manifest = load_manifest(
+            service_path, suppress_deprecation_warning=True, ref_root=ref_root or None
+        )
     except Exception as e:
         console.print(f"[red]Error parsing service file:[/red] {e}")
         return 1
@@ -166,14 +188,21 @@ def slo_show_command(
     console.print(f"[bold]Total:[/bold] {len(slos)} SLO(s) defined")
     console.print()
     console.print("[dim]To collect metrics and calculate actual budget:[/dim]")
-    console.print(f"  [cyan]nthlayer slo collect {service}[/cyan]")
+    # soft_wrap: a wrapped command does not run when pasted.
+    console.print(
+        f"  [cyan]{escape(_collect_hint(service, service_file, ref_root))}[/cyan]", soft_wrap=True
+    )
     console.print()
 
     return 0
 
 
-def slo_list_command() -> int:
-    """List all SLOs across all services."""
+def slo_list_command(ref_root: str | None = None) -> int:
+    """List all SLOs across all services.
+
+    ``ref_root`` is the load root for the v2 ``$ref`` paths of the manifests
+    inside that root (see scan_ref_root).
+    """
     print()
     print("=" * 70)
     print("  All SLOs")
@@ -191,7 +220,11 @@ def slo_list_command() -> int:
 
         for service_file in search_path.glob("*.yaml"):
             try:
-                manifest = load_manifest(service_file, suppress_deprecation_warning=True)
+                manifest = load_manifest(
+                    service_file,
+                    suppress_deprecation_warning=True,
+                    ref_root=scan_ref_root(service_file, ref_root),
+                )
 
                 for slo in manifest.slos:
                     all_slos.append(
@@ -256,8 +289,13 @@ def slo_collect_command(
     service: str,
     prometheus_url: str | None = None,
     service_file: str | None = None,
+    ref_root: str | None = None,
 ) -> int:
-    """Collect metrics from Prometheus and calculate error budget."""
+    """Collect metrics from Prometheus and calculate error budget.
+
+    ``ref_root`` is the load root for v2 ``$ref`` paths (default: the
+    manifest's directory).
+    """
     # Get Prometheus URL from env or arg
     prom_url: str = (
         prometheus_url or os.environ.get("NTHLAYER_PROMETHEUS_URL") or "http://localhost:9090"
@@ -285,7 +323,9 @@ def slo_collect_command(
             return 1
 
     try:
-        manifest = load_manifest(service_path, suppress_deprecation_warning=True)
+        manifest = load_manifest(
+            service_path, suppress_deprecation_warning=True, ref_root=ref_root or None
+        )
     except Exception as e:
         print(f"Error parsing service file: {e}")
         return 1
@@ -504,9 +544,11 @@ def register_slo_parser(subparsers: argparse._SubParsersAction) -> None:
     show_parser = slo_subparsers.add_parser("show", help="Show SLO details and budget")
     show_parser.add_argument("service", help="Service name")
     show_parser.add_argument("--file", help="Path to service YAML file")
+    add_ref_root_argument(show_parser)
 
     # slo list
-    slo_subparsers.add_parser("list", help="List all SLOs")
+    list_parser = slo_subparsers.add_parser("list", help="List all SLOs")
+    add_ref_root_argument(list_parser)
 
     # slo collect
     collect_parser = slo_subparsers.add_parser(
@@ -514,6 +556,7 @@ def register_slo_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     collect_parser.add_argument("service", help="Service name")
     collect_parser.add_argument("--file", help="Path to service YAML file")
+    add_ref_root_argument(collect_parser)
     collect_parser.add_argument(
         "--prometheus-url",
         help="Prometheus server URL (or set NTHLAYER_PROMETHEUS_URL)",
@@ -528,14 +571,16 @@ def handle_slo_command(args: argparse.Namespace) -> int:
         return slo_show_command(
             service=args.service,
             service_file=getattr(args, "file", None),
+            ref_root=getattr(args, "ref_root", None),
         )
     elif command == "list":
-        return slo_list_command()
+        return slo_list_command(ref_root=getattr(args, "ref_root", None))
     elif command == "collect":
         return slo_collect_command(
             service=args.service,
             prometheus_url=getattr(args, "prometheus_url", None),
             service_file=getattr(args, "file", None),
+            ref_root=getattr(args, "ref_root", None),
         )
     else:
         print("Usage: nthlayer slo <command>")

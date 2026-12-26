@@ -517,6 +517,20 @@ class TestOpensrmV1:
         refs = [c for c in calls if "extra-slo.yaml" in c]
         assert len(refs) == 1
 
+    def test_a_dry_run_warns_as_the_write_would(self, tmp_path, monkeypatch):
+        """A preview for another directory showed the YAML and not that its
+        relative $ref would resolve elsewhere (opensrm-xsz2)."""
+        calls = self._capture_warnings(monkeypatch)
+        p = self._with_openslo_ref(tmp_path)
+        out = tmp_path / "elsewhere" / "svc.v2.yaml"
+        assert self._run(str(p), output_path=str(out), dry_run=True) == 0
+        assert not out.parent.exists()
+        previewed = list(calls)
+        calls.clear()
+        assert self._run(str(p), output_path=str(out)) == 0
+        assert len(previewed) == 1 and "extra-slo.yaml" in previewed[0]
+        assert previewed == calls
+
     def test_relative_ref_silent_when_output_beside_input(self, tmp_path, monkeypatch):
         calls = self._capture_warnings(monkeypatch)
         p = self._with_openslo_ref(tmp_path)
@@ -564,7 +578,9 @@ class TestOpensrmV1:
         out = tmp_path / "elsewhere" / "svc.v2.yaml"
         assert self._run(str(p), output_path=str(out)) == 0
         assert yaml.safe_load(out.read_text())["spec"]["slo"][0] == {"$ref": "../extra-slo.yaml"}
-        assert [c for c in calls if "climbs out" in c and "../extra-slo.yaml" in c] != []
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "../extra-slo.yaml" in climbs
+        assert "--ref-root" in climbs
         # It was absolute, so the "relative ref moved" warning is not its.
         assert not [c for c in calls if "is relative" in c]
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
@@ -585,12 +601,12 @@ class TestOpensrmV1:
         assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
     def test_the_climb_warning_offers_a_fix_the_cli_can_make(self, tmp_path, monkeypatch):
-        """generate has no ref-root option, so the advice is to move the file
-        or the output (opensrm-rp5r)."""
+        """Move the file or the output (opensrm-rp5r), or name a root: every
+        command that loads a manifest takes one (opensrm-8znm)."""
         calls = self._capture_warnings(monkeypatch)
         assert self._run(str(self._shared_ref(tmp_path))) == 0
         (climbs,) = [c for c in calls if "climbs out" in c]
-        assert "ref root" not in climbs
+        assert "--ref-root" in climbs
         # Rewritten from an absolute path: moving the output beside the file works.
         assert "or write the output beside the file" in climbs
 
@@ -605,7 +621,30 @@ class TestOpensrmV1:
         assert self._run(str(p)) == 0
         (climbs,) = [c for c in calls if "climbs out" in c]
         assert "point the v1 openslo path at it, and re-run" in climbs
+        assert "--ref-root" in climbs
         assert "write the output beside" not in climbs
+
+    def test_no_root_is_offered_for_a_kept_ref_that_names_another_file(self, tmp_path, monkeypatch):
+        """From an output at another depth the same words name a file that is
+        not there, and no --ref-root makes that load."""
+        calls = self._capture_warnings(monkeypatch)
+        p = self._shared_ref(tmp_path)
+        doc = yaml.safe_load(p.read_text())
+        doc["spec"]["slos"]["openslo"][0]["path"] = "../shared/extra-slo.yaml"
+        p.write_text(yaml.safe_dump(doc))
+        out = tmp_path / "b" / "c" / "svc.v2.yaml"
+        assert self._run(str(p), output_path=str(out)) == 0
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "--ref-root" not in climbs
+        assert "point the v1 openslo path at it, and re-run" in climbs
+
+        # A sibling directory at the same depth names the same file.
+        calls.clear()
+        out = tmp_path / "other" / "svc.v2.yaml"
+        assert self._run(str(p), output_path=str(out)) == 0
+        (climbs,) = [c for c in calls if "climbs out" in c]
+        assert "--ref-root" in climbs
+        assert self._slo_names(out, ref_root=tmp_path) == ["my-service-availability"]
 
     def test_placing_refs_leaves_the_converted_manifest_unchanged(self, tmp_path):
         """_place_refs returns the manifest to write; it does not edit its
@@ -718,17 +757,17 @@ OPENSRM_EXAMPLES = OPENSRM / "examples"
 # (§4 spec.type row). Tuple: (service_type needed, a dropped path §4 names).
 OPENSRM_EXAMPLE_EXPECTATIONS: dict[str, tuple[str | None, str]] = {
     # §4 spec.observability.metrics; also judgment.reversal_rate/high_confidence_failure, contract.judgment
-    "ai-gate-full.yaml": (None, "spec.observability"),
+    "ai-gate-full.yaml": (None, "spec.observability.metrics"),
     # §4 spec.observability.metrics; also spec.slos.judgment.reversal_rate
-    "ai-gate-minimal.yaml": (None, "spec.observability"),
+    "ai-gate-minimal.yaml": (None, "spec.observability.metrics"),
     # §4 spec.observability.metrics; also judgment.reversal_rate/high_confidence_failure
-    "ai-gate-security-scanner.yaml": (None, "spec.observability"),
+    "ai-gate-security-scanner.yaml": (None, "spec.observability.metrics"),
     # §4 spec.type absent => --service-type; spec.deployment, notifications, slos.throughput unmapped
     "api-full.yaml": ("api", "spec.deployment"),
     # §4 spec.type absent (labels.type is metadata) => --service-type; spec.deployment unmapped
     "api-internal.yaml": ("api", "spec.deployment"),
     # §4 spec.observability.metrics unmapped
-    "api-minimal.yaml": (None, "spec.observability"),
+    "api-minimal.yaml": (None, "spec.observability.metrics"),
     # §4 spec.slos.success_rate / schedule_adherence / data_freshness / throughput unmapped
     "batch-etl.yaml": (None, "spec.slos.success_rate"),
     # §4 spec.slos.replication_lag / throughput unmapped; spec.deployment unmapped
@@ -775,4 +814,6 @@ def test_opensrm_example_migrates_per_field_map(tmp_path, monkeypatch, name):
     written = yaml.safe_load(out.read_text())
     assert written["apiVersion"] == "opensrm.nthlayer.io/v2"
     assert written["metadata"]["name"] == yaml.safe_load(src.read_text())["metadata"]["name"]
-    assert any(c.startswith(f"Not migrated: {dropped_path}") for c in calls)
+    # The whole path, up to the documented separator (docs-site
+    # commands/migrate-manifest.md): a prefix also matched its children.
+    assert any(c.startswith(f"Not migrated: {dropped_path} — ") for c in calls)

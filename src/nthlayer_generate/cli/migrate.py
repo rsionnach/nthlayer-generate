@@ -32,6 +32,7 @@ from nthlayer_common.manifest.parser.v2 import OpenSRMV2ParseError, parse_opensr
 from nthlayer_common.manifest.v1_compat import convert_v1_to_v2
 
 from nthlayer_generate.cli.migrate_manifest import tidy_floats
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header, success, warning
 
 if TYPE_CHECKING:
@@ -583,6 +584,7 @@ def register_migrate_parser(subparsers: argparse._SubParsersAction[Any]) -> None
         action="store_true",
         help="Overwrite existing files",
     )
+    add_ref_root_argument(migrate_parser)
 
 
 def handle_migrate_command(args: argparse.Namespace) -> int:
@@ -592,6 +594,7 @@ def handle_migrate_command(args: argparse.Namespace) -> int:
         output_dir=getattr(args, "output", None),
         dry_run=getattr(args, "dry_run", False),
         force=getattr(args, "force", False),
+        ref_root=getattr(args, "ref_root", None),
     )
 
 
@@ -600,6 +603,7 @@ def migrate_command(
     output_dir: str | None = None,
     dry_run: bool = False,
     force: bool = False,
+    ref_root: str | None = None,
 ) -> int:
     """
     Migrate legacy NthLayer format to an opensrm.nthlayer.io/v2 manifest.
@@ -609,6 +613,8 @@ def migrate_command(
         output_dir: Output directory (default: same directory as input)
         dry_run: If True, print output without writing file
         force: If True, overwrite existing files
+        ref_root: Load root for the ``$ref`` paths of a file that is already v2
+            (default: its directory); a legacy file has none
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -621,7 +627,9 @@ def migrate_command(
 
     # Load manifest (auto-detects format)
     try:
-        manifest = load_manifest(input_path, suppress_deprecation_warning=True)
+        manifest = load_manifest(
+            input_path, suppress_deprecation_warning=True, ref_root=ref_root or None
+        )
     except Exception as e:
         error(f"Failed to parse {service_yaml}: {e}")
         return 1

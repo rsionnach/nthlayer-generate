@@ -39,7 +39,9 @@ latency-p99
 ## nthlayer slo list
 
 List every SLO found in the service files under `services/` and
-`examples/services/` in the current directory. It takes no arguments.
+`examples/services/` in the current directory. Its only option is
+`--ref-root DIR` (see [the `$ref` load root](../reference/cli.md#the-ref-load-root)), which
+`slo show` and `slo collect` take too.
 
 ```bash
 nthlayer slo list
@@ -79,6 +81,7 @@ latency-p99
 |--------|-------------|
 | `--prometheus-url URL` | Prometheus server URL |
 | `--window DURATION` | Query window (default: 30d) |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ### Environment Variables
 

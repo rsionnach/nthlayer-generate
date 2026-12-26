@@ -20,6 +20,7 @@ from typing import Optional
 
 from nthlayer_common.manifest import load_manifest
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error
 from nthlayer_generate.dependencies import DependencyDiscovery, create_demo_discovery
 from nthlayer_generate.dependencies.providers.prometheus import PrometheusDepProvider
@@ -38,6 +39,7 @@ def topology_export_command(
     depth: Optional[int] = None,
     demo: bool = False,
     prometheus_url: Optional[str] = None,
+    ref_root: Optional[str] = None,
 ) -> int:
     """
     Export service dependency topology.
@@ -49,6 +51,7 @@ def topology_export_command(
         depth: Maximum depth from root service
         demo: If True, use demo data
         prometheus_url: Prometheus server URL
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 on success)
@@ -62,7 +65,7 @@ def topology_export_command(
 
     # Load manifest
     try:
-        manifest = load_manifest(manifest_file)
+        manifest = load_manifest(manifest_file, ref_root=ref_root or None)
     except Exception as e:
         error(f"Error loading manifest: {e}")
         return 2
@@ -214,6 +217,7 @@ def register_topology_parser(subparsers: argparse._SubParsersAction) -> None:
         "-p",
         help="Prometheus server URL (or set NTHLAYER_PROMETHEUS_URL)",
     )
+    add_ref_root_argument(export_parser)
 
 
 def handle_topology_command(args: argparse.Namespace) -> int:
@@ -229,4 +233,5 @@ def handle_topology_command(args: argparse.Namespace) -> int:
         depth=getattr(args, "depth", None),
         demo=getattr(args, "demo", False),
         prometheus_url=getattr(args, "prometheus_url", None),
+        ref_root=getattr(args, "ref_root", None),
     )

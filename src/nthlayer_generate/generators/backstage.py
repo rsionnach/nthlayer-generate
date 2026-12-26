@@ -87,6 +87,7 @@ def generate_backstage_entity(
     output_dir: str | Path,
     prometheus_url: str | None = None,
     environment: str | None = None,
+    ref_root: str | Path | None = None,
 ) -> BackstageGenerationResult:
     """
     Generate Backstage entity JSON from NthLayer service definition.
@@ -99,6 +100,7 @@ def generate_backstage_entity(
         output_dir: Directory to write Backstage entity JSON
         prometheus_url: Optional Prometheus URL for live data (not used in static mode)
         environment: Optional environment name (dev, staging, prod)
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         BackstageGenerationResult with generation details
@@ -116,6 +118,7 @@ def generate_backstage_entity(
             service_file,
             environment=environment,
             suppress_deprecation_warning=True,  # Don't warn during generation
+            ref_root=ref_root or None,
         )
 
         # Build the Backstage entity from the unified manifest

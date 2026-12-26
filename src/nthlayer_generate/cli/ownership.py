@@ -19,6 +19,7 @@ from typing import Optional
 from nthlayer_common.manifest import load_manifest
 from rich.table import Table
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header
 from nthlayer_generate.dependencies.providers.backstage import BackstageDepProvider
 from nthlayer_generate.identity.ownership import (
@@ -39,6 +40,7 @@ def ownership_command(
     pagerduty_token: Optional[str] = None,
     k8s_namespace: Optional[str] = None,
     codeowners_root: Optional[str] = None,
+    ref_root: Optional[str] = None,
 ) -> int:
     """
     Show ownership attribution for a service.
@@ -60,6 +62,7 @@ def ownership_command(
         pagerduty_token: PagerDuty API token (or use env var)
         k8s_namespace: Kubernetes namespace to search
         codeowners_root: Root directory for CODEOWNERS file
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0, 1, or 2)
@@ -71,7 +74,10 @@ def ownership_command(
     # Parse service file
     try:
         manifest = load_manifest(
-            service_file, environment=environment, suppress_deprecation_warning=True
+            service_file,
+            environment=environment,
+            suppress_deprecation_warning=True,
+            ref_root=ref_root or None,
         )
     except Exception as e:
         error(f"Error parsing service file: {e}")
@@ -282,6 +288,7 @@ def register_ownership_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Show service ownership attribution",
     )
     parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(parser)
     parser.add_argument(
         "--env",
         "--environment",
@@ -335,4 +342,5 @@ def handle_ownership_command(args: argparse.Namespace) -> int:
         pagerduty_token=getattr(args, "pagerduty_token", None),
         k8s_namespace=getattr(args, "k8s_namespace", None),
         codeowners_root=getattr(args, "codeowners_root", None),
+        ref_root=getattr(args, "ref_root", None),
     )

@@ -21,6 +21,7 @@ The `generate-slo` command creates SLO definitions from your service.yaml specif
 | `--env, --environment ENV` | Environment name (dev, staging, prod) |
 | `--auto-env` | Auto-detect environment from CI/CD context |
 | `--dry-run` | Preview without writing files |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ## Examples
 

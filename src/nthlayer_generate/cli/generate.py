@@ -18,6 +18,7 @@ def generate_slo_command(
     format: str = "sloth",
     environment: str | None = None,
     dry_run: bool = False,
+    ref_root: str | None = None,
 ) -> int:
     """
     Generate SLO configs from service definition.
@@ -28,6 +29,7 @@ def generate_slo_command(
         format: Output format; sloth is the only one
         environment: Environment name (dev, staging, prod) - optional
         dry_run: Preview without writing files
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 = success, 1 = error)
@@ -62,7 +64,10 @@ def generate_slo_command(
 
         try:
             manifest = load_manifest(
-                service_file, environment=environment, suppress_deprecation_warning=True
+                service_file,
+                environment=environment,
+                suppress_deprecation_warning=True,
+                ref_root=ref_root or None,
             )
         except (OSError, ManifestLoadError, ValueError) as e:
             # OSError covers FileNotFoundError and a directory or unreadable

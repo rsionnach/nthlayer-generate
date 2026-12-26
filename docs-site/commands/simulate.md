@@ -31,6 +31,7 @@ When `--min-p-sla` is set, exit code 0 if P(SLA) >= threshold, else 1.
 | Option | Description |
 |--------|-------------|
 | `--manifests-dir DIR` | Directory containing dependency manifests |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 | `--runs N`, `-n N` | Number of simulation runs (default: 10,000) |
 | `--horizon DAYS` | Simulation horizon in days (default: 90) |
 | `--seed SEED` | Random seed for reproducible results |

@@ -21,6 +21,7 @@ from typing import Optional
 from nthlayer_common.manifest import SLODefinition, load_manifest
 from rich.table import Table
 
+from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header
 from nthlayer_generate.recording_rules.manifest_builder import canned_queries
 
@@ -400,6 +401,7 @@ def validate_slo_command(
     output_format: str = "table",
     demo: bool = False,
     prometheus_url: Optional[str] = None,
+    ref_root: Optional[str] = None,
 ) -> int:
     """
     Validate SLO metrics exist in Prometheus.
@@ -415,6 +417,7 @@ def validate_slo_command(
         output_format: Output format ("table" or "json")
         demo: If True, show demo output
         prometheus_url: Prometheus URL (or use env var)
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code
@@ -426,7 +429,10 @@ def validate_slo_command(
         # Parse service file
         try:
             manifest = load_manifest(
-                service_file, environment=environment, suppress_deprecation_warning=True
+                service_file,
+                environment=environment,
+                suppress_deprecation_warning=True,
+                ref_root=ref_root or None,
             )
         except Exception as e:
             error(f"Error parsing service file: {e}")
@@ -552,6 +558,7 @@ def register_validate_slo_parser(subparsers: argparse._SubParsersAction) -> None
         help="Validate SLO metrics exist in Prometheus",
     )
     parser.add_argument("service_file", help="Path to service YAML file")
+    add_ref_root_argument(parser)
     parser.add_argument(
         "--env",
         "--environment",
@@ -585,4 +592,5 @@ def handle_validate_slo_command(args: argparse.Namespace) -> int:
         output_format=getattr(args, "output_format", "table"),
         demo=getattr(args, "demo", False),
         prometheus_url=getattr(args, "prometheus_url", None),
+        ref_root=getattr(args, "ref_root", None),
     )

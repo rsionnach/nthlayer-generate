@@ -17,6 +17,7 @@ def generate_docs_command(
     include_adr: bool = False,
     include_api: bool = False,
     dry_run: bool = False,
+    ref_root: str | None = None,
 ) -> int:
     """Generate documentation from a service reliability manifest.
 
@@ -27,6 +28,7 @@ def generate_docs_command(
         include_adr: Generate ADR scaffold
         include_api: Generate API documentation stub
         dry_run: Preview without writing files
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         Exit code (0 for success, 1 for error)
@@ -66,6 +68,7 @@ def generate_docs_command(
                 service_path,
                 environment=environment,
                 suppress_deprecation_warning=True,
+                ref_root=ref_root or None,
             )
 
             console.print("[muted]Dry run - no files written[/muted]")
@@ -102,6 +105,7 @@ def generate_docs_command(
             environment=environment,
             include_adr=include_adr,
             include_api=include_api,
+            ref_root=ref_root,
         )
 
         if not result.success:

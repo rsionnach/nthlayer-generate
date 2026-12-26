@@ -36,6 +36,7 @@ If the input file is already in OpenSRM format (srm/v1 or v2), the command repor
 | `--output DIR`, `-o DIR` | Output directory (default: same directory as input) |
 | `--dry-run` | Print migrated YAML to stdout without writing a file |
 | `--force` | Overwrite existing output file if it already exists |
+| `--ref-root DIR` | The directory a `$ref` may reach into, for a file that is already v2 (a legacy file has none); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 ## Examples
 

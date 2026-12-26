@@ -34,7 +34,7 @@ The `alerts` command family provides an intelligent alerts pipeline that combine
 | 2 | Critical or not evaluated | Critical alerts triggered, or a service could not be evaluated |
 
 "Not evaluated" is never reported as healthy: a run with no budget data, or
-with no manifest to evaluate, exits 2.
+with no manifest to evaluate, exits 2. So does a manifest that fails to load.
 
 ## Subcommand Reference
 
@@ -58,6 +58,7 @@ is not evaluated, so the SLO count can be lower than the manifest's.
 |--------|-------------|
 | `--format FORMAT` | Output format: `table` (default), `json` |
 | `--path DIR` | Evaluate all manifests in a directory |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 **Evaluate a directory:**
 
@@ -76,6 +77,7 @@ Display the effective alert rules for a service — both explicitly defined rule
 | Option | Description |
 |--------|-------------|
 | `--format FORMAT` | Output format: `table` (default), `json`, `yaml` |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 **Example:**
 
@@ -137,6 +139,7 @@ Simulate budget burn at a specified level and show which alerts would fire.
 | Option | Description |
 |--------|-------------|
 | `--simulate-burn PCT` | Percentage of budget consumed to simulate (default: 80) |
+| `--ref-root DIR` | The directory a v2 `$ref` may reach into (default: the manifest's own directory); see [the `$ref` load root](../reference/cli.md#the-ref-load-root) |
 
 Nothing is sent: notification dispatch belongs to nthlayer-workers.
 

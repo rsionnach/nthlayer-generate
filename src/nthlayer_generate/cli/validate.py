@@ -61,7 +61,7 @@ def validate_command(
         from nthlayer_generate.specs.contracts import ContractRegistry
 
         console.print(_registry_line(registry_dir))
-        contract_registry = ContractRegistry.from_directory(registry_dir)
+        contract_registry = ContractRegistry.from_directory(registry_dir, ref_root=ref_root)
         console.print(f"[info]Registered contracts:[/info] {len(contract_registry.services)}")
         console.print()
 

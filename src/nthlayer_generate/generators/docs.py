@@ -40,6 +40,7 @@ def generate_service_docs(
     environment: str | None = None,
     include_adr: bool = False,
     include_api: bool = False,
+    ref_root: str | Path | None = None,
 ) -> DocsGenerationResult:
     """
     Generate documentation files from a service reliability manifest.
@@ -50,6 +51,7 @@ def generate_service_docs(
         environment: Optional environment name (dev, staging, prod)
         include_adr: Generate ADR scaffold in adr/ subdirectory
         include_api: Generate API documentation stub
+        ref_root: Load root for v2 ``$ref`` paths (default: the manifest's directory)
 
     Returns:
         DocsGenerationResult with generation details
@@ -59,6 +61,7 @@ def generate_service_docs(
             service_file,
             environment=environment,
             suppress_deprecation_warning=True,
+            ref_root=ref_root or None,
         )
 
         output_path = Path(output_dir)

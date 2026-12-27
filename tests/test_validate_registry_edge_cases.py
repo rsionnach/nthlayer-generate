@@ -29,8 +29,9 @@ def test_quoted_v2_availability_is_a_validation_error_not_a_traceback(tmp_path: 
     """Fixture: opensrm/spec/v2/examples/migration/api-full-v2.yaml with
     ``contracts[0].promise.availability`` (0.9995 there, a Ratio) quoted, the
     YAML-author mistake the schema rejects as a string, as common's v2 parser
-    does at load since 5.12.3 (opensrm-f0co). Unquoted, the same manifest is
-    valid, so the quotes are what is refused."""
+    does at load since 5.12.3 (opensrm-f0co); before that the string could
+    reach a contract check's comparison and raise a TypeError. Unquoted, the
+    same manifest is valid, so the quotes are what is refused."""
     data = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
     promise = data["spec"]["contracts"][0]["promise"]
     manifest = tmp_path / "payment-api.yaml"
@@ -68,7 +69,8 @@ def test_quoted_availability_error_names_the_field(tmp_path: Path) -> None:
     from nthlayer_generate.specs.validator import validate_service_file
 
     data = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
-    data["spec"]["contracts"][0]["promise"]["availability"] = "0.9995"
+    promise = data["spec"]["contracts"][0]["promise"]
+    promise["availability"] = str(promise["availability"])
     manifest = tmp_path / "payment-api.yaml"
     manifest.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 

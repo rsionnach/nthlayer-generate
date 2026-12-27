@@ -8,6 +8,8 @@ import shlex
 from pathlib import Path
 from typing import List, Optional
 
+from rich.markup import escape
+
 from nthlayer_generate.cli.formatters import (
     CheckResult,
     CheckStatus,
@@ -117,7 +119,9 @@ def print_plan_summary(plan: PlanResult, ref_root: Optional[str] = None) -> None
     console.print(f"[bold]Total:[/bold] {plan.total_resources} resources")
     console.print()
     console.print("[muted]To apply these changes, run:[/muted]")
-    console.print(f"  [info]{shlex.join(apply_hint_argv(plan.service_yaml, ref_root))}[/info]")
+    # soft_wrap: a wrapped command does not run when pasted.
+    hint = shlex.join(apply_hint_argv(plan.service_yaml, ref_root))
+    console.print(f"  [info]{escape(hint)}[/info]", soft_wrap=True)
     console.print()
 
 

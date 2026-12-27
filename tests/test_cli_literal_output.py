@@ -260,7 +260,7 @@ def test_apply_lint_names_the_pint_check(
     assert f"[promql/syntax] {TEXT}" in " ".join(capsys.readouterr().out.split())
 
 
-def test_setup_prints_a_connection_error_as_it_is(
+def test_setup_prints_each_connection_result_as_it_is(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     for ok in (False, True):

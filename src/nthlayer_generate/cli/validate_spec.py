@@ -138,9 +138,7 @@ def _print_result(result: ValidationResult, verbose: bool) -> None:
                 icon = "[info]ℹ[/info]"
 
             rule_info = f" [muted]({literal(issue.rule_name)})[/muted]" if issue.rule_name else ""
-            # Escape brackets in message to prevent Rich markup interpretation
-            safe_message = literal(issue.message)
-            console.print(f"  {icon} {rule_info} {safe_message}")
+            console.print(f"  {icon} {rule_info} {literal(issue.message)}")
 
             if verbose and issue.suggestion:
                 console.print(f"      [muted]→ {literal(issue.suggestion)}[/muted]")

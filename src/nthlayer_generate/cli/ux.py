@@ -107,21 +107,24 @@ def has_gum() -> bool:
     return shutil.which("gum") is not None
 
 
-# A "[" and the backslashes before it; group 2 when Rich would read a tag there.
+# A "[" and the backslashes before it; group 2 when Rich would read a tag there
+# (the tag pattern is rich.markup.RE_TAGS's).
 _BRACKET = re.compile(r"(\\*)\[(?=([a-z#/@][^\[]*?\])?)")
 
 
 def literal(value: object) -> str:
     """``value`` as markup that prints it as it is, whatever brackets it holds.
 
-    For a value put in a ``console.print`` string. The helpers below do this
-    to their own message, so a caller passes them plain text.
+    For a value put in a ``console.print`` string. success, error, warning,
+    info and header do this to their own text, so pass them plain text;
+    print_table and print_key_value's items do not.
 
     rich.markup.escape() is not enough: it loses the backslash of a regex's
-    ``\\[0-9]`` and miscounts backslashes at the end. Rich halves the ones
-    before a tag, and [/none] puts a tag after every value.
+    ``\\[0-9]`` and miscounts backslashes at the end.
     """
+    # Rich halves the backslashes before a tag, and one more makes the "[" text.
     text = _BRACKET.sub(lambda m: m[1] * (2 if m[2] else 1) + "\\[", str(value))
+    # [/none] is a tag too, so the ones at the end are doubled for it.
     body = text.rstrip("\\")
     return f"[none]{body}{text[len(body) :] * 2}[/none]"
 

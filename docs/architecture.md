@@ -145,7 +145,7 @@ These are hard rules — violations are bugs, not style issues.
 6. Status label conventions must match service type: API (`status!~"5.."`), Worker (`status!="failed"`), Stream (`status!="error"`)
 7. Error handling must use `NthLayerError` subclasses — bare `Exception` or `RuntimeError` raises are not allowed
 8. CLI commands must be thin — business logic lives in modules/classes, not in click command functions
-9. CLI output must go through `ux.py` helpers — no raw `print()` or `click.echo()` in command handlers
+9. CLI output must go through `ux.py` helpers — no raw `print()` or `click.echo()` in command handlers. A value put in a `console.print` string goes through `ux.literal()`, or Rich reads its `[brackets]` as a style
 10. External service integrations must use official SDKs (`grafana-foundation-sdk`, `pagerduty`, `boto3`) — no bespoke HTTP clients
 11. Exit codes must follow convention: 0=success, 1=warning/error, 2=critical/blocked
 

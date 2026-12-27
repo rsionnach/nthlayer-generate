@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.2.2](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.1...v7.2.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* load errors name --ref-root, no traceback (opensrm-monp) ([efafbd1](https://github.com/rsionnach/nthlayer-generate/commit/efafbd169fa304343f048902905e602804710379))
+* migrate-manifest dry run keeps stdout clean (opensrm-8w5q) ([4982862](https://github.com/rsionnach/nthlayer-generate/commit/4982862abbdaa4a93d1a1cd8d73fe058aad8f542))
+* plan's apply command runs when pasted (opensrm-nv2k) ([2e39bc5](https://github.com/rsionnach/nthlayer-generate/commit/2e39bc57d3e351deb46e2643a9616c655e41c5bc))
+* simulate names what it left out (opensrm-e2rd) ([8ff193d](https://github.com/rsionnach/nthlayer-generate/commit/8ff193d753d738395e7437085bae81ad4d89c971))
+* validate says why a key is refused (opensrm-kv5y) ([f5d5661](https://github.com/rsionnach/nthlayer-generate/commit/f5d5661968ad7cb05d04f4396263d07e226d043d))
+
 ## [7.2.1](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.0...v7.2.1) (2026-12-27)
 
 

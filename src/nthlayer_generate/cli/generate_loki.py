@@ -102,7 +102,7 @@ def generate_loki_command(
         success("Done!")
         return 0
 
-    except (ManifestLoadError, FileNotFoundError) as e:
+    except ManifestLoadError as e:
         error(f"Error generating Loki alerts: {e}")
         return 1
     except Exception as e:

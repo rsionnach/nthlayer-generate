@@ -123,7 +123,7 @@ def generate_alerts_command(
 
         return 0
 
-    except (ManifestLoadError, FileNotFoundError) as e:
+    except ManifestLoadError as e:
         error(f"Error generating alerts: {e}")
         return 1
     except (

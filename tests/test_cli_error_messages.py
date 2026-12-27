@@ -8,6 +8,8 @@ Fixtures are the opensrm spec's own: ``services/ai-gate.yaml``, whose
 from __future__ import annotations
 
 import ast
+import contextlib
+import io
 import json
 import os
 import re
@@ -357,6 +359,19 @@ def test_a_written_migration_s_messages_stay_on_stdout(
     captured = capsys.readouterr()
     assert "Not migrated: " in captured.out
     assert captured.err == ""
+
+
+def test_a_message_prints_when_stdout_has_no_descriptor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """A StringIO raises on fileno(): gum then prints to the process's stdout."""
+    gum = tmp_path / "gum"
+    gum.write_text('#!/bin/sh\nfor last; do :; done\necho "$last"\n', encoding="utf-8")
+    gum.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    with contextlib.redirect_stdout(io.StringIO()):
+        ux.warning("careful")
+    assert "careful" in capfd.readouterr().out
 
 
 def test_a_prompt_s_answer_is_still_captured(

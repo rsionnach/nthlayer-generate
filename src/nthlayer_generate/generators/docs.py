@@ -103,7 +103,7 @@ def generate_service_docs(
         )
 
     except Exception as e:
-        if not isinstance(e, (ManifestLoadError, FileNotFoundError)):  # the caller prints those
+        if not isinstance(e, ManifestLoadError):  # the caller prints it
             logger.error("docs_generation_failed", err=str(e), exc_info=True)
         return DocsGenerationResult(
             success=False,

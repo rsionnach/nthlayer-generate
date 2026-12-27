@@ -121,7 +121,7 @@ def generate_docs_command(
 
         return 0
 
-    except (ManifestLoadError, FileNotFoundError) as e:
+    except ManifestLoadError as e:
         error(f"Error generating documentation: {e}")
         return 1
     except (ValueError, KeyError, TypeError, OSError) as e:

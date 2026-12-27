@@ -141,7 +141,7 @@ def generate_backstage_entity(
         )
 
     except Exception as e:
-        if not isinstance(e, (ManifestLoadError, FileNotFoundError)):  # the caller prints those
+        if not isinstance(e, ManifestLoadError):  # the caller prints it
             logger.error("backstage_generation_failed", service_file=str(service_file), err=str(e))
         return BackstageGenerationResult(
             success=False,

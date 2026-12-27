@@ -16,12 +16,13 @@ import shlex
 from pathlib import Path
 from typing import Any
 
-from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceFormat, load_manifest
+from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceFormat
 from rich.markup import escape
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, header
 from nthlayer_generate.core.slo_kind import slo_kind
+from nthlayer_generate.specs.loading import load_manifest
 from nthlayer_generate.specs.scan import scan_ref_root
 
 

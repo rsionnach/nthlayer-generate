@@ -62,7 +62,7 @@ def generate_docs_command(
 
     try:
         if dry_run:
-            from nthlayer_common.manifest import load_manifest
+            from nthlayer_generate.specs.loading import load_manifest
 
             manifest = load_manifest(
                 service_path,
@@ -121,7 +121,10 @@ def generate_docs_command(
 
         return 0
 
-    except (ManifestLoadError, FileNotFoundError, ValueError, KeyError, TypeError, OSError) as e:
+    except (ManifestLoadError, FileNotFoundError) as e:
+        error(f"Error generating documentation: {e}")
+        return 1
+    except (ValueError, KeyError, TypeError, OSError) as e:
         error(f"Error generating documentation: {e}")
         logger.error("docs_generation_failed", err=str(e), exc_info=True)
         return 1

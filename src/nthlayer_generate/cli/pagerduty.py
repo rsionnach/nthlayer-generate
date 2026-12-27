@@ -7,9 +7,10 @@ from __future__ import annotations
 import os
 
 import structlog
-from nthlayer_common.manifest import SourceFormat, load_manifest
+from nthlayer_common.manifest import SourceFormat
 
 from nthlayer_generate.cli.ux import console, error, header, info, success, warning
+from nthlayer_generate.specs.loading import load_manifest
 
 logger = structlog.get_logger()
 from nthlayer_generate.integrations.pagerduty import PagerDutyClient

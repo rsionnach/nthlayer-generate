@@ -64,7 +64,7 @@ def generate_backstage_command(
     try:
         if dry_run:
             # Generate without writing to see what would be created
-            from nthlayer_common.manifest import load_manifest
+            from nthlayer_generate.specs.loading import load_manifest
 
             manifest = load_manifest(
                 service_path,
@@ -120,7 +120,10 @@ def generate_backstage_command(
 
         return 0
 
-    except (ManifestLoadError, FileNotFoundError, ValueError, KeyError, TypeError, OSError) as e:
+    except (ManifestLoadError, FileNotFoundError) as e:
+        error(f"Error generating Backstage entity: {e}")
+        return 1
+    except (ValueError, KeyError, TypeError, OSError) as e:
         error(f"Error generating Backstage entity: {e}")
         logger.error("backstage_generation_failed", err=str(e), exc_info=True)
         return 1

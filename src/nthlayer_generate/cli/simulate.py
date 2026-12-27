@@ -63,7 +63,7 @@ def simulate_command(
 
     # Load manifests
     try:
-        from nthlayer_common.manifest import load_manifest
+        from nthlayer_generate.specs.loading import load_manifest
 
         manifests = [load_manifest(manifest_file, ref_root=ref_root or None)]
     except FileNotFoundError:
@@ -169,7 +169,7 @@ def _load_manifests_from_dir(
     """
     from pathlib import Path
 
-    from nthlayer_common.manifest import load_manifest
+    from nthlayer_generate.specs.loading import load_manifest
 
     manifests: list = []
     dir_path = Path(directory)

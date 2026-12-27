@@ -19,11 +19,12 @@ import json
 import sys
 from pathlib import Path
 
-from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest, load_manifest
+from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest
 from rich.table import Table
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header
+from nthlayer_generate.specs.loading import load_manifest
 
 # -------------------------------------------------------------------------
 # Subcommand implementations

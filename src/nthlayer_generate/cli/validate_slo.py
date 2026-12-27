@@ -18,12 +18,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
-from nthlayer_common.manifest import SLODefinition, load_manifest
+from nthlayer_common.manifest import SLODefinition
 from rich.table import Table
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header
 from nthlayer_generate.recording_rules.manifest_builder import canned_queries
+from nthlayer_generate.specs.loading import load_manifest
 
 # PromQL function names to exclude from metric extraction
 PROMQL_FUNCTIONS = {

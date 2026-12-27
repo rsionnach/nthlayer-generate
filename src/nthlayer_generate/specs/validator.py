@@ -22,7 +22,6 @@ from typing import Any
 from nthlayer_common.manifest import (
     LegacyFormatWarning,
     ManifestLoadError,
-    load_manifest,
 )
 from nthlayer_common.manifest.parser import legacy as legacy_parser
 from nthlayer_common.manifest.parser.v1 import is_srm_v1_format
@@ -34,6 +33,7 @@ from nthlayer_generate.specs.contracts import (
     validate_dependency_expectations,
     validate_transitive_feasibility,
 )
+from nthlayer_generate.specs.loading import load_manifest
 from nthlayer_generate.specs.models import VALID_RESOURCE_KINDS
 from nthlayer_generate.specs.names import is_valid_service_name
 

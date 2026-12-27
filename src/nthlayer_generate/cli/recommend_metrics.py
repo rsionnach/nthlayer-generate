@@ -17,7 +17,6 @@ import os
 from typing import Any
 
 import yaml
-from nthlayer_common.manifest import load_manifest
 from rich.table import Table
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
@@ -25,6 +24,7 @@ from nthlayer_generate.cli.ux import console, error, header, info, success
 from nthlayer_generate.metrics.discovery import discover_service_metrics
 from nthlayer_generate.metrics.models import MetricMatch, MetricRecommendation
 from nthlayer_generate.metrics.recommender import recommend_metrics_from_manifest
+from nthlayer_generate.specs.loading import load_manifest
 
 
 def recommend_metrics_command(

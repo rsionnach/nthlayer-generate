@@ -24,7 +24,6 @@ from nthlayer_common.manifest import (
     SRM_V1_JUDGMENT_THRESHOLD_TYPES,
     V2_JUDGMENT_THRESHOLD_TYPES,
     SourceFormat,
-    load_manifest,
     threshold_to_v2_entry,
 )
 from nthlayer_common.manifest.openslo.parser import LATENCY_THRESHOLD_ANNOTATION
@@ -34,6 +33,7 @@ from nthlayer_common.manifest.v1_compat import convert_v1_to_v2
 from nthlayer_generate.cli.migrate_manifest import tidy_floats
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header, success, warning
+from nthlayer_generate.specs.loading import load_manifest
 
 if TYPE_CHECKING:
     from nthlayer_common.manifest import JudgmentThreshold, ReliabilityManifest, SLODefinition

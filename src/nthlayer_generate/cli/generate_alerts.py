@@ -4,9 +4,10 @@ from pathlib import Path
 
 import structlog
 from nthlayer_common.errors import NthLayerError
-from nthlayer_common.manifest import ManifestLoadError, load_manifest
+from nthlayer_common.manifest import ManifestLoadError
 
 from nthlayer_generate.cli.ux import console, error, header
+from nthlayer_generate.specs.loading import load_manifest
 
 logger = structlog.get_logger()
 from nthlayer_generate.generators.alerts import generate_alerts_from_manifest
@@ -122,8 +123,10 @@ def generate_alerts_command(
 
         return 0
 
+    except (ManifestLoadError, FileNotFoundError) as e:
+        error(f"Error generating alerts: {e}")
+        return 1
     except (
-        ManifestLoadError,
         NthLayerError,  # a dependency's template could not be loaded (opensrm-env3)
         ValueError,
         KeyError,

@@ -7,10 +7,11 @@ from typing import Any, Optional
 
 import structlog
 import yaml
-from nthlayer_common.manifest import ManifestLoadError, load_manifest
+from nthlayer_common.manifest import ManifestLoadError
 
 from nthlayer_generate.cli.ux import console, error, header
 from nthlayer_generate.core.dashboard_uid import dashboard_uid
+from nthlayer_generate.specs.loading import load_manifest
 
 logger = structlog.get_logger()
 from nthlayer_generate.dashboards.manifest_builder import build_dashboard_from_manifest
@@ -154,8 +155,10 @@ def generate_dashboard_command(
     except FileNotFoundError:
         error(f"Service file not found: {service_file}")
         return 1
+    except ManifestLoadError as e:
+        error(f"Error generating dashboard: {e}")
+        return 1
     except (
-        ManifestLoadError,
         MetricDiscoveryError,  # --prometheus-url given and not answerable (opensrm-env3)
         yaml.YAMLError,
         ValueError,

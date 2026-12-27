@@ -14,11 +14,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import structlog
-from nthlayer_common.manifest import ReliabilityManifest, ThresholdMeasurement, load_manifest
+from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest, ThresholdMeasurement
 from nthlayer_common.manifest.thresholds import DURATION, THRESHOLD_BOUNDS
 
 from nthlayer_generate.generators.judgment_threshold_alerts import alert_names
 from nthlayer_generate.recording_rules.manifest_builder import THRESHOLD_BOUND_RECORDS
+from nthlayer_generate.specs.loading import load_manifest
 
 logger = structlog.get_logger()
 
@@ -102,7 +103,8 @@ def generate_service_docs(
         )
 
     except Exception as e:
-        logger.error("docs_generation_failed", err=str(e), exc_info=True)
+        if not isinstance(e, (ManifestLoadError, FileNotFoundError)):  # the caller prints those
+            logger.error("docs_generation_failed", err=str(e), exc_info=True)
         return DocsGenerationResult(
             success=False,
             service="unknown",

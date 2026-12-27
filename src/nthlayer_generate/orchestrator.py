@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
-from nthlayer_common.manifest import ReliabilityManifest, load_manifest
+from nthlayer_common.manifest import ReliabilityManifest
 
 from nthlayer_generate.core.errors import ConfigurationError, ProviderError
 from nthlayer_generate.orchestration.engine import ExecutionEngine
@@ -23,6 +23,7 @@ from nthlayer_generate.orchestration.handlers import (
 from nthlayer_generate.orchestration.plan_builder import PlanBuilder
 from nthlayer_generate.orchestration.registry import OrchestratorContext, ResourceRegistry
 from nthlayer_generate.orchestration.results import ApplyResult, PlanResult, ResultCollector
+from nthlayer_generate.specs.loading import load_manifest
 
 # Re-export for backward compatibility
 __all__ = [

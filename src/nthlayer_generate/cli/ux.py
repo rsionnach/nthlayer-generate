@@ -14,6 +14,7 @@ Environment handling:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,7 +27,6 @@ from questionary import Style as QStyle
 
 # Rich imports (always available)
 from rich.console import Console
-from rich.markup import escape
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
@@ -107,15 +107,23 @@ def has_gum() -> bool:
     return shutil.which("gum") is not None
 
 
+# A "[" and the backslashes before it; group 2 when Rich would read a tag there.
+_BRACKET = re.compile(r"(\\*)\[(?=([a-z#/@][^\[]*?\])?)")
+
+
 def literal(value: object) -> str:
     """``value`` as markup that prints it as it is, whatever brackets it holds.
 
     For a value put in a ``console.print`` string. The helpers below do this
-    to their own message, so a caller passes them plain text. The tag is
-    there for a value ending in a backslash, which escape() doubles and only
-    a tag after it halves again.
+    to their own message, so a caller passes them plain text.
+
+    rich.markup.escape() is not enough: it loses the backslash of a regex's
+    ``\\[0-9]`` and miscounts backslashes at the end. Rich halves the ones
+    before a tag, and [/none] puts a tag after every value.
     """
-    return f"[none]{escape(str(value))}[/none]"
+    text = _BRACKET.sub(lambda m: m[1] * (2 if m[2] else 1) + "\\[", str(value))
+    body = text.rstrip("\\")
+    return f"[none]{body}{text[len(body) :] * 2}[/none]"
 
 
 def _run_gum(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:

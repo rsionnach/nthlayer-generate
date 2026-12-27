@@ -5,11 +5,13 @@ it, raises MarkupError on ``[/x]``, and turns ``:smile:`` into an emoji.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from golden._corpus import V2_EXAMPLES
+from rich.markup import render
 
 from nthlayer_generate.cli import (
     alerts,
@@ -191,14 +193,18 @@ def test_slo_show_names_the_missing_service_as_it_is(capsys: pytest.CaptureFixtu
     assert "No service file found for: [nope]" in capsys.readouterr().out
 
 
-def test_text_ending_in_a_backslash_is_printed_as_it_is(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    path = "C:\\specs\\"
-    ux.error(path)
-    ux.console.print(f"At {ux.literal(path)}")
-    ux.console.print(f"({ux.literal(path)}): why")
-    assert capsys.readouterr().out == f"✗ {path}\nAt {path}\n({path}): why\n"
+def test_literal_prints_any_text_as_it_is() -> None:
+    """Every string of up to six of the characters Rich's markup is made of,
+    alone and between the text and tags a caller puts around it."""
+    texts = ["".join(c) for n in range(7) for c in itertools.product("\\[]/a ", repeat=n)]
+    assert len(texts) == sum(6**n for n in range(7))
+    wrong = [
+        text
+        for text in texts
+        if render(f"({ux.literal(text)}) [bold]{ux.literal(text)}[/bold]]", emoji=False).plain
+        != f"({text}) {text}]"
+    ]
+    assert wrong == []
 
 
 def test_validate_metadata_reports_a_rule_named_by_a_number(

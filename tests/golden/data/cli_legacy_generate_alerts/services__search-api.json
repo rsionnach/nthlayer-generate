@@ -565,7 +565,7 @@
     "  ✓ redis: 12 alerts (7 fixed)",
     "",
     "✅ Generated 33 total alerts",
-    "  Breakdown: dependency=31, SLO not-evaluable=2",
+    "  Breakdown: elasticsearch=19, redis=12, SLO not-evaluable=2",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

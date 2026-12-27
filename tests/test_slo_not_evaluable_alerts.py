@@ -17,6 +17,7 @@ are the Prometheus "Unit testing for rules" documentation's.
 from __future__ import annotations
 
 import dataclasses
+import re
 from pathlib import Path
 from typing import Any
 
@@ -260,3 +261,24 @@ def test_a_nan_value_fires_the_alert() -> None:
 
     assert firing("NaN+0x120")
     assert not firing("0.999+0x120")
+
+
+def test_the_combined_breakdown_names_each_technology(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    manifest = load_manifest(
+        Path(__file__).parent.parent / "examples" / "services" / "checkout-service.yaml",
+        suppress_deprecation_warning=True,
+    )
+    made = generate_alerts_from_manifest(manifest)
+    out = capsys.readouterr().out
+    per_technology = dict(re.findall(r"✓ (\w+): (\d+) alerts", out))
+    assert len(per_technology) > 1
+    (breakdown,) = re.findall(r"Breakdown: (.*)", out)
+    counts = dict(part.rsplit("=", 1) for part in breakdown.split(", "))
+    own = {
+        k: int(counts.pop(k)) for k in ("judgment-threshold", "SLO not-evaluable") if k in counts
+    }
+    assert own
+    assert counts == per_technology
+    assert sum(own.values()) + sum(map(int, counts.values())) == len(made)

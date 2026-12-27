@@ -18,10 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceFormat
-from rich.markup import escape
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
-from nthlayer_generate.cli.ux import console, header
+from nthlayer_generate.cli.ux import console, header, literal
 from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.specs.loading import load_manifest
 from nthlayer_generate.specs.scan import scan_ref_root, unused_root_line
@@ -120,7 +119,7 @@ def slo_show_command(
                 service_path = Path(pattern)
                 break
         else:
-            console.print(f"[red]No service file found for:[/red] {service}")
+            console.print(f"[red]No service file found for:[/red] {literal(service)}")
             console.print()
             console.print("[dim]Specify file with:[/dim] nthlayer slo show <service> --file <path>")
             return 1
@@ -130,7 +129,7 @@ def slo_show_command(
             service_path, suppress_deprecation_warning=True, ref_root=ref_root or None
         )
     except Exception as e:
-        console.print(f"[red]Error parsing service file:[/red] {e}")
+        console.print(f"[red]Error parsing service file:[/red] {literal(e)}")
         return 1
 
     slos = manifest.slos
@@ -190,12 +189,10 @@ def slo_show_command(
     console.print(f"[bold]Total:[/bold] {len(slos)} SLO(s) defined")
     console.print()
     console.print("[dim]To collect metrics and calculate actual budget:[/dim]")
-    # Printed as it is: a wrapped command, or a :name: turned into an emoji,
-    # does not run when pasted.
+    # soft_wrap: a wrapped command does not run when pasted.
     console.print(
-        f"  [cyan]{escape(_collect_hint(service, service_file, ref_root))}[/cyan]",
+        f"  [cyan]{literal(_collect_hint(service, service_file, ref_root))}[/cyan]",
         soft_wrap=True,
-        emoji=False,
     )
     console.print()
 

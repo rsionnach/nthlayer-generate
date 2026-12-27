@@ -12,7 +12,7 @@ from typing import Any
 import yaml
 from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest
 
-from nthlayer_generate.cli.ux import console, error, header, success, warning
+from nthlayer_generate.cli.ux import console, error, header, literal, success, warning
 from nthlayer_generate.specs.loading import load_manifest
 
 # What loading a manifest raises: common's ManifestLoadError (a malformed
@@ -296,18 +296,18 @@ def validate_env_command(
     header("NthLayer: Validate Environment")
     console.print()
 
-    console.print(f"[cyan]Environment:[/cyan] {environment}")
+    console.print(f"[cyan]Environment:[/cyan] {literal(environment)}")
 
     # Determine search location
     if service_file:
         search_path = Path(service_file).parent
-        console.print(f"[cyan]Service:[/cyan] {service_file}")
+        console.print(f"[cyan]Service:[/cyan] {literal(service_file)}")
     elif directory:
         search_path = Path(directory)
-        console.print(f"[cyan]Directory:[/cyan] {directory}")
+        console.print(f"[cyan]Directory:[/cyan] {literal(directory)}")
     else:
         search_path = Path.cwd()
-        console.print(f"[cyan]Directory:[/cyan] {search_path}")
+        console.print(f"[cyan]Directory:[/cyan] {literal(search_path)}")
 
     console.print()
 
@@ -317,7 +317,7 @@ def validate_env_command(
     if not env_dir.exists():
         error("No environments directory found")
         console.print()
-        console.print(f"[muted]Expected: {env_dir}[/muted]")
+        console.print(f"[muted]Expected: {literal(env_dir)}[/muted]")
         console.print()
         return 1
 
@@ -343,7 +343,7 @@ def validate_env_command(
         console.print()
         console.print("[muted]Searched for:[/muted]")
         for ef in env_files:
-            console.print(f"  [muted]•[/muted] {ef.name}")
+            console.print(f"  [muted]•[/muted] {literal(ef.name)}")
         console.print()
         return 1
 
@@ -445,7 +445,7 @@ def validate_env_command(
         console.print()
         console.print("[bold red]Errors:[/bold red]")
         for err in errors:
-            console.print(f"  [muted]•[/muted] {err}")
+            console.print(f"  [muted]•[/muted] {literal(err)}")
         console.print()
         return 1
 
@@ -454,7 +454,7 @@ def validate_env_command(
         console.print()
         console.print("[bold yellow]Warnings:[/bold yellow]")
         for warn in warnings:
-            console.print(f"  [muted]•[/muted] {warn}")
+            console.print(f"  [muted]•[/muted] {literal(warn)}")
         console.print()
 
         if strict:

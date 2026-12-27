@@ -5,7 +5,7 @@ CLI command for linting Prometheus alert rules with pint.
 from pathlib import Path
 from typing import Optional
 
-from nthlayer_generate.cli.ux import console, error, success
+from nthlayer_generate.cli.ux import console, error, literal, success
 from nthlayer_generate.validation import LintResult, PintLinter, is_pint_available
 
 
@@ -86,9 +86,9 @@ def lint_command(
 def _print_result(result: LintResult, verbose: bool) -> None:
     """Print a single lint result."""
     if result.passed:
-        console.print(f"[success]✓[/success] {result.file_path}")
+        console.print(f"[success]✓[/success] {literal(result.file_path)}")
     else:
-        console.print(f"[error]✗[/error] {result.file_path}")
+        console.print(f"[error]✗[/error] {literal(result.file_path)}")
 
     if result.issues:
         for issue in result.issues:
@@ -99,11 +99,13 @@ def _print_result(result: LintResult, verbose: bool) -> None:
             else:
                 icon = "[info]ℹ[/info]"
             line_info = f":{issue.line}" if issue.line else ""
-            rule_info = f" [muted]({issue.rule_name})[/muted]" if issue.rule_name else ""
-            console.print(f"  {icon} [{issue.check}]{line_info}{rule_info} {issue.message}")
+            rule_info = f" [muted]({literal(issue.rule_name)})[/muted]" if issue.rule_name else ""
+            console.print(
+                f"  {icon} {literal(f'[{issue.check}]')}{line_info}{rule_info} {literal(issue.message)}"
+            )
 
     if verbose and result.raw_output:
         console.print()
         console.print("[muted]Raw pint output:[/muted]")
         for line in result.raw_output.split("\n"):
-            console.print(f"  [muted]{line}[/muted]")
+            console.print(f"  [muted]{literal(line)}[/muted]")

@@ -11,11 +11,9 @@ from pathlib import Path
 from typing import List, Optional
 
 import yaml
-from rich.markup import escape
 
 from nthlayer_generate.cli.plan import plan_command
-from nthlayer_generate.cli.ux import console
-from nthlayer_generate.orchestration.results import LOAD_FAILED_PREFIX
+from nthlayer_generate.cli.ux import console, literal
 from nthlayer_generate.orchestrator import ApplyResult, ServiceOrchestrator
 
 # The heading over apply's error list.
@@ -68,16 +66,12 @@ def print_apply_summary(result: ApplyResult, verbose: bool = False) -> None:
 
     # Show the errors at the end (grouped). Each one failed the run
     # (ApplyResult.success is "no errors"), so they are not warnings
-    # (opensrm-6sz0).
+    # (opensrm-6sz0), and none is cut short: the end says why (opensrm-neag).
     if result.errors:
         console.print()
         console.print(f"[red]{ERRORS_HEADING}[/red]")
         for err in result.errors:
-            # Truncate long errors in non-verbose mode, but not a load error:
-            # its end says what to do about it (opensrm-monp).
-            if not verbose and len(err) > 80 and not err.startswith(LOAD_FAILED_PREFIX):
-                err = err[:77] + "..."
-            console.print(f"  [dim]•[/dim] {escape(err)}")
+            console.print(f"  [dim]•[/dim] {literal(err)}")
 
     # Only show file list in verbose mode
     if verbose and result.output_dir.exists():
@@ -287,7 +281,9 @@ def _lint_generated_alerts(output_dir: Path, verbose: bool = False) -> int:
             else:
                 icon = "[blue]ℹ[/blue]"
             line_info = f":{issue.line}" if issue.line else ""
-            console.print(f"    {icon} [dim][{issue.check}]{line_info}[/dim] {issue.message}")
+            console.print(
+                f"    {icon} [dim]{literal(f'[{issue.check}]')}{line_info}[/dim] {literal(issue.message)}"
+            )
 
     if not result.passed:
         console.print()
@@ -333,9 +329,11 @@ class RulerPushFailure:
 
 def _report_push_failure(failure: RulerPushFailure) -> None:
     skipped = f" ({', '.join(failure.not_pushed)} not pushed)" if failure.not_pushed else ""
-    console.print(f"  [red]✗ {failure.file}: {failure.reason}{skipped}[/red]")
+    console.print(f"  [red]✗ {literal(f'{failure.file}: {failure.reason}{skipped}')}[/red]")
     if failure.refused_groups:
-        console.print(f"    [dim]Refused groups: {', '.join(failure.refused_groups)}[/dim]")
+        console.print(
+            f"    [dim]Refused groups: {literal(', '.join(failure.refused_groups))}[/dim]"
+        )
 
 
 def _push_to_mimir_ruler(
@@ -392,7 +390,7 @@ def _push_to_mimir_ruler(
             if group in owner and owner[group] != name:
                 console.print()
                 console.print(
-                    f"  [red]✗ --push-ruler: rule group '{group}' is in both "
+                    f"  [red]✗ --push-ruler: rule group '{literal(group)}' is in both "
                     f"{owner[group]} and {name}, so nothing was pushed[/red]"
                 )
                 return 1

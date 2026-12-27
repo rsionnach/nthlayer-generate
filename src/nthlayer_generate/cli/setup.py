@@ -32,6 +32,7 @@ from nthlayer_generate.cli.ux import (
     error,
     header,
     info,
+    literal,
     password_input,
     select,
     success,
@@ -296,9 +297,9 @@ def _test_connections() -> int:
         console.print(f"\n  [cyan]Prometheus[/cyan] ({prom_profile.url})")
         prom_ok, prom_msg = _test_prometheus(prom_profile)
         if prom_ok:
-            console.print(f"    [success]✓[/success] {prom_msg}")
+            console.print(f"    [success]✓[/success] {literal(prom_msg)}")
         else:
-            console.print(f"    [error]✗[/error] {prom_msg}")
+            console.print(f"    [error]✗[/error] {literal(prom_msg)}")
             all_ok = False
     else:
         console.print("\n  [cyan]Prometheus:[/cyan] [muted]Not configured[/muted]")
@@ -309,9 +310,9 @@ def _test_connections() -> int:
         console.print(f"\n  [cyan]Grafana[/cyan] ({grafana_profile.url})")
         grafana_ok, grafana_msg = _test_grafana(grafana_profile)
         if grafana_ok:
-            console.print(f"    [success]✓[/success] {grafana_msg}")
+            console.print(f"    [success]✓[/success] {literal(grafana_msg)}")
         else:
-            console.print(f"    [error]✗[/error] {grafana_msg}")
+            console.print(f"    [error]✗[/error] {literal(grafana_msg)}")
             all_ok = False
     else:
         console.print("\n  [cyan]Grafana:[/cyan] [muted]Not configured[/muted]")
@@ -321,9 +322,9 @@ def _test_connections() -> int:
         console.print("\n  [cyan]PagerDuty[/cyan]")
         pd_ok, pd_msg = _test_pagerduty(config)
         if pd_ok:
-            console.print(f"    [success]✓[/success] {pd_msg}")
+            console.print(f"    [success]✓[/success] {literal(pd_msg)}")
         else:
-            console.print(f"    [error]✗[/error] {pd_msg}")
+            console.print(f"    [error]✗[/error] {literal(pd_msg)}")
             all_ok = False
     else:
         console.print("\n  [cyan]PagerDuty:[/cyan] [muted]Not configured[/muted]")

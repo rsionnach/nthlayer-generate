@@ -331,7 +331,7 @@
     "  ✓ postgresql: 15 alerts (9 fixed)",
     "",
     "✅ Generated 18 total alerts",
-    "  Breakdown: dependency=15, SLO not-evaluable=3",
+    "  Breakdown: postgresql=15, SLO not-evaluable=3",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

@@ -441,7 +441,7 @@
     "  ✓ kafka: 2 alerts (1 fixed)",
     "",
     "✅ Generated 25 total alerts",
-    "  Breakdown: dependency=22, SLO not-evaluable=3",
+    "  Breakdown: clickhouse=20, kafka=2, SLO not-evaluable=3",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

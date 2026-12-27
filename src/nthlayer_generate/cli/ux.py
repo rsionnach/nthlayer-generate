@@ -14,6 +14,7 @@ Environment handling:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -75,7 +76,9 @@ def _should_use_color() -> bool:
 
 # Create console with environment-aware settings
 # Rich automatically handles most of this, but we're explicit for clarity
+# emoji=False: a :name: in a path or a message is text, not an emoji.
 console = Console(
+    emoji=False,
     theme=NTHLAYER_THEME,
     force_terminal=os.environ.get("FORCE_COLOR") is not None,
     no_color=os.environ.get("NO_COLOR") is not None,
@@ -102,6 +105,28 @@ PROMPT_STYLE = QStyle(
 def has_gum() -> bool:
     """Check if gum is available in PATH."""
     return shutil.which("gum") is not None
+
+
+# A "[" and the backslashes before it; group 2 when Rich would read a tag there
+# (the tag pattern is rich.markup.RE_TAGS's).
+_BRACKET = re.compile(r"(\\*)\[(?=([a-z#/@][^\[]*?\])?)")
+
+
+def literal(value: object) -> str:
+    """``value`` as markup that prints it as it is, whatever brackets it holds.
+
+    For a value put in a ``console.print`` string. success, error, warning,
+    info and header do this to their own text, so pass them plain text;
+    print_table and print_key_value's items do not.
+
+    rich.markup.escape() is not enough: it loses the backslash of a regex's
+    ``\\[0-9]`` and miscounts backslashes at the end.
+    """
+    # Rich halves the backslashes before a tag, and one more makes the "[" text.
+    text = _BRACKET.sub(lambda m: m[1] * (2 if m[2] else 1) + "\\[", str(value))
+    # [/none] is a tag too, so the ones at the end are doubled for it.
+    body = text.rstrip("\\")
+    return f"[none]{body}{text[len(body) :] * 2}[/none]"
 
 
 def _run_gum(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
@@ -160,7 +185,7 @@ def success(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "10", f"✓ {message}"])
     else:
-        console.print(f"[success]✓ {message}[/success]")
+        console.print(f"[success]✓ {literal(message)}[/success]")
 
 
 def error(message: str) -> None:
@@ -168,7 +193,7 @@ def error(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "9", f"✗ {message}"])
     else:
-        console.print(f"[error]✗ {message}[/error]")
+        console.print(f"[error]✗ {literal(message)}[/error]")
 
 
 def warning(message: str) -> None:
@@ -176,7 +201,7 @@ def warning(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "11", f"⚠ {message}"])
     else:
-        console.print(f"[warning]⚠ {message}[/warning]")
+        console.print(f"[warning]⚠ {literal(message)}[/warning]")
 
 
 def info(message: str) -> None:
@@ -184,7 +209,7 @@ def info(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "14", f"ℹ {message}"])
     else:
-        console.print(f"[info]ℹ {message}[/info]")
+        console.print(f"[info]ℹ {literal(message)}[/info]")
 
 
 def header(title: str) -> None:
@@ -198,7 +223,7 @@ def header(title: str) -> None:
         print(result.stdout)
     else:
         console.print()
-        console.print(Panel(f"[bold]{title}[/bold]", border_style="cyan"))
+        console.print(Panel(f"[bold]{literal(title)}[/bold]", border_style="cyan"))
 
 
 def print_table(
@@ -222,7 +247,7 @@ def print_table(
 def print_key_value(items: dict[str, str], title: str | None = None) -> None:
     """Print key-value pairs in a nice format."""
     if title:
-        console.print(f"\n[bold]{title}[/bold]")
+        console.print(f"\n[bold]{literal(title)}[/bold]")
 
     for key, value in items.items():
         console.print(f"  [cyan]{key}:[/cyan] {value}")

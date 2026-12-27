@@ -64,14 +64,13 @@ def test_quoted_availability_error_names_the_field(tmp_path: Path) -> None:
     """Same fixture as above, through validate_service_file: the error says
     which value is not a ratio rather than echoing a comparison TypeError:
     since opensrm-t1hm it is the v2 schema's error, which comes before
-    common's load error (opensrm-f0co). The dependency is marked critical for
-    the same reason as above."""
+    common's load error (opensrm-f0co). The dependency is not marked critical
+    here: the schema refuses `criticality` by name (opensrm-vquh)."""
     from nthlayer_generate.specs.contracts import ContractRegistry
     from nthlayer_generate.specs.validator import validate_service_file
 
     data = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
     data["spec"]["contracts"][0]["promise"]["availability"] = "0.9995"
-    data["spec"]["dependencies"][0]["criticality"] = "critical"
     manifest = tmp_path / "payment-api.yaml"
     manifest.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 

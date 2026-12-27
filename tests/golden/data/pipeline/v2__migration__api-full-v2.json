@@ -49,11 +49,11 @@
     },
     {
       "budget": {
-        "burned_minutes": 21.59999999999762,
+        "burned_minutes": 5.039999999999445,
         "percent_consumed": 50.0,
         "percent_remaining": 50.0,
-        "remaining_minutes": 21.59999999999762,
-        "total_minutes": 43.19999999999524
+        "remaining_minutes": 5.039999999999445,
+        "total_minutes": 10.07999999999889
       },
       "burn_rate": 1.0,
       "burn_sources": {
@@ -72,11 +72,11 @@
     },
     {
       "budget": {
-        "burned_minutes": 216.0000000000002,
+        "burned_minutes": 0.30000000000000027,
         "percent_consumed": 50.0,
         "percent_remaining": 50.0,
-        "remaining_minutes": 216.0000000000002,
-        "total_minutes": 432.0000000000004
+        "remaining_minutes": 0.30000000000000027,
+        "total_minutes": 0.6000000000000005
       },
       "burn_rate": 1.0,
       "burn_sources": {
@@ -134,13 +134,13 @@
     {
       "details": {
         "budget_consumed_percent": 50.0,
-        "burned_minutes": 21.59999999999762,
-        "remaining_minutes": 21.59999999999762,
+        "burned_minutes": 5.039999999999445,
+        "remaining_minutes": 5.039999999999445,
         "status": "warning",
         "threshold_percent": 50.0
       },
       "id": "<masked>",
-      "message": "⚠️ *Error Budget Alert*\n\n*Service:* `payment-api`\n*SLO:* `payment-api-payment-api-error-rate`\n*Consumed:* 50.0% (threshold: 50%)\n*Remaining:* 21.6 minutes\n*Status:* WARNING\n\nℹ️ Budget threshold exceeded. Monitor closely.\n",
+      "message": "⚠️ *Error Budget Alert*\n\n*Service:* `payment-api`\n*SLO:* `payment-api-payment-api-error-rate`\n*Consumed:* 50.0% (threshold: 50%)\n*Remaining:* 5.0 minutes\n*Status:* WARNING\n\nℹ️ Budget threshold exceeded. Monitor closely.\n",
       "rule_id": "payment-api-payment-api-error-rate-budget-warning",
       "service": "payment-api",
       "severity": "warning",
@@ -151,13 +151,13 @@
     {
       "details": {
         "budget_consumed_percent": 50.0,
-        "burned_minutes": 216.0000000000002,
-        "remaining_minutes": 216.0000000000002,
+        "burned_minutes": 0.30000000000000027,
+        "remaining_minutes": 0.30000000000000027,
         "status": "warning",
         "threshold_percent": 50.0
       },
       "id": "<masked>",
-      "message": "⚠️ *Error Budget Alert*\n\n*Service:* `payment-api`\n*SLO:* `payment-api-payment-api-throughput`\n*Consumed:* 50.0% (threshold: 50%)\n*Remaining:* 216.0 minutes\n*Status:* WARNING\n\nℹ️ Budget threshold exceeded. Monitor closely.\n",
+      "message": "⚠️ *Error Budget Alert*\n\n*Service:* `payment-api`\n*SLO:* `payment-api-payment-api-throughput`\n*Consumed:* 50.0% (threshold: 50%)\n*Remaining:* 0.3 minutes\n*Status:* WARNING\n\nℹ️ Budget threshold exceeded. Monitor closely.\n",
       "rule_id": "payment-api-payment-api-throughput-budget-warning",
       "service": "payment-api",
       "severity": "warning",

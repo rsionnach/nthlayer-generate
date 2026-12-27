@@ -43,14 +43,14 @@
       "payment-api-error-rate",
       "error_rate",
       99.9,
-      "30d",
+      "7d",
       false
     ],
     [
       "payment-api-throughput",
       "throughput",
       99.0,
-      "30d",
+      "1h",
       false
     ]
   ],

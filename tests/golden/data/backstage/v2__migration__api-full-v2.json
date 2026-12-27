@@ -70,7 +70,7 @@
       "sloType": "error_rate",
       "status": null,
       "target": 99.9,
-      "window": "30d"
+      "window": "7d"
     },
     {
       "currentValue": null,
@@ -79,7 +79,7 @@
       "sloType": "throughput",
       "status": null,
       "target": 99.0,
-      "window": "30d"
+      "window": "1h"
     }
   ]
 }

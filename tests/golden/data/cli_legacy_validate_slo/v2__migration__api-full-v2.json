@@ -43,7 +43,7 @@
           "http_requests_total"
         ],
         "missing_metrics": [],
-        "query": "sum(increase(http_requests_total{service=\"payment-api\"}[30d]))\n(sum(increase(http_requests_total{service=\"payment-api\",status=~\"5..\"}[30d])) or (0 * sum(increase(http_requests_total{service=\"payment-api\"}[30d]))))",
+        "query": "sum(increase(http_requests_total{service=\"payment-api\"}[7d]))\n(sum(increase(http_requests_total{service=\"payment-api\",status=~\"5..\"}[7d])) or (0 * sum(increase(http_requests_total{service=\"payment-api\"}[7d]))))",
         "slo_name": "payment-api-payment-api-error-rate",
         "source": "canned"
       },

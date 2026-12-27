@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.2.3](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.2...v7.2.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* count alerts per technology in the combined summary (opensrm-hn65) ([14bbe13](https://github.com/rsionnach/nthlayer-generate/commit/14bbe1351bc0de09b69793895d64711df4ce99aa))
+* print apply's errors whole (opensrm-neag) ([18e6b35](https://github.com/rsionnach/nthlayer-generate/commit/18e6b35196a5957cfe4ff758be56a0f6709afac2))
+* print paths and errors as text, not markup (opensrm-oans) ([f798f19](https://github.com/rsionnach/nthlayer-generate/commit/f798f1942331ba871da1ceb9e008d2e761a849f2))
+
+
+### Documentation
+
+* say what ux.literal() is for (opensrm-3lqj) ([b9d5dce](https://github.com/rsionnach/nthlayer-generate/commit/b9d5dce18009b1004c5a85a10b343cee8b7c5d1a))
+
 ## [7.2.2](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.1...v7.2.2) (2026-12-27)
 
 

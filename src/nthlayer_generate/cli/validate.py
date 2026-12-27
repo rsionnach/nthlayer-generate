@@ -138,9 +138,11 @@ def _evaluate_policies(service_file: str, policies_path: str, ref_root: str | No
 
     for v in report.violations:
         if v.severity.value == "error":
-            console.print(f"  [error]\u274c[/error] [{v.rule_name}] {v.message}")
+            console.print(f"  [error]\u274c[/error] {escape(f'[{v.rule_name}] {v.message}')}")
         else:
-            console.print(f"  [warning]\u26a0\ufe0f[/warning] [{v.rule_name}] {v.message}")
+            console.print(
+                f"  [warning]\u26a0\ufe0f[/warning] {escape(f'[{v.rule_name}] {v.message}')}"
+            )
 
     if report.passed:
         success(f"Policy evaluation: {report.rules_evaluated} rules passed")

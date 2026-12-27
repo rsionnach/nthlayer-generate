@@ -123,11 +123,11 @@ def _is_legacy_spec(text: str) -> bool:
 def _print_result(result: ValidationResult, verbose: bool) -> None:
     """Print validation result for a single file."""
     if result.passed and not result.issues:
-        console.print(f"[success]✓[/success] {result.file_path.name}")
+        console.print(f"[success]✓[/success] {escape(result.file_path.name)}")
     elif result.passed:
-        console.print(f"[warning]⚠[/warning] {result.file_path.name}")
+        console.print(f"[warning]⚠[/warning] {escape(result.file_path.name)}")
     else:
-        console.print(f"[error]✗[/error] {result.file_path.name}")
+        console.print(f"[error]✗[/error] {escape(result.file_path.name)}")
 
     if result.issues:
         for issue in result.issues:
@@ -138,13 +138,13 @@ def _print_result(result: ValidationResult, verbose: bool) -> None:
             else:
                 icon = "[info]ℹ[/info]"
 
-            rule_info = f" [muted]({issue.rule_name})[/muted]" if issue.rule_name else ""
+            rule_info = f" [muted]({escape(issue.rule_name)})[/muted]" if issue.rule_name else ""
             # Escape brackets in message to prevent Rich markup interpretation
             safe_message = escape(issue.message)
             console.print(f"  {icon} {rule_info} {safe_message}")
 
             if verbose and issue.suggestion:
-                console.print(f"      [muted]→ {issue.suggestion}[/muted]")
+                console.print(f"      [muted]→ {escape(issue.suggestion)}[/muted]")
 
 
 def register_validate_spec_parser(subparsers) -> None:

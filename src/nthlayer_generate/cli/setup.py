@@ -21,6 +21,8 @@ from nthlayer_common.manifest import ManifestLoadError
 
 # Shared with init, not copied (opensrm-h9fq); they live in cli/_yaml.py so
 # neither command imports the other's privates (opensrm-d5ce).
+from rich.markup import escape
+
 from nthlayer_generate.cli._yaml import yaml_scalar
 
 # init's v2 conversion, public so setup writes v2 the same way (opensrm-uoue).
@@ -296,9 +298,9 @@ def _test_connections() -> int:
         console.print(f"\n  [cyan]Prometheus[/cyan] ({prom_profile.url})")
         prom_ok, prom_msg = _test_prometheus(prom_profile)
         if prom_ok:
-            console.print(f"    [success]✓[/success] {prom_msg}")
+            console.print(f"    [success]✓[/success] {escape(prom_msg)}")
         else:
-            console.print(f"    [error]✗[/error] {prom_msg}")
+            console.print(f"    [error]✗[/error] {escape(prom_msg)}")
             all_ok = False
     else:
         console.print("\n  [cyan]Prometheus:[/cyan] [muted]Not configured[/muted]")
@@ -309,9 +311,9 @@ def _test_connections() -> int:
         console.print(f"\n  [cyan]Grafana[/cyan] ({grafana_profile.url})")
         grafana_ok, grafana_msg = _test_grafana(grafana_profile)
         if grafana_ok:
-            console.print(f"    [success]✓[/success] {grafana_msg}")
+            console.print(f"    [success]✓[/success] {escape(grafana_msg)}")
         else:
-            console.print(f"    [error]✗[/error] {grafana_msg}")
+            console.print(f"    [error]✗[/error] {escape(grafana_msg)}")
             all_ok = False
     else:
         console.print("\n  [cyan]Grafana:[/cyan] [muted]Not configured[/muted]")
@@ -321,9 +323,9 @@ def _test_connections() -> int:
         console.print("\n  [cyan]PagerDuty[/cyan]")
         pd_ok, pd_msg = _test_pagerduty(config)
         if pd_ok:
-            console.print(f"    [success]✓[/success] {pd_msg}")
+            console.print(f"    [success]✓[/success] {escape(pd_msg)}")
         else:
-            console.print(f"    [error]✗[/error] {pd_msg}")
+            console.print(f"    [error]✗[/error] {escape(pd_msg)}")
             all_ok = False
     else:
         console.print("\n  [cyan]PagerDuty:[/cyan] [muted]Not configured[/muted]")

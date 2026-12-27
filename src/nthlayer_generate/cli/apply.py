@@ -287,7 +287,9 @@ def _lint_generated_alerts(output_dir: Path, verbose: bool = False) -> int:
             else:
                 icon = "[blue]ℹ[/blue]"
             line_info = f":{issue.line}" if issue.line else ""
-            console.print(f"    {icon} [dim][{issue.check}]{line_info}[/dim] {issue.message}")
+            console.print(
+                f"    {icon} [dim]{escape(f'[{issue.check}]')}{line_info}[/dim] {escape(issue.message)}"
+            )
 
     if not result.passed:
         console.print()
@@ -333,9 +335,9 @@ class RulerPushFailure:
 
 def _report_push_failure(failure: RulerPushFailure) -> None:
     skipped = f" ({', '.join(failure.not_pushed)} not pushed)" if failure.not_pushed else ""
-    console.print(f"  [red]✗ {failure.file}: {failure.reason}{skipped}[/red]")
+    console.print(f"  [red]✗ {escape(f'{failure.file}: {failure.reason}{skipped}')}[/red]")
     if failure.refused_groups:
-        console.print(f"    [dim]Refused groups: {', '.join(failure.refused_groups)}[/dim]")
+        console.print(f"    [dim]Refused groups: {escape(', '.join(failure.refused_groups))}[/dim]")
 
 
 def _push_to_mimir_ruler(
@@ -392,7 +394,7 @@ def _push_to_mimir_ruler(
             if group in owner and owner[group] != name:
                 console.print()
                 console.print(
-                    f"  [red]✗ --push-ruler: rule group '{group}' is in both "
+                    f"  [red]✗ --push-ruler: rule group '{escape(group)}' is in both "
                     f"{owner[group]} and {name}, so nothing was pushed[/red]"
                 )
                 return 1

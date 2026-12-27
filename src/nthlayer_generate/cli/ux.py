@@ -26,6 +26,7 @@ from questionary import Style as QStyle
 
 # Rich imports (always available)
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
@@ -75,7 +76,9 @@ def _should_use_color() -> bool:
 
 # Create console with environment-aware settings
 # Rich automatically handles most of this, but we're explicit for clarity
+# emoji=False: a :name: in a path or a message is text, not an emoji.
 console = Console(
+    emoji=False,
     theme=NTHLAYER_THEME,
     force_terminal=os.environ.get("FORCE_COLOR") is not None,
     no_color=os.environ.get("NO_COLOR") is not None,
@@ -160,7 +163,7 @@ def success(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "10", f"✓ {message}"])
     else:
-        console.print(f"[success]✓ {message}[/success]")
+        console.print(f"[success]✓ {escape(message)}[/success]")
 
 
 def error(message: str) -> None:
@@ -168,7 +171,7 @@ def error(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "9", f"✗ {message}"])
     else:
-        console.print(f"[error]✗ {message}[/error]")
+        console.print(f"[error]✗ {escape(message)}[/error]")
 
 
 def warning(message: str) -> None:
@@ -176,7 +179,7 @@ def warning(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "11", f"⚠ {message}"])
     else:
-        console.print(f"[warning]⚠ {message}[/warning]")
+        console.print(f"[warning]⚠ {escape(message)}[/warning]")
 
 
 def info(message: str) -> None:
@@ -184,7 +187,7 @@ def info(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "14", f"ℹ {message}"])
     else:
-        console.print(f"[info]ℹ {message}[/info]")
+        console.print(f"[info]ℹ {escape(message)}[/info]")
 
 
 def header(title: str) -> None:
@@ -198,7 +201,7 @@ def header(title: str) -> None:
         print(result.stdout)
     else:
         console.print()
-        console.print(Panel(f"[bold]{title}[/bold]", border_style="cyan"))
+        console.print(Panel(f"[bold]{escape(title)}[/bold]", border_style="cyan"))
 
 
 def print_table(
@@ -222,7 +225,7 @@ def print_table(
 def print_key_value(items: dict[str, str], title: str | None = None) -> None:
     """Print key-value pairs in a nice format."""
     if title:
-        console.print(f"\n[bold]{title}[/bold]")
+        console.print(f"\n[bold]{escape(title)}[/bold]")
 
     for key, value in items.items():
         console.print(f"  [cyan]{key}:[/cyan] {value}")

@@ -433,9 +433,10 @@ class TestPrintApplySummaryEdgeCases:
         assert "Applied 1 resources" in captured.out
         assert "in 0" not in captured.out
 
-    def test_truncates_long_errors(self, tmp_path, capsys):
-        """Test that long errors are truncated in non-verbose mode."""
-        long_error = "A" * 100 + " some error at the end"
+    @pytest.mark.parametrize("verbose", [False, True])
+    def test_a_long_error_is_printed_whole(self, tmp_path, capsys, verbose):
+        """Each error failed the run, and its end says why (opensrm-neag)."""
+        long_error = "A" * 60 + " some error at the end " + "B" * 60
         result = ApplyResult(
             service_name="test",
             resources_created={},
@@ -444,28 +445,9 @@ class TestPrintApplySummaryEdgeCases:
             errors=[long_error],
         )
 
-        print_apply_summary(result, verbose=False)
+        print_apply_summary(result, verbose=verbose)
 
-        captured = capsys.readouterr()
-        # Should be truncated
-        assert "..." in captured.out
-
-    def test_does_not_truncate_in_verbose(self, tmp_path, capsys):
-        """Test that long errors are not truncated in verbose mode."""
-        long_error = "A" * 100 + " some error at the end"
-        result = ApplyResult(
-            service_name="test",
-            resources_created={},
-            duration_seconds=0,
-            output_dir=tmp_path,
-            errors=[long_error],
-        )
-
-        print_apply_summary(result, verbose=True)
-
-        captured = capsys.readouterr()
-        # Should show full error
-        assert "some error at the end" in captured.out
+        assert long_error in " ".join(capsys.readouterr().out.split())
 
     def test_verbose_with_no_files(self, tmp_path, capsys):
         """Test verbose mode with empty output directory."""

@@ -23,7 +23,6 @@ from nthlayer_generate.orchestration.handlers import (
 from nthlayer_generate.orchestration.plan_builder import PlanBuilder
 from nthlayer_generate.orchestration.registry import OrchestratorContext, ResourceRegistry
 from nthlayer_generate.orchestration.results import (
-    LOAD_FAILED_PREFIX,
     ApplyResult,
     PlanResult,
     ResultCollector,
@@ -133,7 +132,7 @@ class ServiceOrchestrator:
             return PlanResult(
                 service_name=self.service_yaml.stem,
                 service_yaml=self.service_yaml,
-                errors=[f"{LOAD_FAILED_PREFIX}{e}"],
+                errors=[f"Failed to load service: {e}"],
             )
 
         if self.service_name is None or self.manifest is None:
@@ -167,7 +166,7 @@ class ServiceOrchestrator:
             self._load_service()
         except Exception as e:
             return ApplyResult(
-                service_name=self.service_yaml.stem, errors=[f"{LOAD_FAILED_PREFIX}{e}"]
+                service_name=self.service_yaml.stem, errors=[f"Failed to load service: {e}"]
             )
 
         assert self.service_name is not None

@@ -6,6 +6,7 @@ it, raises MarkupError on ``[/x]``, and turns ``:smile:`` into an emoji.
 from __future__ import annotations
 
 import itertools
+import string
 from collections.abc import Callable
 from pathlib import Path
 
@@ -198,6 +199,8 @@ def test_literal_prints_any_text_as_it_is() -> None:
     alone and between the text and tags a caller puts around it."""
     texts = ["".join(c) for n in range(7) for c in itertools.product("\\[]/a ", repeat=n)]
     assert len(texts) == sum(6**n for n in range(7))
+    # Which characters can start a tag is Rich's choice: try each one.
+    texts += [f"\\[{c}1]" for c in string.ascii_letters + string.digits + string.punctuation]
     wrong = [
         text
         for text in texts

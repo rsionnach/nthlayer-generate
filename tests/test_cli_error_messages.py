@@ -74,6 +74,15 @@ def test_other_load_errors_are_left_as_they_are(tmp_path: Path) -> None:
         load_manifest(tmp_path / "missing.yaml")
 
 
+def test_apply_prints_the_hint(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its summary cut each error to 80 characters, and the hint with it."""
+    monkeypatch.setattr(ux, "has_gum", lambda: False)
+    assert _run(["apply", str(AI_GATE)]) == 1
+    assert REF_HINT in " ".join(capsys.readouterr().out.split())
+
+
 def test_the_wrapper_passes_common_s_own_options(recwarn: pytest.WarningsRecorder) -> None:
     legacy = Path(__file__).parent.parent / "examples" / "services" / "payment-api.yaml"
     # Suppressed first: Python shows a repeated warning only once.
@@ -165,6 +174,20 @@ def test_a_key_the_schema_sets_to_false_is_named() -> None:
     assert v2_schema_errors(_invalid("n118")) == [
         "Schema: spec/service/name: 'name' is not allowed here."
     ]
+
+
+def test_a_key_refused_inside_an_inline_judgment_slo_is_named() -> None:
+    """n23's spec, inline in the spec's own ai-gate: the error is one of the
+    reasons the item matches no allowed form."""
+    manifest = yaml.safe_load(AI_GATE.read_text(encoding="utf-8"))
+    judgment_slo = _invalid("n23")["spec"]
+    del judgment_slo["service"]  # an inline item takes the manifest's
+    manifest["spec"]["judgment_slo"] = [judgment_slo]
+    (error,) = v2_schema_errors(manifest)
+    assert "matches no allowed form: " in error
+    key = "audit_backlog_maximum_age"
+    assert f"target/{key}: {key!r} is not allowed here." in error
+    assert "under {}" not in error
 
 
 def test_no_invalid_fixture_s_error_is_the_schema_s_own_words() -> None:
@@ -323,8 +346,9 @@ def test_a_prompt_s_answer_is_still_captured(
 def test_the_apply_command_plan_prints_runs_when_pasted(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """One line at any console width, and `[team]` is a path, not markup."""
-    root = tmp_path / "[team]" / ("long-directory-name-" * 5)
+    """One line at any console width, and `[team]` and `:smile:` are a path,
+    not markup."""
+    root = tmp_path / "[team]" / ":smile:" / ("long-directory-name-" * 5)
     manifest = root / "svc.yaml"
     plan = PlanResult(
         service_name="svc",

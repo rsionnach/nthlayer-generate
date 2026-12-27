@@ -245,7 +245,7 @@ def _describe(error: Any) -> str:
         return f"Schema: {where}: {_reason(error)}"
     reasons = sorted(
         {
-            f"{_path(c.relative_path)}: {c.message}" if c.relative_path else c.message
+            f"{_path(c.relative_path)}: {_reason(c)}" if c.relative_path else _reason(c)
             for c in error.context
         }
     )

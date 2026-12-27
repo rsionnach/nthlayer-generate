@@ -190,9 +190,12 @@ def slo_show_command(
     console.print(f"[bold]Total:[/bold] {len(slos)} SLO(s) defined")
     console.print()
     console.print("[dim]To collect metrics and calculate actual budget:[/dim]")
-    # soft_wrap: a wrapped command does not run when pasted.
+    # Printed as it is: a wrapped command, or a :name: turned into an emoji,
+    # does not run when pasted.
     console.print(
-        f"  [cyan]{escape(_collect_hint(service, service_file, ref_root))}[/cyan]", soft_wrap=True
+        f"  [cyan]{escape(_collect_hint(service, service_file, ref_root))}[/cyan]",
+        soft_wrap=True,
+        emoji=False,
     )
     console.print()
 

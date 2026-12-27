@@ -4,6 +4,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List
 
+# How a plan or apply error for a manifest that did not load begins.
+LOAD_FAILED = "Failed to load service: "
+
 
 @dataclass
 class ApplyResult:

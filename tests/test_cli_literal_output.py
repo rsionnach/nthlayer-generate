@@ -98,7 +98,7 @@ PRINTERS: dict[str, tuple[Callable[[], object], list[str]]] = {
 assert PRINTERS
 
 
-@pytest.mark.parametrize("name", sorted(PRINTERS))
+@pytest.mark.parametrize("name", PRINTERS)
 def test_text_is_printed_as_it_is(name: str, capsys: pytest.CaptureFixture[str]) -> None:
     show, expected = PRINTERS[name]
     show()

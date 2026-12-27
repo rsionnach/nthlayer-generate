@@ -127,7 +127,7 @@ def generate_recording_rules_command(
     except FileNotFoundError as e:
         error(f"Error: {e}")
         return 1
-    except ManifestLoadError as e:
+    except ManifestLoadError as e:  # the user's to fix: no traceback
         error(f"Error generating recording rules: {e}")
         return 1
     except Exception as e:

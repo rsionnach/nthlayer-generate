@@ -195,9 +195,12 @@ def _load_manifests_from_dir(
             manifest = load_manifest(str(yaml_file), ref_root=scan_ref_root(yaml_file, ref_root))
             manifests.append(manifest)
         except Exception as e:
-            # stderr, so ``--format json`` keeps stdout parseable. A dependency
-            # left out counts as never failing, so say so (opensrm-e2rd).
-            print(f"Warning: left out of the simulation: {yaml_file}: {e}", file=sys.stderr)
+            # stderr, so ``--format json`` keeps stdout parseable (opensrm-e2rd).
+            print(
+                "Warning: left out of the simulation, where a missing dependency counts as "
+                f"never failing: {yaml_file}: {e}",
+                file=sys.stderr,
+            )
 
     line = could_not_tell_line(unclassified)
     if line is not None:

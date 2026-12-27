@@ -164,15 +164,15 @@ def _non_numeric_availability_error(manifest: Any, registry: ContractRegistry | 
     return None
 
 
-def _refuse_by_name(schema: Any) -> Any:
+def _false_properties_as_not(schema: Any) -> Any:
     """*schema* with each property set to ``false`` as the equivalent
     ``{"not": {}}``: jsonschema leaves the key out of a ``false`` error's path,
     so it would report the object holding the key, not the key."""
     if isinstance(schema, list):
-        return [_refuse_by_name(item) for item in schema]
+        return [_false_properties_as_not(item) for item in schema]
     if not isinstance(schema, dict):
         return schema
-    named = {key: _refuse_by_name(value) for key, value in schema.items()}
+    named = {key: _false_properties_as_not(value) for key, value in schema.items()}
     if isinstance(named.get("properties"), dict):
         named["properties"] = {
             key: {"not": {}} if value is False else value
@@ -191,7 +191,7 @@ def _v2_schema_validator() -> Any:
         .joinpath("schemas/opensrm-v2.schema.json")
         .read_text(encoding="utf-8")
     )
-    schema = _refuse_by_name(json.loads(text))
+    schema = _false_properties_as_not(json.loads(text))
     jsonschema.Draft7Validator.check_schema(schema)
     return jsonschema.Draft7Validator(schema)
 

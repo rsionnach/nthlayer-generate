@@ -1,5 +1,6 @@
-"""Loading a manifest for the CLI: common's loader, with errors that name the
-option to use (opensrm-monp)."""
+"""How this package loads a manifest: common's loader, with errors that name
+the option to use (opensrm-monp). Import load_manifest from here, not from
+common."""
 
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ def load_manifest(
     reports load errors reports it. FileNotFoundError is left for the commands
     that word it themselves."""
     path = Path(file_path)
-    # common's own check, which raises a ValueError naming its parameter.
+    # common makes the same check, but its ValueError names the parameter.
     if ref_root is not None and not path.parent.resolve().is_relative_to(Path(ref_root).resolve()):
         raise ManifestLoadError(f"--ref-root {ref_root} does not hold the manifest {file_path}")
     try:

@@ -155,7 +155,7 @@ def generate_dashboard_command(
     except FileNotFoundError:
         error(f"Service file not found: {service_file}")
         return 1
-    except ManifestLoadError as e:
+    except ManifestLoadError as e:  # the user's to fix: no traceback
         error(f"Error generating dashboard: {e}")
         return 1
     except (

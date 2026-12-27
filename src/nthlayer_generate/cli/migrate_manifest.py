@@ -103,12 +103,19 @@ def migrate_manifest_command(
     document_out = sys.stdout
     with contextlib.redirect_stdout(sys.stderr) if dry_run else contextlib.nullcontext():
         return _migrate(
-            manifest_path, output_path, dry_run, force, allow_lossy, service_type, document_out
+            manifest_path,
+            output_path=output_path,
+            dry_run=dry_run,
+            force=force,
+            allow_lossy=allow_lossy,
+            service_type=service_type,
+            document_out=document_out,
         )
 
 
 def _migrate(
     manifest_path: str,
+    *,
     output_path: str | None,
     dry_run: bool,
     force: bool,

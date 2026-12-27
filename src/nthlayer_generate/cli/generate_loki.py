@@ -102,7 +102,7 @@ def generate_loki_command(
         success("Done!")
         return 0
 
-    except ManifestLoadError as e:
+    except ManifestLoadError as e:  # the user's to fix: no traceback
         error(f"Error generating Loki alerts: {e}")
         return 1
     except Exception as e:

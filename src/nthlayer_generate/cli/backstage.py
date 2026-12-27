@@ -120,7 +120,7 @@ def generate_backstage_command(
 
         return 0
 
-    except ManifestLoadError as e:
+    except ManifestLoadError as e:  # the user's to fix: no traceback
         error(f"Error generating Backstage entity: {e}")
         return 1
     except (ValueError, KeyError, TypeError, OSError) as e:

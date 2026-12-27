@@ -123,7 +123,7 @@ def generate_alerts_command(
 
         return 0
 
-    except ManifestLoadError as e:
+    except ManifestLoadError as e:  # the user's to fix: no traceback
         error(f"Error generating alerts: {e}")
         return 1
     except (

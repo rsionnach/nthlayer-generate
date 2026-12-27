@@ -29,6 +29,8 @@
 - `specs/` — Service specification models, templates and validation
   - `helpers.py` — Dependency technology mapping: `dependency_technology()`,
     `extract_dependency_technologies()`
+  - `loading.py` — `load_manifest`: common's loader, with errors that name
+    `--ref-root`. Import it from here, not from common
   - Manifest model and loading live in `nthlayer_common.manifest` (since 3.0.0);
     generate has no `manifest.py`, `loader.py` or `opensrm_parser.py`
   - Every format, legacy `service:` files included, loads through `load_manifest`.

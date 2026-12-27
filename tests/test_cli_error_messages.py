@@ -46,6 +46,18 @@ def _run(argv: list[str]) -> int | str | None:
     return 0
 
 
+# ``gum style ... <message>`` prints its message, the last argument.
+ECHO_LAST_ARGUMENT = 'for last; do :; done\necho "$last"'
+
+
+def _fake_gum(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str) -> None:
+    """Put a ``gum`` that runs *script* first on PATH."""
+    gum = tmp_path / "gum"
+    gum.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+    gum.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+
+
 # --- a refused $ref (opensrm-monp) --------------------------------------------
 
 
@@ -255,7 +267,10 @@ def test_simulate_names_a_directory_manifest_it_leaves_out(
     captured = capsys.readouterr()
     json.loads(captured.out)
     (line,) = captured.err.splitlines()
-    assert line.startswith(f"Warning: left out of the simulation: {services / 'ai-gate.yaml'}: ")
+    assert line.startswith(
+        "Warning: left out of the simulation, where a missing dependency counts as never "
+        f"failing: {services / 'ai-gate.yaml'}: "
+    )
     assert line.endswith(REF_HINT)
 
 
@@ -323,10 +338,7 @@ def test_a_dry_run_s_stdout_is_only_the_manifest(
     no place for, so converting it warns. ``gum``, where installed, prints the
     warnings itself, to its own stdout."""
     if with_gum:
-        gum = tmp_path / "gum"
-        gum.write_text('#!/bin/sh\nfor last; do :; done\necho "$last"\n', encoding="utf-8")
-        gum.chmod(0o755)
-        monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+        _fake_gum(tmp_path, monkeypatch, ECHO_LAST_ARGUMENT)
     else:
         monkeypatch.setattr(ux, "has_gum", lambda: False)
     source = OPENSRM / "examples" / "ai-gate-full.yaml"
@@ -365,10 +377,7 @@ def test_a_message_prints_when_stdout_has_no_descriptor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """A StringIO raises on fileno(): gum then prints to the process's stdout."""
-    gum = tmp_path / "gum"
-    gum.write_text('#!/bin/sh\nfor last; do :; done\necho "$last"\n', encoding="utf-8")
-    gum.chmod(0o755)
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    _fake_gum(tmp_path, monkeypatch, ECHO_LAST_ARGUMENT)
     with contextlib.redirect_stdout(io.StringIO()):
         ux.warning("careful")
     assert "careful" in capfd.readouterr().out
@@ -378,10 +387,7 @@ def test_a_prompt_s_answer_is_still_captured(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """subprocess refuses ``stdout`` together with ``capture_output``."""
-    gum = tmp_path / "gum"
-    gum.write_text("#!/bin/sh\necho answer\n", encoding="utf-8")
-    gum.chmod(0o755)
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    _fake_gum(tmp_path, monkeypatch, "echo answer")
     assert ux.text_input("Name?") == "answer"
     assert capfd.readouterr().out == ""
 

@@ -191,12 +191,38 @@ def test_slo_show_names_the_missing_service_as_it_is(capsys: pytest.CaptureFixtu
     assert "No service file found for: [nope]" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("name", ["error", "info", "success", "warning"])
-def test_a_message_ending_in_a_backslash_leaves_no_markup(
-    name: str, capsys: pytest.CaptureFixture[str]
+def test_text_ending_in_a_backslash_is_printed_as_it_is(
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    getattr(ux, name)("C:\\specs\\")
-    assert capsys.readouterr().out.endswith(" C:\\specs\\\n")
+    path = "C:\\specs\\"
+    ux.error(path)
+    ux.console.print(f"At {ux.literal(path)}")
+    ux.console.print(f"({ux.literal(path)}): why")
+    assert capsys.readouterr().out == f"✗ {path}\nAt {path}\n({path}): why\n"
+
+
+def test_validate_metadata_reports_a_rule_named_by_a_number(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rules = tmp_path / "rules.yaml"
+    rules.write_text(
+        "groups: [{name: g, rules: [{alert: 503, expr: up == 0}]}]\n", encoding="utf-8"
+    )
+    with pytest.raises(SystemExit) as stop:
+        main(["validate-metadata", str(rules)])
+    assert stop.value.code == 2  # rule errors, not a crash
+    assert "(503) Missing required label: severity" in capsys.readouterr().out
+
+
+def test_validate_spec_names_an_unreadable_file_as_it_is(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broken = tmp_path / "[team]" / "b[prod].yaml"
+    broken.parent.mkdir()
+    broken.write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(SystemExit):
+        main(["validate-spec", str(broken.parent)])
+    assert f"Skipping{broken}:cannotreadit" in "".join(capsys.readouterr().out.split())
 
 
 def test_validate_names_the_policy_rule(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -107,6 +107,17 @@ def has_gum() -> bool:
     return shutil.which("gum") is not None
 
 
+def literal(value: object) -> str:
+    """``value`` as markup that prints it as it is, whatever brackets it holds.
+
+    For a value put in a ``console.print`` string. The helpers below do this
+    to their own message, so a caller passes them plain text. The tag is
+    there for a value ending in a backslash, which escape() doubles and only
+    a tag after it halves again.
+    """
+    return f"[none]{escape(str(value))}[/none]"
+
+
 def _run_gum(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
     """Run gum command with given arguments.
 
@@ -163,7 +174,7 @@ def success(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "10", f"✓ {message}"])
     else:
-        console.print(f"[success]✓ {escape(message)}[/success]")
+        console.print(f"[success]✓ {literal(message)}[/success]")
 
 
 def error(message: str) -> None:
@@ -171,7 +182,7 @@ def error(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "9", f"✗ {message}"])
     else:
-        console.print(f"[error]✗ {escape(message)}[/error]")
+        console.print(f"[error]✗ {literal(message)}[/error]")
 
 
 def warning(message: str) -> None:
@@ -179,7 +190,7 @@ def warning(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "11", f"⚠ {message}"])
     else:
-        console.print(f"[warning]⚠ {escape(message)}[/warning]")
+        console.print(f"[warning]⚠ {literal(message)}[/warning]")
 
 
 def info(message: str) -> None:
@@ -187,7 +198,7 @@ def info(message: str) -> None:
     if has_gum():
         _run_gum(["style", "--foreground", "14", f"ℹ {message}"])
     else:
-        console.print(f"[info]ℹ {escape(message)}[/info]")
+        console.print(f"[info]ℹ {literal(message)}[/info]")
 
 
 def header(title: str) -> None:
@@ -201,7 +212,7 @@ def header(title: str) -> None:
         print(result.stdout)
     else:
         console.print()
-        console.print(Panel(f"[bold]{escape(title)}[/bold]", border_style="cyan"))
+        console.print(Panel(f"[bold]{literal(title)}[/bold]", border_style="cyan"))
 
 
 def print_table(
@@ -225,7 +236,7 @@ def print_table(
 def print_key_value(items: dict[str, str], title: str | None = None) -> None:
     """Print key-value pairs in a nice format."""
     if title:
-        console.print(f"\n[bold]{escape(title)}[/bold]")
+        console.print(f"\n[bold]{literal(title)}[/bold]")
 
     for key, value in items.items():
         console.print(f"  [cyan]{key}:[/cyan] {value}")

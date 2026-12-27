@@ -11,10 +11,9 @@ from pathlib import Path
 from typing import List, Optional
 
 import yaml
-from rich.markup import escape
 
 from nthlayer_generate.cli.plan import plan_command
-from nthlayer_generate.cli.ux import console
+from nthlayer_generate.cli.ux import console, literal
 from nthlayer_generate.orchestrator import ApplyResult, ServiceOrchestrator
 
 # The heading over apply's error list.
@@ -72,7 +71,7 @@ def print_apply_summary(result: ApplyResult, verbose: bool = False) -> None:
         console.print()
         console.print(f"[red]{ERRORS_HEADING}[/red]")
         for err in result.errors:
-            console.print(f"  [dim]•[/dim] {escape(err)}")
+            console.print(f"  [dim]•[/dim] {literal(err)}")
 
     # Only show file list in verbose mode
     if verbose and result.output_dir.exists():
@@ -283,7 +282,7 @@ def _lint_generated_alerts(output_dir: Path, verbose: bool = False) -> int:
                 icon = "[blue]ℹ[/blue]"
             line_info = f":{issue.line}" if issue.line else ""
             console.print(
-                f"    {icon} [dim]{escape(f'[{issue.check}]')}{line_info}[/dim] {escape(issue.message)}"
+                f"    {icon} [dim]{literal(f'[{issue.check}]')}{line_info}[/dim] {literal(issue.message)}"
             )
 
     if not result.passed:
@@ -330,9 +329,11 @@ class RulerPushFailure:
 
 def _report_push_failure(failure: RulerPushFailure) -> None:
     skipped = f" ({', '.join(failure.not_pushed)} not pushed)" if failure.not_pushed else ""
-    console.print(f"  [red]✗ {escape(f'{failure.file}: {failure.reason}{skipped}')}[/red]")
+    console.print(f"  [red]✗ {literal(f'{failure.file}: {failure.reason}{skipped}')}[/red]")
     if failure.refused_groups:
-        console.print(f"    [dim]Refused groups: {escape(', '.join(failure.refused_groups))}[/dim]")
+        console.print(
+            f"    [dim]Refused groups: {literal(', '.join(failure.refused_groups))}[/dim]"
+        )
 
 
 def _push_to_mimir_ruler(
@@ -389,7 +390,7 @@ def _push_to_mimir_ruler(
             if group in owner and owner[group] != name:
                 console.print()
                 console.print(
-                    f"  [red]✗ --push-ruler: rule group '{escape(group)}' is in both "
+                    f"  [red]✗ --push-ruler: rule group '{literal(group)}' is in both "
                     f"{owner[group]} and {name}, so nothing was pushed[/red]"
                 )
                 return 1

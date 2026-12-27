@@ -10,9 +10,7 @@ Enhanced validation beyond PromQL syntax:
 
 from pathlib import Path
 
-from rich.markup import escape
-
-from nthlayer_generate.cli.ux import console, error, header, success
+from nthlayer_generate.cli.ux import console, error, header, literal, success
 from nthlayer_generate.validation import (
     MetadataValidator,
     Severity,
@@ -120,11 +118,11 @@ def validate_metadata_command(
 def _print_validation_result(result: ValidationResult, verbose: bool) -> None:
     """Print validation result for a single file."""
     if result.passed and not result.issues:
-        console.print(f"[success]✓[/success] {escape(result.file_path.name)}")
+        console.print(f"[success]✓[/success] {literal(result.file_path.name)}")
     elif result.passed:
-        console.print(f"[warning]⚠[/warning] {escape(result.file_path.name)}")
+        console.print(f"[warning]⚠[/warning] {literal(result.file_path.name)}")
     else:
-        console.print(f"[error]✗[/error] {escape(result.file_path.name)}")
+        console.print(f"[error]✗[/error] {literal(result.file_path.name)}")
 
     if result.issues:
         for issue in result.issues:
@@ -135,13 +133,13 @@ def _print_validation_result(result: ValidationResult, verbose: bool) -> None:
             else:
                 icon = "[info]ℹ[/info]"
 
-            rule_info = f" [muted]({escape(issue.rule_name)})[/muted]" if issue.rule_name else ""
+            rule_info = f" [muted]({literal(issue.rule_name)})[/muted]" if issue.rule_name else ""
             console.print(
-                f"  {icon} {escape(f'[{issue.validator}]')}{rule_info} {escape(issue.message)}"
+                f"  {icon} {literal(f'[{issue.validator}]')}{rule_info} {literal(issue.message)}"
             )
 
             if verbose and issue.suggestion:
-                console.print(f"      [muted]→ {escape(issue.suggestion)}[/muted]")
+                console.print(f"      [muted]→ {literal(issue.suggestion)}[/muted]")
 
 
 def register_validate_metadata_parser(subparsers) -> None:

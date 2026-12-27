@@ -8,15 +8,13 @@ import shlex
 from pathlib import Path
 from typing import List, Optional
 
-from rich.markup import escape
-
 from nthlayer_generate.cli.formatters import (
     CheckResult,
     CheckStatus,
     ReliabilityReport,
     format_report,
 )
-from nthlayer_generate.cli.ux import console, error, header, warning
+from nthlayer_generate.cli.ux import console, error, header, literal, warning
 from nthlayer_generate.orchestrator import PlanResult, ServiceOrchestrator
 
 
@@ -38,7 +36,7 @@ def print_plan_summary(plan: PlanResult, ref_root: Optional[str] = None) -> None
     if plan.errors:
         error("Errors:")
         for err in plan.errors:
-            console.print(f"   [error]•[/error] {escape(err)}")
+            console.print(f"   [error]•[/error] {literal(err)}")
         console.print()
         return
 
@@ -121,7 +119,7 @@ def print_plan_summary(plan: PlanResult, ref_root: Optional[str] = None) -> None
     console.print("[muted]To apply these changes, run:[/muted]")
     # soft_wrap: a wrapped command does not run when pasted.
     hint = shlex.join(apply_hint_argv(plan.service_yaml, ref_root))
-    console.print(f"  [info]{escape(hint)}[/info]", soft_wrap=True)
+    console.print(f"  [info]{literal(hint)}[/info]", soft_wrap=True)
     console.print()
 
 

@@ -6,9 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from rich.markup import escape
-
-from nthlayer_generate.cli.ux import console, error, header, success, warning
+from nthlayer_generate.cli.ux import console, error, header, literal, success, warning
 from nthlayer_generate.specs.validator import validate_service_file
 
 
@@ -19,12 +17,12 @@ def _bullet(style: str, message: str) -> str:
     reads ``[prod]`` in a path as a style tag and drops it, and raises on a
     stray ``[/x]`` (opensrm-ohs1).
     """
-    return f"  [{style}]•[/{style}] {escape(message)}"
+    return f"  [{style}]•[/{style}] {literal(message)}"
 
 
 def _registry_line(registry_dir: str) -> str:
     """Console markup naming the registry directory as it was given."""
-    return f"[info]Contract registry:[/info] {escape(registry_dir)}"
+    return f"[info]Contract registry:[/info] {literal(registry_dir)}"
 
 
 def validate_command(
@@ -138,10 +136,10 @@ def _evaluate_policies(service_file: str, policies_path: str, ref_root: str | No
 
     for v in report.violations:
         if v.severity.value == "error":
-            console.print(f"  [error]\u274c[/error] {escape(f'[{v.rule_name}] {v.message}')}")
+            console.print(f"  [error]\u274c[/error] {literal(f'[{v.rule_name}] {v.message}')}")
         else:
             console.print(
-                f"  [warning]\u26a0\ufe0f[/warning] {escape(f'[{v.rule_name}] {v.message}')}"
+                f"  [warning]\u26a0\ufe0f[/warning] {literal(f'[{v.rule_name}] {v.message}')}"
             )
 
     if report.passed:

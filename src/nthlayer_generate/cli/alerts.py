@@ -20,11 +20,10 @@ import sys
 from pathlib import Path
 
 from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest
-from rich.markup import escape
 from rich.table import Table
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
-from nthlayer_generate.cli.ux import console, error, header
+from nthlayer_generate.cli.ux import console, error, header, literal
 from nthlayer_generate.specs.loading import load_manifest
 
 # -------------------------------------------------------------------------
@@ -192,7 +191,7 @@ def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = 
     results: list[PipelineResult] = []
     p = Path(dir_path)
     if not p.is_dir():
-        console.print(f"[red]Not a directory: {escape(dir_path)}[/red]")
+        console.print(f"[red]Not a directory: {literal(dir_path)}[/red]")
         return results
 
     unclassified: list[Path] = []
@@ -247,7 +246,7 @@ def _print_evaluate_table(results: list) -> None:
             "critical": "red bold",
         }.get(r.worst_severity, "dim")
         table.add_row(
-            escape(r.service),
+            literal(r.service),
             str(r.budgets_evaluated),
             str(r.rules_evaluated),
             str(r.alerts_triggered),
@@ -262,7 +261,7 @@ def _print_evaluate_table(results: list) -> None:
         console.print("[red bold]Errors:[/red bold]")
         for r in results:
             for err in r.errors:
-                console.print(f"  [red]{escape(f'{r.service}: {err}')}[/red]")
+                console.print(f"  [red]{literal(f'{r.service}: {err}')}[/red]")
 
     console.print()
 

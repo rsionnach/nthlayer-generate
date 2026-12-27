@@ -5,6 +5,7 @@ Automatically generates production-ready alert rules based on service dependenci
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, List
 
@@ -138,8 +139,9 @@ def generate_alerts_from_manifest(
     # (wo62.2 design §3 Q2), and NotEvaluable is always on (opensrm-r0bx).
     all_alerts = dependency_alerts + threshold_alerts
     if not quiet:
+        # Each technology by name, as the template path prints them (opensrm-hn65).
         counts = {
-            "dependency": len(dependency_alerts),
+            **Counter(alert.technology for alert in dependency_alerts),
             "judgment-threshold": len(judgment_alerts),
             "SLO not-evaluable": len(not_evaluable_alerts),
         }

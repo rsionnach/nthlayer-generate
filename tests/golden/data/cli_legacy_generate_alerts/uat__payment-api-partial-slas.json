@@ -484,7 +484,7 @@
     "  ✓ redis: 12 alerts (7 fixed)",
     "",
     "✅ Generated 28 total alerts",
-    "  Breakdown: dependency=27, SLO not-evaluable=1",
+    "  Breakdown: postgresql=15, redis=12, SLO not-evaluable=1",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

@@ -452,7 +452,7 @@
     "  ✓ rabbitmq: 10 alerts (2 fixed)",
     "",
     "✅ Generated 26 total alerts",
-    "  Breakdown: dependency=25, SLO not-evaluable=1",
+    "  Breakdown: postgresql=15, rabbitmq=10, SLO not-evaluable=1",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

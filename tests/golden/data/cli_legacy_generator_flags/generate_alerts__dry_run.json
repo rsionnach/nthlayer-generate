@@ -15,7 +15,7 @@
     "  ✓ redis: 12 alerts (7 fixed)",
     "",
     "✅ Generated 29 total alerts",
-    "  Breakdown: dependency=26, SLO not-evaluable=3",
+    "  Breakdown: mysql=14, redis=12, SLO not-evaluable=3",
     "",
     "Dry run - alerts not written to file",
     "",

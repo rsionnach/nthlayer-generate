@@ -25,7 +25,9 @@ step. Logs go to stderr in every mode:
 
 `apply` also prints its own progress (with `-v`) and warnings such as
 "Grafana not configured". In text mode these are part of its human-readable
-report on stdout; with `--output json` they go to stderr.
+report on stdout; with `--output json` they go to stderr. So does everything
+`migrate-manifest --dry-run` prints besides the manifest, which makes
+`--dry-run > out.yaml` safe.
 
 Since generate 4.0.2, log warnings are no longer printed to stdout, and since
 4.0.3 neither is anything `apply --output json` prints besides the report.
@@ -50,7 +52,8 @@ Four commands also load manifests they find in a directory: `slo list`,
 `alerts evaluate --path`, `simulate --manifests-dir` and
 `validate --registry-dir`. There, `--ref-root` applies to the manifests inside
 it. One outside it loads as it does without the option, its `$ref`s kept to its
-own directory.
+own directory. `slo list` and `alerts evaluate --path` warn on stderr when
+`DIR` holds none of the manifests they found.
 
 ## Commands
 

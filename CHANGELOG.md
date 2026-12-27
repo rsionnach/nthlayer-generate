@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.1](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.0...v7.2.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* validate against the revised v2 schema (opensrm-en0g) ([67eaf41](https://github.com/rsionnach/nthlayer-generate/commit/67eaf41e5baa98b281f3aa47618e73fc7be0fafa))
+
 ## [7.2.0](https://github.com/rsionnach/nthlayer-generate/compare/v7.1.2...v7.2.0) (2026-12-26)
 
 

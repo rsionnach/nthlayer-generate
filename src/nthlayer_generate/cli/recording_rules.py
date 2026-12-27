@@ -4,9 +4,10 @@ from pathlib import Path
 from typing import Optional
 
 import structlog
-from nthlayer_common.manifest import load_manifest
+from nthlayer_common.manifest import ManifestLoadError
 
 from nthlayer_generate.cli.ux import console, error, header, success
+from nthlayer_generate.specs.loading import load_manifest
 
 logger = structlog.get_logger()
 from nthlayer_generate.recording_rules.manifest_builder import build_recording_rules_from_manifest
@@ -125,6 +126,9 @@ def generate_recording_rules_command(
 
     except FileNotFoundError as e:
         error(f"Error: {e}")
+        return 1
+    except ManifestLoadError as e:  # the user's to fix: no traceback
+        error(f"Error generating recording rules: {e}")
         return 1
     except Exception as e:
         error(f"Error generating recording rules: {e}")

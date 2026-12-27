@@ -16,7 +16,6 @@ import asyncio
 import os
 from typing import Optional
 
-from nthlayer_common.manifest import load_manifest
 from rich.table import Table
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
@@ -29,6 +28,7 @@ from nthlayer_generate.identity.ownership import (
     OwnershipSource,
     create_demo_attribution,
 )
+from nthlayer_generate.specs.loading import load_manifest
 
 
 def ownership_command(

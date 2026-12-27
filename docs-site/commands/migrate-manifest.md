@@ -30,7 +30,7 @@ A file that is already `opensrm.nthlayer.io/v2` is reported and left alone
 | Option | Description |
 |--------|-------------|
 | `--output`, `-o <path>` | Where to write the v2 manifest. Default: beside the input, as `<name>.v2.yaml`. |
-| `--dry-run` | Print the v2 YAML instead of writing a file. |
+| `--dry-run` | Print the v2 YAML on stdout instead of writing a file. Warnings and other messages go to stderr. |
 | `--force` | Overwrite an existing output file. |
 | `--allow-lossy` | Write the v2 manifest even though some `opensrm/v1` fields have no v2 equivalent (each one is listed in a warning). |
 | `--service-type <type>` | The `spec.service.type` to use when an `opensrm/v1` manifest has no `spec.type`. |

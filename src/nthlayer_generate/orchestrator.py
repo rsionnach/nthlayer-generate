@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
-from nthlayer_common.manifest import ReliabilityManifest, load_manifest
+from nthlayer_common.manifest import ReliabilityManifest
 
 from nthlayer_generate.core.errors import ConfigurationError, ProviderError
 from nthlayer_generate.orchestration.engine import ExecutionEngine
@@ -22,7 +22,13 @@ from nthlayer_generate.orchestration.handlers import (
 )
 from nthlayer_generate.orchestration.plan_builder import PlanBuilder
 from nthlayer_generate.orchestration.registry import OrchestratorContext, ResourceRegistry
-from nthlayer_generate.orchestration.results import ApplyResult, PlanResult, ResultCollector
+from nthlayer_generate.orchestration.results import (
+    LOAD_FAILED_PREFIX,
+    ApplyResult,
+    PlanResult,
+    ResultCollector,
+)
+from nthlayer_generate.specs.loading import load_manifest
 
 # Re-export for backward compatibility
 __all__ = [
@@ -127,7 +133,7 @@ class ServiceOrchestrator:
             return PlanResult(
                 service_name=self.service_yaml.stem,
                 service_yaml=self.service_yaml,
-                errors=[f"Failed to load service: {e}"],
+                errors=[f"{LOAD_FAILED_PREFIX}{e}"],
             )
 
         if self.service_name is None or self.manifest is None:
@@ -161,7 +167,7 @@ class ServiceOrchestrator:
             self._load_service()
         except Exception as e:
             return ApplyResult(
-                service_name=self.service_yaml.stem, errors=[f"Failed to load service: {e}"]
+                service_name=self.service_yaml.stem, errors=[f"{LOAD_FAILED_PREFIX}{e}"]
             )
 
         assert self.service_name is not None

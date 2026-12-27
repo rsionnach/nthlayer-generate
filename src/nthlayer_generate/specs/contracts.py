@@ -138,9 +138,10 @@ class ContractRegistry:
             ManifestFileKind,
             ManifestLoadError,
             classify_manifest_file,
-            load_manifest,
         )
         from nthlayer_common.manifest.target_validation import TargetConventionWarning
+
+        from nthlayer_generate.specs.loading import load_manifest
 
         registry = cls()
         path = Path(directory)

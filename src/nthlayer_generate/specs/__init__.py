@@ -2,9 +2,10 @@
 Service specification parsing and validation.
 
 The reliability-manifest model and loader (srm/v1, opensrm.nthlayer.io/v2
-and legacy formats, auto-detected) live in nthlayer-common:
+and legacy formats, auto-detected) live in nthlayer-common. This package loads
+through its own wrapper, whose errors name the CLI's options:
 
-    from nthlayer_common.manifest import load_manifest
+    from nthlayer_generate.specs.loading import load_manifest
 
     manifest = load_manifest("service.yaml")
 

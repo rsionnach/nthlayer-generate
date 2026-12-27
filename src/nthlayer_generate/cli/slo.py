@@ -13,16 +13,18 @@ import argparse
 import asyncio
 import os
 import shlex
+import sys
 from pathlib import Path
 from typing import Any
 
-from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceFormat, load_manifest
+from nthlayer_common.manifest import ReliabilityManifest, SLODefinition, SourceFormat
 from rich.markup import escape
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, header
 from nthlayer_generate.core.slo_kind import slo_kind
-from nthlayer_generate.specs.scan import scan_ref_root
+from nthlayer_generate.specs.loading import load_manifest
+from nthlayer_generate.specs.scan import scan_ref_root, unused_root_line
 
 
 def _is_objective(manifest: ReliabilityManifest, slo: SLODefinition) -> bool:
@@ -188,9 +190,12 @@ def slo_show_command(
     console.print(f"[bold]Total:[/bold] {len(slos)} SLO(s) defined")
     console.print()
     console.print("[dim]To collect metrics and calculate actual budget:[/dim]")
-    # soft_wrap: a wrapped command does not run when pasted.
+    # Printed as it is: a wrapped command, or a :name: turned into an emoji,
+    # does not run when pasted.
     console.print(
-        f"  [cyan]{escape(_collect_hint(service, service_file, ref_root))}[/cyan]", soft_wrap=True
+        f"  [cyan]{escape(_collect_hint(service, service_file, ref_root))}[/cyan]",
+        soft_wrap=True,
+        emoji=False,
     )
     console.print()
 
@@ -213,12 +218,14 @@ def slo_list_command(ref_root: str | None = None) -> int:
     search_paths = [Path("services"), Path("examples/services")]
     all_slos: list[dict[str, Any]] = []
     unloadable: list[tuple[Path, Exception]] = []
+    scanned: list[Path] = []
 
     for search_path in search_paths:
         if not search_path.exists():
             continue
 
         for service_file in search_path.glob("*.yaml"):
+            scanned.append(service_file)
             try:
                 manifest = load_manifest(
                     service_file,
@@ -245,6 +252,9 @@ def slo_list_command(ref_root: str | None = None) -> int:
                 # manifest out silently reads as complete (opensrm-zpc2).
                 unloadable.append((service_file, e))
 
+    unused_root = unused_root_line(scanned, ref_root)
+    if unused_root is not None:
+        print(f"Warning: {unused_root}", file=sys.stderr)
     for unloaded, reason in unloadable:
         print(f"Could not load {unloaded}: {reason}")
     if unloadable:

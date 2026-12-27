@@ -17,10 +17,11 @@ from typing import Any
 
 import structlog
 from nthlayer_common.gate_models import GateResult
-from nthlayer_common.manifest import ReliabilityManifest, load_manifest
+from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest
 from nthlayer_common.tiers import TIER_CONFIGS
 
 from nthlayer_generate.core.dashboard_uid import dashboard_url
+from nthlayer_generate.specs.loading import load_manifest
 
 
 class ScoreBand(str, Enum):
@@ -140,7 +141,8 @@ def generate_backstage_entity(
         )
 
     except Exception as e:
-        logger.error("backstage_generation_failed", service_file=str(service_file), err=str(e))
+        if not isinstance(e, ManifestLoadError):  # the caller prints it
+            logger.error("backstage_generation_failed", service_file=str(service_file), err=str(e))
         return BackstageGenerationResult(
             success=False,
             service="unknown",

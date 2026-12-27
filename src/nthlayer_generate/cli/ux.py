@@ -105,7 +105,16 @@ def has_gum() -> bool:
 
 
 def _run_gum(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-    """Run gum command with given arguments."""
+    """Run gum command with given arguments.
+
+    It writes where sys.stdout does, so a command that redirects its messages
+    to stderr (apply, migrate-manifest --dry-run) moves gum's too.
+    """
+    if not kwargs.get("capture_output"):
+        try:
+            kwargs.setdefault("stdout", sys.stdout.fileno())
+        except (AttributeError, OSError, ValueError):
+            pass  # no descriptor (a StringIO): gum inherits the process's stdout
     return subprocess.run(["gum", *args], **kwargs)
 
 

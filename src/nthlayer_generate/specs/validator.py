@@ -22,7 +22,6 @@ from typing import Any
 from nthlayer_common.manifest import (
     LegacyFormatWarning,
     ManifestLoadError,
-    load_manifest,
 )
 from nthlayer_common.manifest.parser import legacy as legacy_parser
 from nthlayer_common.manifest.parser.v1 import is_srm_v1_format
@@ -34,6 +33,7 @@ from nthlayer_generate.specs.contracts import (
     validate_dependency_expectations,
     validate_transitive_feasibility,
 )
+from nthlayer_generate.specs.loading import load_manifest
 from nthlayer_generate.specs.models import VALID_RESOURCE_KINDS
 from nthlayer_generate.specs.names import is_valid_service_name
 
@@ -164,6 +164,23 @@ def _non_numeric_availability_error(manifest: Any, registry: ContractRegistry | 
     return None
 
 
+def _false_properties_as_not(schema: Any) -> Any:
+    """*schema* with each property set to ``false`` as the equivalent
+    ``{"not": {}}``: jsonschema leaves the key out of a ``false`` error's path,
+    so it would report the object holding the key, not the key."""
+    if isinstance(schema, list):
+        return [_false_properties_as_not(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    named = {key: _false_properties_as_not(value) for key, value in schema.items()}
+    if isinstance(named.get("properties"), dict):
+        named["properties"] = {
+            key: {"not": {}} if value is False else value
+            for key, value in named["properties"].items()
+        }
+    return named
+
+
 @cache
 def _v2_schema_validator() -> Any:
     """The opensrm v2 schema's validator; jsonschema loads only when one is needed."""
@@ -174,7 +191,7 @@ def _v2_schema_validator() -> Any:
         .joinpath("schemas/opensrm-v2.schema.json")
         .read_text(encoding="utf-8")
     )
-    schema = json.loads(text)
+    schema = _false_properties_as_not(json.loads(text))
     jsonschema.Draft7Validator.check_schema(schema)
     return jsonschema.Draft7Validator(schema)
 
@@ -198,6 +215,23 @@ def _path(parts: Any) -> str:
     return "/".join(str(p) for p in parts)
 
 
+# The two reference kinds the schema narrows an EntityRef to, by its pattern.
+_REF_KINDS = {"^group:": "group", "^(component|resource):": "component or resource"}
+
+
+def _reason(error: Any) -> str:
+    """jsonschema's message, or a plainer one where its own does not say what is
+    wrong: a key the schema refuses by name (``{"not": {}}``, whose description,
+    if any, says why), and a reference of the wrong kind."""
+    if error.validator == "not" and error.validator_value == {}:
+        described = error.schema.get("description")
+        refused = f"{error.absolute_path[-1]!r} is not allowed here."
+        return f"{refused} {described}" if described else refused
+    if error.validator == "pattern" and error.validator_value in _REF_KINDS:
+        return f"{error.instance!r} is not a reference to a {_REF_KINDS[error.validator_value]}"
+    return error.message
+
+
 def _describe(error: Any) -> str:
     """One schema error as ``Schema: <path>: <message>``.
 
@@ -208,10 +242,10 @@ def _describe(error: Any) -> str:
     """
     where = _path(error.absolute_path) or "(document)"
     if not error.context:
-        return f"Schema: {where}: {error.message}"
+        return f"Schema: {where}: {_reason(error)}"
     reasons = sorted(
         {
-            f"{_path(c.relative_path)}: {c.message}" if c.relative_path else c.message
+            f"{_path(c.relative_path)}: {_reason(c)}" if c.relative_path else _reason(c)
             for c in error.context
         }
     )

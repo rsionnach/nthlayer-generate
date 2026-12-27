@@ -16,10 +16,12 @@ parser. An opensrm/v1 field v2 has no place for is listed, and refused unless
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import os
+import sys
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TextIO
 
 import yaml
 from nthlayer_common.manifest.opensrm_v1 import (
@@ -96,6 +98,32 @@ def migrate_manifest_command(
 
     Returns 0 on success, 1 on error.
     """
+    # A dry run's stdout is the manifest, so `> out.yaml` holds nothing else:
+    # every other line, the warnings included, goes to stderr (opensrm-8w5q).
+    document_out = sys.stdout
+    with contextlib.redirect_stdout(sys.stderr) if dry_run else contextlib.nullcontext():
+        return _migrate(
+            manifest_path,
+            output_path=output_path,
+            dry_run=dry_run,
+            force=force,
+            allow_lossy=allow_lossy,
+            service_type=service_type,
+            document_out=document_out,
+        )
+
+
+def _migrate(
+    manifest_path: str,
+    *,
+    output_path: str | None,
+    dry_run: bool,
+    force: bool,
+    allow_lossy: bool,
+    service_type: str | None,
+    document_out: TextIO,
+) -> int:
+    """migrate_manifest_command, writing a dry run's manifest to *document_out*."""
     in_path = Path(manifest_path)
     if not in_path.exists():
         error(f"Manifest not found: {manifest_path}")
@@ -115,6 +143,8 @@ def migrate_manifest_command(
     api_version = data.get("apiVersion")
     if api_version == "opensrm.nthlayer.io/v2":
         success(f"{in_path.name} is already opensrm.nthlayer.io/v2 — no migration needed.")
+        if dry_run:  # stdout is the v2 manifest, whatever the input was
+            print(in_path.read_text(encoding="utf-8"), end="", file=document_out)
         return 0
 
     if is_opensrm_v1_format(data):
@@ -199,7 +229,7 @@ def migrate_manifest_command(
     if dry_run:
         header(f"Migration preview: {in_path.name}")
         console.print()
-        print(yaml_text)
+        print(yaml_text, file=document_out)
         return 0
 
     if out_path.exists() and not force:

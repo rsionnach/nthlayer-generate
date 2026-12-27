@@ -7,7 +7,7 @@
     "│ Generate SLOs  │",
     "╰──╯",
     "",
-    "✗ Generation failed: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
+    "✗ Generation failed: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file",
     ""
   ]
 }

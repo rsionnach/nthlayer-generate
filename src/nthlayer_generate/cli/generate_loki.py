@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import structlog
+from nthlayer_common.manifest import ManifestLoadError
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error, header, success
@@ -50,10 +51,9 @@ def generate_loki_command(
     console.print()
 
     try:
-        from nthlayer_common.manifest import load_manifest
-
         from nthlayer_generate.loki import LokiAlertGenerator
         from nthlayer_generate.specs.helpers import extract_dependency_technologies
+        from nthlayer_generate.specs.loading import load_manifest
 
         manifest = load_manifest(
             service_path, suppress_deprecation_warning=True, ref_root=ref_root or None
@@ -102,6 +102,9 @@ def generate_loki_command(
         success("Done!")
         return 0
 
+    except ManifestLoadError as e:  # the user's to fix: no traceback
+        error(f"Error generating Loki alerts: {e}")
+        return 1
     except Exception as e:
         error(f"Error generating Loki alerts: {e}")
         logger.error("loki_generation_failed", err=str(e), exc_info=True)

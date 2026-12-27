@@ -10,9 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest, load_manifest
+from nthlayer_common.manifest import ManifestLoadError, ReliabilityManifest
 
 from nthlayer_generate.cli.ux import console, error, header, success, warning
+from nthlayer_generate.specs.loading import load_manifest
 
 # What loading a manifest raises: common's ManifestLoadError (a malformed
 # resource in every format since 5.12.2, opensrm-wo62.4.28), the model's

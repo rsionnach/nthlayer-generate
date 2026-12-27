@@ -6,10 +6,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from nthlayer_common.manifest import ManifestLoadError, load_manifest
+from nthlayer_common.manifest import ManifestLoadError
 
 from nthlayer_generate.cli.ux import console, error, header, info, success
 from nthlayer_generate.generators.sloth import generate_sloth_from_manifest
+from nthlayer_generate.specs.loading import load_manifest
 
 
 def generate_slo_command(

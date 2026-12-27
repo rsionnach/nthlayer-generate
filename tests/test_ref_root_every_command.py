@@ -306,7 +306,7 @@ def test_the_collect_command_slo_show_prints_loads_the_same_manifest(
     """Read back from the output, on one line: the console wraps at its width,
     and a command broken across lines does not run when pasted. It also reads
     `[team]` as markup, and drops it from the path."""
-    examples = Path(shutil.copytree(V2_EXAMPLES, tmp_path / "[team]" / "examples"))
+    examples = Path(shutil.copytree(V2_EXAMPLES, tmp_path / "[team]" / ":smile:" / "examples"))
     manifest = examples / "services" / "ai-gate.yaml"
     code = slo_show_command("a b", str(manifest), ref_root=str(examples))
     assert code == 0

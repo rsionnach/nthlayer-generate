@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import List, Optional
 
 import yaml
+from rich.markup import escape
 
 from nthlayer_generate.cli.plan import plan_command
 from nthlayer_generate.cli.ux import console
+from nthlayer_generate.orchestration.results import LOAD_FAILED_PREFIX
 from nthlayer_generate.orchestrator import ApplyResult, ServiceOrchestrator
 
 # The heading over apply's error list.
@@ -71,10 +73,11 @@ def print_apply_summary(result: ApplyResult, verbose: bool = False) -> None:
         console.print()
         console.print(f"[red]{ERRORS_HEADING}[/red]")
         for err in result.errors:
-            # Truncate long errors in non-verbose mode
-            if not verbose and len(err) > 80:
+            # Truncate long errors in non-verbose mode, but not a load error:
+            # its end says what to do about it (opensrm-monp).
+            if not verbose and len(err) > 80 and not err.startswith(LOAD_FAILED_PREFIX):
                 err = err[:77] + "..."
-            console.print(f"  [dim]•[/dim] {err}")
+            console.print(f"  [dim]•[/dim] {escape(err)}")
 
     # Only show file list in verbose mode
     if verbose and result.output_dir.exists():

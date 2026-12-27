@@ -2,7 +2,8 @@
 
 ``could_not_tell_line`` is what a scan says about files it could not classify
 (opensrm-3435); ``scan_ref_root`` is the load root it gives each file
-(opensrm-8znm).
+(opensrm-8znm); ``unused_root_line`` is what it says of a root that holds none
+of them (opensrm-e2rd).
 
 nthlayer-common's ``classify_manifest_file`` answers UNREADABLE when it cannot
 tell whether a file is a manifest: the file cannot be read, or it does not
@@ -45,3 +46,12 @@ def scan_ref_root(path: Path, ref_root: str | Path | None) -> str | Path | None:
     if path.parent.resolve().is_relative_to(Path(ref_root).resolve()):
         return ref_root
     return None
+
+
+def unused_root_line(paths: Sequence[Path], ref_root: str | Path | None) -> str | None:
+    """The line for a ``--ref-root`` that holds none of the scanned manifests,
+    or None. For a scan that uses the root for nothing else: the option was
+    accepted and changed nothing, which looks like it not working."""
+    if not ref_root or not paths or any(scan_ref_root(p, ref_root) for p in paths):
+        return None
+    return f"--ref-root {ref_root} holds none of the manifests scanned, so it has no effect"

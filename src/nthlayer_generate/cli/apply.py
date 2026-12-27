@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import List, Optional
 
 import yaml
+from rich.markup import escape
 
 from nthlayer_generate.cli.plan import plan_command
 from nthlayer_generate.cli.ux import console
@@ -76,7 +77,7 @@ def print_apply_summary(result: ApplyResult, verbose: bool = False) -> None:
             # its end says what to do about it (opensrm-monp).
             if not verbose and len(err) > 80 and not err.startswith(LOAD_FAILED):
                 err = err[:77] + "..."
-            console.print(f"  [dim]•[/dim] {err}")
+            console.print(f"  [dim]•[/dim] {escape(err)}")
 
     # Only show file list in verbose mode
     if verbose and result.output_dir.exists():

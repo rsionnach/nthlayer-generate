@@ -18,13 +18,21 @@ def load_manifest(
 ) -> ReliabilityManifest:
     """``nthlayer_common.manifest.load_manifest``, except that a refusal the
     load root causes names ``--ref-root``. common knows only its own
-    ``ref_root`` parameter, so a user was not told the option exists."""
+    ``ref_root`` parameter, so a user was not told the option exists.
+
+    A file that cannot be read is a ManifestLoadError too, so a command that
+    reports load errors reports it. FileNotFoundError is left for the commands
+    that word it themselves."""
     path = Path(file_path)
     # common's own check, which raises a ValueError naming its parameter.
     if ref_root is not None and not path.parent.resolve().is_relative_to(Path(ref_root).resolve()):
         raise ManifestLoadError(f"--ref-root {ref_root} does not hold the manifest {file_path}")
     try:
         return common.load_manifest(file_path, ref_root=ref_root, **options)
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeDecodeError) as e:
+        raise ManifestLoadError(f"Cannot read {file_path} or a file it refers to: {e}") from e
     except ManifestLoadError as e:
         if _OUTSIDE_ROOT not in str(e):
             raise

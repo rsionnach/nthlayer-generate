@@ -136,6 +136,8 @@ def _migrate(
     api_version = data.get("apiVersion")
     if api_version == "opensrm.nthlayer.io/v2":
         success(f"{in_path.name} is already opensrm.nthlayer.io/v2 — no migration needed.")
+        if dry_run:  # stdout is the v2 manifest, whatever the input was
+            print(in_path.read_text(encoding="utf-8"), end="", file=document_out)
         return 0
 
     if is_opensrm_v1_format(data):

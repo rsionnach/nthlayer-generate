@@ -83,6 +83,20 @@ def test_apply_prints_the_hint(
     assert REF_HINT in " ".join(capsys.readouterr().out.split())
 
 
+def test_apply_prints_a_load_error_s_path_as_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`[team]` read as markup is dropped, and `[/x]` crashes the command."""
+    monkeypatch.setattr(ux, "has_gum", lambda: False)
+    manifest = tmp_path / "[team]" / "a[" / "x]" / "svc.yaml"
+    manifest.parent.mkdir(parents=True)
+    shutil.copy(API, manifest)
+    (tmp_path / "root").mkdir()
+    assert _run(["apply", str(manifest), "--ref-root", str(tmp_path / "root")]) == 1
+    printed = "".join(capsys.readouterr().out.split())  # wrapped anywhere
+    assert f"doesnotholdthemanifest{manifest}" in printed
+
+
 def test_the_wrapper_passes_common_s_own_options(recwarn: pytest.WarningsRecorder) -> None:
     legacy = Path(__file__).parent.parent / "examples" / "services" / "payment-api.yaml"
     # Suppressed first: Python shows a repeated warning only once.
@@ -131,7 +145,14 @@ def test_a_load_error_is_one_line_not_a_traceback(
     """The traceback was a log record (``exc_info``), which goes to stderr."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(ux, "has_gum", lambda: False)  # it prints past capsys
-    for manifest, reason in ((AI_GATE, REF_HINT), (tmp_path / "missing.yaml", "not found")):
+    (tmp_path / "directory.yaml").mkdir()
+    (tmp_path / "latin-1.yaml").write_bytes(API.read_bytes() + b"# caf\xe9\n")
+    for manifest, reason in (
+        (AI_GATE, REF_HINT),
+        (tmp_path / "missing.yaml", "not found"),
+        (tmp_path / "directory.yaml", "Is a directory"),
+        (tmp_path / "latin-1.yaml", "'utf-8' codec can't decode byte 0xe9"),
+    ):
         assert _run([*command, str(manifest)]) == 1
         assert reason in " ".join(capsys.readouterr().out.split())
         assert caplog.records == []
@@ -314,6 +335,16 @@ def test_a_dry_run_s_stdout_is_only_the_manifest(
     assert captured.out.startswith("# OpenSRM v2 manifest (migrated from opensrm/v1)\n")
     assert yaml.safe_load(captured.out)["apiVersion"] == "opensrm.nthlayer.io/v2"
     assert "Not migrated: " in captured.err
+
+
+def test_a_dry_run_on_a_v2_manifest_prints_it_unchanged(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(ux, "has_gum", lambda: False)
+    assert _run(["migrate-manifest", str(API), "--dry-run"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == API.read_text(encoding="utf-8")
+    assert "no migration needed" in captured.err
 
 
 def test_a_written_migration_s_messages_stay_on_stdout(

@@ -185,7 +185,7 @@ def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = 
     from nthlayer_common.manifest import ManifestFileKind, classify_manifest_file
 
     from nthlayer_generate.slos.pipeline import AlertPipeline, PipelineResult
-    from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root
+    from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root, unused_root_line
 
     assert isinstance(pipeline, AlertPipeline)
     results: list[PipelineResult] = []
@@ -195,6 +195,7 @@ def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = 
         return results
 
     unclassified: list[Path] = []
+    scanned: list[Path] = []
     for yaml_file in sorted(p.glob("*.yaml")) + sorted(p.glob("*.yml")):
         kind = classify_manifest_file(yaml_file)
         if kind is ManifestFileKind.UNREADABLE:
@@ -205,6 +206,7 @@ def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = 
             continue
         if kind is not ManifestFileKind.MANIFEST:
             continue
+        scanned.append(yaml_file)
         try:
             manifest = load_manifest(
                 yaml_file,
@@ -217,10 +219,10 @@ def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = 
             pr.errors.append(str(exc))
             results.append(pr)
 
-    line = could_not_tell_line(unclassified)
-    if line is not None:
-        # stderr, so ``--format json`` keeps stdout parseable.
-        print(f"Warning: {line}", file=sys.stderr)
+    for line in (could_not_tell_line(unclassified), unused_root_line(scanned, ref_root)):
+        if line is not None:
+            # stderr, so ``--format json`` keeps stdout parseable.
+            print(f"Warning: {line}", file=sys.stderr)
     return results
 
 

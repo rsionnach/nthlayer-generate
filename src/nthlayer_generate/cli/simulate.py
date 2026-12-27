@@ -5,7 +5,11 @@ CLI command for Monte Carlo SLO simulation.
 from __future__ import annotations
 
 import argparse
+import sys
+from pathlib import Path
 from typing import Optional
+
+from nthlayer_common.manifest import ManifestFileKind, classify_manifest_file
 
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error
@@ -19,7 +23,8 @@ from nthlayer_generate.simulate.models import (
 )
 from nthlayer_generate.simulate.output import print_simulation_table
 from nthlayer_generate.simulate.what_if import apply_scenario, parse_what_if
-from nthlayer_generate.specs.scan import scan_ref_root
+from nthlayer_generate.specs.loading import load_manifest
+from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root
 
 
 def simulate_command(
@@ -63,8 +68,6 @@ def simulate_command(
 
     # Load manifests
     try:
-        from nthlayer_generate.specs.loading import load_manifest
-
         manifests = [load_manifest(manifest_file, ref_root=ref_root or None)]
     except FileNotFoundError:
         error(f"Manifest file not found: {manifest_file}")
@@ -157,7 +160,8 @@ def _load_manifests_from_dir(
 ) -> list:
     """Load all manifest YAML files from a directory.
 
-    Silently skips files that are not valid manifests.
+    Skips files that are not manifests, and warns of a manifest that does
+    not load.
 
     Args:
         directory: Path to directory containing manifest files.
@@ -167,13 +171,11 @@ def _load_manifests_from_dir(
     Returns:
         List of ReliabilityManifest objects.
     """
-    from pathlib import Path
-
-    from nthlayer_generate.specs.loading import load_manifest
-
     manifests: list = []
+    unclassified: list[Path] = []
     dir_path = Path(directory)
     if not dir_path.is_dir():
+        print(f"Warning: --manifests-dir {directory} is not a directory", file=sys.stderr)
         return manifests
 
     for yaml_file in sorted(dir_path.iterdir()):
@@ -181,12 +183,25 @@ def _load_manifests_from_dir(
             continue
         if str(yaml_file) == exclude or yaml_file.name == exclude:
             continue
+        kind = classify_manifest_file(yaml_file)
+        if kind is ManifestFileKind.UNREADABLE:
+            # A directory named like YAML is not a file, and is skipped.
+            if not yaml_file.is_dir():
+                unclassified.append(yaml_file)
+            continue
+        if kind is not ManifestFileKind.MANIFEST:
+            continue
         try:
             manifest = load_manifest(str(yaml_file), ref_root=scan_ref_root(yaml_file, ref_root))
             manifests.append(manifest)
-        except Exception:
-            pass  # intentionally ignored: non-manifest YAML files in directory are skipped
+        except Exception as e:
+            # stderr, so ``--format json`` keeps stdout parseable. A dependency
+            # left out counts as never failing, so say so (opensrm-e2rd).
+            print(f"Warning: left out of the simulation: {yaml_file}: {e}", file=sys.stderr)
 
+    line = could_not_tell_line(unclassified)
+    if line is not None:
+        print(f"Warning: {line}", file=sys.stderr)
     return manifests
 
 

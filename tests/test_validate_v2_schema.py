@@ -131,7 +131,10 @@ def test_an_entry_s_error_comes_before_its_key_s() -> None:
     assert validator.v2_schema_errors(doc) == [
         "Schema: spec/judgment_threshold/0: Additional properties are not allowed "
         "('service' was unexpected)",
-        "Schema: spec/judgment_threshold/0/service: 'other-svc' should not be valid under {}",
+        "Schema: spec/judgment_threshold/0/service: 'service' is not allowed here. Thresholds "
+        "are inline; the enclosing manifest's service is implied (opensrm-l33e). Rejected so an "
+        "entry carried over from judgment_slo, or copied from another manifest, fails instead of "
+        "silently attaching here.",
     ]
 
 

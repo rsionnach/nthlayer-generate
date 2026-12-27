@@ -74,7 +74,7 @@
           {
             "name": "payment-api-error-rate",
             "objective": 99.9,
-            "window": "30d"
+            "window": "7d"
           }
         ]
       },
@@ -145,7 +145,7 @@
         {
           "name": "payment-api-error-rate",
           "objective": 99.9,
-          "window": "30d"
+          "window": "7d"
         }
       ]
     },

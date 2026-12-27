@@ -28,20 +28,20 @@ def test_the_fixtures_exist() -> None:
 def test_quoted_v2_availability_is_a_validation_error_not_a_traceback(tmp_path: Path) -> None:
     """Fixture: opensrm/spec/v2/examples/migration/api-full-v2.yaml with
     ``contracts[0].promise.availability`` (0.9995 there, a Ratio) quoted, the
-    YAML-author mistake the schema rejects as a string. common's v2 parser
-    refuses it at load since 5.12.3 (opensrm-f0co); before that the string
-    reached the transitive-feasibility check, which only compares the promise
-    once a dependency is critical. One dependency is still marked critical,
-    so a load that let the string through again would reach that check."""
+    YAML-author mistake the schema rejects as a string, as common's v2 parser
+    does at load since 5.12.3 (opensrm-f0co); before that the string could
+    reach a contract check's comparison and raise a TypeError. Unquoted, the
+    same manifest is valid, so the quotes are what is refused."""
     data = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
-    data["spec"]["contracts"][0]["promise"]["availability"] = "0.9995"
-    data["spec"]["dependencies"][0]["criticality"] = "critical"
+    promise = data["spec"]["contracts"][0]["promise"]
     manifest = tmp_path / "payment-api.yaml"
+
     manifest.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    assert validate_command(str(manifest), registry_dir=str(tmp_path)) == 0
 
-    rc = validate_command(str(manifest), registry_dir=str(tmp_path))
-
-    assert rc != 0
+    promise["availability"] = str(promise["availability"])
+    manifest.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    assert validate_command(str(manifest), registry_dir=str(tmp_path)) != 0
 
 
 def test_registry_loads_do_not_emit_target_convention_warnings() -> None:
@@ -64,14 +64,13 @@ def test_quoted_availability_error_names_the_field(tmp_path: Path) -> None:
     """Same fixture as above, through validate_service_file: the error says
     which value is not a ratio rather than echoing a comparison TypeError:
     since opensrm-t1hm it is the v2 schema's error, which comes before
-    common's load error (opensrm-f0co). The dependency is marked critical for
-    the same reason as above."""
+    common's load error (opensrm-f0co)."""
     from nthlayer_generate.specs.contracts import ContractRegistry
     from nthlayer_generate.specs.validator import validate_service_file
 
     data = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
-    data["spec"]["contracts"][0]["promise"]["availability"] = "0.9995"
-    data["spec"]["dependencies"][0]["criticality"] = "critical"
+    promise = data["spec"]["contracts"][0]["promise"]
+    promise["availability"] = str(promise["availability"])
     manifest = tmp_path / "payment-api.yaml"
     manifest.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 

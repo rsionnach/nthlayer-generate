@@ -165,9 +165,9 @@ _V2_ERROR_RATE = """\
 """
 
 # opensrm/spec/v2/examples/migration/api-full-v2.yaml's payment-api-throughput,
-# copied (service renamed to the envelope's): a v2 throughput SLO whose
-# objective, 99.0, passes the [50, 100) guard, so only ruling D5 keeps its
-# budget out.
+# copied (service renamed to the envelope's, timeWindow left out): a v2
+# throughput SLO whose objective, 99.0, passes the [50, 100) guard, so only
+# ruling D5 keeps its budget out.
 _V2_THROUGHPUT = """\
     - apiVersion: openslo/v1
       kind: SLO

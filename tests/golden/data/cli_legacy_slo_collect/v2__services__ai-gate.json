@@ -7,6 +7,6 @@
     "  Error Budget Status: ai-gate",
     "============================================================",
     "",
-    "Error parsing service file: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
+    "Error parsing service file: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file"
   ]
 }

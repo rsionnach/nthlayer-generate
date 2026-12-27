@@ -10,7 +10,7 @@
       "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
       "Comparing: dev vs prod",
       "",
-      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
+      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file",
       ""
     ]
   },
@@ -25,7 +25,7 @@
       "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
       "Comparing: dev vs staging",
       "",
-      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
+      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file",
       ""
     ]
   },
@@ -40,7 +40,7 @@
       "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
       "Comparing: staging vs prod",
       "",
-      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
+      "✗ Error parsing service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file",
       ""
     ]
   }

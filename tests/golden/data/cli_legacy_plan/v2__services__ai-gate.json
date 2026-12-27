@@ -2,7 +2,7 @@
   "json": {
     "checks": {
       "configuration_error": {
-        "message": "Failed to load service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory",
+        "message": "Failed to load service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file",
         "status": "fail"
       }
     },
@@ -26,7 +26,7 @@
   "json_exit": 1,
   "plan": {
     "errors": [
-      "Failed to load service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
+      "Failed to load service: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file"
     ],
     "resources": {},
     "service_name": "ai-gate",

@@ -10,6 +10,6 @@
     "Service: <opensrm>/spec/v2/examples/services/ai-gate.yaml",
     "Output: <tmp>/out/alerts.yaml",
     "",
-    "✗ Error generating alerts: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
+    "✗ Error generating alerts: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file"
   ]
 }

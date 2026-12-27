@@ -11,6 +11,6 @@
     "Output: <tmp>/out/dashboard.json",
     "",
     "Parsing service specification...",
-    "✗ Error generating dashboard: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory"
+    "✗ Error generating dashboard: $ref '../judgment-slos/03-audit-sampling.yaml' resolves outside manifest directory; pass --ref-root a directory that holds both the manifest and that file"
   ]
 }

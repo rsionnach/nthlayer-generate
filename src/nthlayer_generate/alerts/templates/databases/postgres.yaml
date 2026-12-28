@@ -27,7 +27,7 @@ groups:
         description: "Postgresql on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     - alert: PostgresqlReplicationRoleChanged
-      expr: 'pg_replication_is_replica and changes(pg_replication_is_replica[1m]) > 0'
+      expr: 'pg_replication_is_replica and changes(pg_replication_is_replica[5m]) > 0'
       for: 0m
       labels:
         severity: warning
@@ -85,7 +85,7 @@ groups:
         description: "PostgreSQL instance should have more connections (> 5)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     - alert: PostgresqlTooManyLocksAcquired
-      expr: '((sum by (instance) (pg_locks_count)) / (pg_settings_max_locks_per_transaction * pg_settings_max_connections)) > 0.20 and (pg_settings_max_locks_per_transaction * pg_settings_max_connections) > 0'
+      expr: '((sum by (instance, job) (pg_locks_count)) / max by (instance, job) (pg_settings_max_locks_per_transaction * pg_settings_max_connections)) > 0.20 and max by (instance, job) (pg_settings_max_locks_per_transaction * pg_settings_max_connections) > 0'
       for: 2m
       labels:
         severity: critical
@@ -141,7 +141,7 @@ groups:
 
     # 10-day staleness window is a rough default; how concerning a vacuum delay is depends on the table's update rate — adjust based on your workload.
     - alert: PostgresqlTableNotAutoVacuumed
-      expr: '((pg_stat_user_tables_n_tup_del + pg_stat_user_tables_n_tup_upd + pg_stat_user_tables_n_tup_hot_upd) > on (instance, job, server) group_left() pg_settings_autovacuum_vacuum_threshold) and (time() - pg_stat_user_tables_last_autovacuum) > 60 * 60 * 24 * 10'
+      expr: '(pg_stat_user_tables_last_autovacuum > 0) and (time() - pg_stat_user_tables_last_autovacuum) > 60 * 60 * 24 * 10'
       for: 0m
       labels:
         severity: warning
@@ -151,7 +151,7 @@ groups:
 
     # 10-day staleness window is a rough default; how concerning an analyze delay is depends on the table's update rate — adjust based on your workload.
     - alert: PostgresqlTableNotAutoAnalyzed
-      expr: '((pg_stat_user_tables_n_tup_del + pg_stat_user_tables_n_tup_upd + pg_stat_user_tables_n_tup_hot_upd) > on (instance, job, server) group_left() pg_settings_autovacuum_analyze_threshold) and (time() - pg_stat_user_tables_last_autoanalyze) > 24 * 60 * 60 * 10'
+      expr: '(pg_stat_user_tables_last_autoanalyze > 0) and (time() - pg_stat_user_tables_last_autoanalyze) > 24 * 60 * 60 * 10'
       for: 0m
       labels:
         severity: warning
@@ -188,7 +188,7 @@ groups:
         description: "Postgresql seems to be consuming transaction IDs very slowly\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     - alert: PostgresqlUnusedReplicationSlot
-      expr: '(pg_replication_slots_active == 0) and (pg_replication_is_replica == 0)'
+      expr: '(pg_replication_slots_active == 0) and on (instance, job) (pg_replication_is_replica == 0)'
       for: 10m
       labels:
         severity: warning

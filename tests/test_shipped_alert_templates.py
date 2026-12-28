@@ -1,13 +1,16 @@
 """Every shipped alert template loads whole [opensrm-8qdb, opensrm-yaos].
 
 Fixture provenance: the templates are the shipped files, and what each must
-load is counted from its YAML. The series in the Postgres test carry the
-labels postgres_exporter gives them: ``server`` on every one, the table's own
-labels on pg_stat_user_tables, none of those on pg_settings.
+load is counted from its YAML. The series carry the labels their exporters
+declare: prometheus-community/postgres_exporter (collector/pg_locks.go,
+pg_replication.go, pg_stat_user_tables.go, and the ``server`` label of its older
+queries) and gesellix/couchdb-prometheus-exporter (lib/exporter.go).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -53,41 +56,111 @@ def test_the_runbook_link_escapes_the_alert_name() -> None:
     assert customized.annotations["runbook"] == "https://rb/api/ListErrors%2Fwatch%28%3E80%25%29"
 
 
+TARGET = 'instance="db:9187",job="pg"'
+TABLE = f'{TARGET},datname="shop",schemaname="public",relname="orders"'
+SERVER = ',server="db:5432"'
+# postgres_exporter up to 0.12 put "server" on every series, 0.13 to 0.19 only
+# on those its older queries still served (settings and slots here), and 0.20
+# on none: (label on settings and slots, label on the rest).
+LABEL_LAYOUTS = {"every": (SERVER, SERVER), "settings": (SERVER, ""), "none": ("", "")}
+
+
+def _locks(count: int, old: str, new: str) -> dict[str, str]:
+    return {
+        f'pg_locks_count{{{TARGET}{new},datname="shop",mode="rowexclusivelock"}}': f"{count}x30",
+        f"pg_settings_max_locks_per_transaction{{{TARGET}{old}}}": "64x30",
+        f"pg_settings_max_connections{{{TARGET}{old}}}": "100x30",
+    }
+
+
+def _slot(replica: int, old: str, new: str) -> dict[str, str]:
+    return {
+        f'pg_replication_slots_active{{{TARGET}{old},slot_name="standby"}}': "0x30",
+        f"pg_replication_is_replica{{{TARGET}{new}}}": f"{replica}x30",
+    }
+
+
+def _fires(technology: str, alert: str, series: dict[str, str], *, step: str) -> bool:
+    """Whether ``alert`` fires, as generate writes it, within 30 steps."""
+    rules = [
+        rule.customize_for_service("api", "t", "critical").validate_and_fix()[0].to_prometheus()
+        for rule in AlertTemplateLoader().load_technology(technology)
+        if rule.name == alert
+    ]
+    assert len(rules) == 1
+    query = f'count_over_time(ALERTS{{alertname="{alert}",alertstate="firing"}}[30d]) > bool 0'
+
+    def outcome(samples: list[dict[str, Any]]) -> bool:
+        test = {
+            "interval": step,
+            "input_series": [{"series": s, "values": v} for s, v in series.items()],
+            "promql_expr_test": [
+                {
+                    "expr": f"max({query})",
+                    "eval_time": f"{30 * int(step[:-1])}{step[-1]}",
+                    "exp_samples": samples,
+                }
+            ],
+        }
+        result = run_rule_tests([{"name": "g", "rules": rules}], [test], evaluation_interval=step)
+        assert result.status is not PromtoolStatus.UNAVAILABLE, result
+        return result.status is PromtoolStatus.PASSED
+
+    fired, quiet = outcome([{"labels": "{}", "value": 1}]), outcome([])
+    assert fired != quiet
+    return fired
+
+
+@pytest.mark.parametrize(("old", "new"), LABEL_LAYOUTS.values(), ids=LABEL_LAYOUTS)
 @pytest.mark.parametrize(
-    ("alert", "action", "setting"),
+    ("alert", "series", "fires"),
     [
-        ("PostgresqlTableNotAutoVacuumed", "autovacuum", "vacuum"),
-        ("PostgresqlTableNotAutoAnalyzed", "autoanalyze", "analyze"),
+        # 64 locks for each of 100 connections: 20% is 1280.
+        ("PostgresqlTooManyLocksAcquired", partial(_locks, 1300), True),
+        ("PostgresqlTooManyLocksAcquired", partial(_locks, 1200), False),
+        ("PostgresqlUnusedReplicationSlot", partial(_slot, 0), True),
+        ("PostgresqlUnusedReplicationSlot", partial(_slot, 1), False),
     ],
 )
-@pytest.mark.parametrize(("changed_rows", "fires"), [(40, False), (60, True)])
-def test_the_postgres_vacuum_alerts_can_fire(
-    alert: str, action: str, setting: str, changed_rows: int, fires: bool
+def test_postgres_alerts_match_whatever_the_exporter_version(
+    alert: str, series: Callable[[str, str], dict[str, str]], fires: bool, old: str, new: str
 ) -> None:
-    """Upstream's comparison matches no labels, so it never fired."""
-    server = 'instance="db:9187",job="pg",server="db:5432"'
-    table = f'{server},datname="shop",schemaname="public",relname="orders"'
+    assert _fires("postgres", alert, series(old, new), step="1m") is fires
+
+
+@pytest.mark.parametrize(
+    ("alert", "metric"),
+    [
+        ("PostgresqlTableNotAutoVacuumed", "pg_stat_user_tables_last_autovacuum"),
+        ("PostgresqlTableNotAutoAnalyzed", "pg_stat_user_tables_last_autoanalyze"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("last_run", "fires"),
+    [(1, True), (25 * DAY, False), (0, False)],
+    ids=["old", "recent", "never"],
+)
+def test_the_postgres_vacuum_alerts(alert: str, metric: str, last_run: int, fires: bool) -> None:
+    """The clock starts at 0 and runs 30 days; the exporter writes 0 for "never"."""
+    series = {f"{metric}{{{TABLE}}}": f"{last_run}x30"}
+    assert _fires("postgres", alert, series, step="1d") is fires
+
+
+@pytest.mark.parametrize(("values", "fires"), [("0x9 1x20", True), ("1x30", False)])
+def test_a_postgres_failover_alerts_after_the_raised_duration(values: str, fires: bool) -> None:
+    """generate raises ``for: 0m`` to 1m, which a one-minute window cannot outlast."""
+    series = {f"pg_replication_is_replica{{{TARGET}}}": values}
+    assert _fires("postgres", "PostgresqlReplicationRoleChanged", series, step="1m") is fires
+
+
+@pytest.mark.parametrize(("errors", "fires"), [(6, True), (4, False)])
+def test_the_couchdb_error_ratio_can_match(errors: int, fires: bool) -> None:
+    """Two 5xx codes together against 5% of 100 requests a minute."""
+    node = 'instance="c:9984",job="couchdb",node_name="n1"'
     series = {
-        f"pg_stat_user_tables_n_tup_del{{{table}}}": changed_rows,
-        f"pg_stat_user_tables_n_tup_upd{{{table}}}": 0,
-        f"pg_stat_user_tables_n_tup_hot_upd{{{table}}}": 0,
-        f"pg_stat_user_tables_last_{action}{{{table}}}": 1,
-        f"pg_settings_autovacuum_{setting}_threshold{{{server}}}": 50,
+        f'couchdb_httpd_status_codes{{{node},code="500"}}': f"0+{errors / 2:g}x30",
+        f'couchdb_httpd_status_codes{{{node},code="503"}}': f"0+{errors / 2:g}x30",
+        f'couchdb_httpd_status_codes{{{node},code="200"}}': "0+94x30",
+        f"couchdb_httpd_requests{{{node}}}": "0+100x30",
     }
-    rules: dict[str, Any] = yaml.safe_load(
-        (TEMPLATES / "databases/postgres.yaml").read_text(encoding="utf-8")
-    )
-    sample = [{"labels": "{}", "value": 1}] if fires else []
-    test = {
-        "interval": "1h",
-        "input_series": [{"series": s, "values": f"{v}x300"} for s, v in series.items()],
-        "promql_expr_test": [
-            {
-                "expr": f'count(ALERTS{{alertname="{alert}",alertstate="firing"}})',
-                "eval_time": f"{11 * DAY}s",
-                "exp_samples": sample,
-            }
-        ],
-    }
-    result = run_rule_tests(rules["groups"], [test], evaluation_interval="1h")
-    assert result.status is PromtoolStatus.PASSED, result
+    assert _fires("couchdb", "Couchdb5xxErrorRatioHigh", series, step="1m") is fires

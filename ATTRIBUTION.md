@@ -58,11 +58,14 @@ NthLayer includes 47 alert template files sourced from awesome-prometheus-alerts
 ### Changes Made
 
 - **Corrections in the templates**, listed as `PATCHES` in `scripts/sync_awesome_alerts.py`:
-  - `PostgresqlTableNotAutoVacuumed` and `PostgresqlTableNotAutoAnalyzed` compare
-    per-table series with a server-wide setting; `on (instance, job, server)
-    group_left()` was added so that they can match
+  - `PostgresqlTableNotAutoVacuumed` and `PostgresqlTableNotAutoAnalyzed` no longer
+    compare a table with a server-wide setting, which matched nothing
+  - `PostgresqlTooManyLocksAcquired` and `PostgresqlUnusedReplicationSlot` match on
+    `instance` and `job`
+  - `PostgresqlReplicationRoleChanged` looks back 5 minutes, not 1
+  - `Couchdb5xxErrorRatioHigh` sums away the `code` label
 - **Corrections in the generated files:**
-  - An alert with no `for` duration, or `for: 0m`, gets `for: 1m`
+  - An alert with `for: 0m` gets `for: 1m`
   - An annotation that names a label the expression drops says so, for example
     `[instance unavailable]`
 - **Additions:**

@@ -124,7 +124,7 @@
                 "description": "Too many locks acquired on the database. If this alert happens frequently, we may need to increase the postgres setting max_locks_per_transaction.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
                 "summary": "Postgresql too many locks acquired{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
-              "expr": "((sum by (instance) (pg_locks_count)) / (pg_settings_max_locks_per_transaction * pg_settings_max_connections)) > 0.20 and (pg_settings_max_locks_per_transaction * pg_settings_max_connections) > 0",
+              "expr": "((sum by (instance, job) (pg_locks_count)) / max by (instance, job) (pg_settings_max_locks_per_transaction * pg_settings_max_connections)) > 0.20 and max by (instance, job) (pg_settings_max_locks_per_transaction * pg_settings_max_connections) > 0",
               "for": "2m",
               "labels": {
                 "routing": "self",

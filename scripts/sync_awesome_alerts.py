@@ -85,15 +85,44 @@ SOURCES = {
 # once: when upstream changes the text, the sync stops and the patch is due a
 # second look.
 #
-# Upstream compares per-table series with a per-server setting and no on(), so
-# no labels match and neither rule can fire.
+# These are alerts that cannot fire as upstream writes them:
+# - Postgres: two sides of a comparison carry different labels, so none match.
+#   Locks and slots: match on instance and job alone, because whether a series
+#   has a "server" label depends on the metric and the postgres_exporter version.
+#   Autovacuum: compare nothing, and leave out a table never vacuumed. The
+#   counters only grow, so nearly every table is past the threshold.
+# - Postgres role change: true for one minute, while generate raises "for: 0m"
+#   to 1m.
+# - CouchDB: only one side of the ratio has a "code" label.
+_LOCK_SLOTS = "(pg_settings_max_locks_per_transaction * pg_settings_max_connections)"
 PATCHES = {
-    "databases/postgres": [
+    "databases/couchdb": [
         (
-            f" > pg_settings_autovacuum_{setting}_threshold)",
-            f" > on (instance, job, server) group_left() pg_settings_autovacuum_{setting}_threshold)",
-        )
-        for setting in ("vacuum", "analyze")
+            """'rate(couchdb_httpd_status_codes{code=~"5.."}[5m]) /""",
+            """'sum without (code) (rate(couchdb_httpd_status_codes{code=~"5.."}[5m])) /""",
+        ),
+    ],
+    "databases/postgres": [
+        *(
+            (
+                "((pg_stat_user_tables_n_tup_del + pg_stat_user_tables_n_tup_upd"
+                " + pg_stat_user_tables_n_tup_hot_upd)"
+                f" > pg_settings_autovacuum_{action}_threshold)",
+                f"(pg_stat_user_tables_last_auto{action} > 0)",
+            )
+            for action in ("vacuum", "analyze")
+        ),
+        (
+            f"((sum by (instance) (pg_locks_count)) / {_LOCK_SLOTS}) > 0.20 and {_LOCK_SLOTS} > 0",
+            f"((sum by (instance, job) (pg_locks_count)) / max by (instance, job) {_LOCK_SLOTS})"
+            f" > 0.20 and max by (instance, job) {_LOCK_SLOTS} > 0",
+        ),
+        (
+            "(pg_replication_slots_active == 0) and (pg_replication_is_replica == 0)",
+            "(pg_replication_slots_active == 0) and on (instance, job)"
+            " (pg_replication_is_replica == 0)",
+        ),
+        ("changes(pg_replication_is_replica[1m])", "changes(pg_replication_is_replica[5m])"),
     ],
 }
 

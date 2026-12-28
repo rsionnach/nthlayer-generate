@@ -58,7 +58,9 @@ jobs:
         if: steps.changes.outputs.has_changes == 'true' && inputs.dry_run != 'true'
         run: |
           pip install -e ".[dev]"
-          pytest tests/test_alerts.py tests/test_sync_awesome_alerts.py -v
+          python scripts/install_promtool.py --dest "$HOME/.local/bin"
+          export PATH="$HOME/.local/bin:$PATH"
+          pytest tests/test_alerts.py tests/test_shipped_alert_templates.py tests/test_sync_awesome_alerts.py -v
 
       - name: Create Pull Request
         if: steps.changes.outputs.has_changes == 'true' && inputs.dry_run != 'true'

@@ -23,8 +23,8 @@ Licensed under CC BY 4.0
 ## Modifications
 
 NthLayer changes these templates as follows:
-- The label matching of PostgresqlTableNotAutoVacuumed and
-  PostgresqlTableNotAutoAnalyzed corrected in databases/postgres.yaml
+- The expressions of five alerts in databases/postgres.yaml and one in
+  databases/couchdb.yaml corrected, as ATTRIBUTION.md lists
 - Zero "for" durations raised to 1m in generated files
 - Service-specific labels added (service, team, tier)
 - Runbook URL annotations added

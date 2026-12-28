@@ -248,19 +248,21 @@ def _matches(matcher: str, labels: dict[str, str]) -> bool:
 @pytest.mark.parametrize("routing", ["self", "sre"])
 def test_a_short_lived_alert_is_sent_before_it_is_over(alert: str, tier: str, routing: str) -> None:
     """Alertmanager never sends an alert that is over when its group is next sent:
-    after ``group_wait`` for the group's first alert, and every ``group_interval``
-    for a later one, such as a second instance's restart."""
+    after ``group_wait`` for the group's first alert, ``group_interval`` later for
+    any other. So each instance has a group, and a restart of its own to report."""
     config = generate_alertmanager_config("api", "team", "key", tier=tier, sre_integration_key="s")
     route = config.to_dict()["route"]
     labels = {"service": "api", "routing": routing, "alertname": alert}
     chosen = _route_for(route, labels)
     assert chosen["group_wait"] == "10s"
-    assert chosen["group_interval"] == "10s"
+    assert chosen["group_by"] == ["alertname", "service", "instance"]
 
-    # Otherwise it is routed as the service's other alerts are.
+    # Otherwise it is routed as the service's other alerts are. group_interval is
+    # also how long Alertmanager retries a failed notification, so it stays long.
+    assert chosen["group_interval"] == "5m"
     other = _route_for(route, {**labels, "alertname": "HaproxyDown"})
     assert chosen["receiver"] == ("sre-pagerduty" if routing == "sre" else "team-pagerduty")
-    for key in ("receiver", "group_by", "repeat_interval"):
+    for key in ("receiver", "group_interval", "repeat_interval"):
         assert chosen[key] == other[key]
 
 
@@ -272,7 +274,7 @@ def test_every_other_alert_keeps_its_tiers_wait(alert: str, tier: str, wait: str
     config = generate_alertmanager_config("api", "team", "key", tier=tier)
     route = _route_for(config.to_dict()["route"], {"service": "api", "alertname": alert})
     assert route["group_wait"] == wait
-    assert route["group_interval"] == "5m"
+    assert route["group_by"] == ["alertname", "service"]
 
 
 def test_the_written_file_has_no_yaml_anchors(tmp_path: Path) -> None:

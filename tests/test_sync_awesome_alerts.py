@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
 import sync_awesome_alerts as sync_script  # noqa: E402
-from sync_awesome_alerts import SOURCES, SyncError, sync  # noqa: E402
+from sync_awesome_alerts import PATCHES, SOURCES, SyncError, sync  # noqa: E402
 
 TEMPLATES = Path("src/nthlayer_generate/alerts/templates")
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
@@ -102,6 +103,11 @@ class TestSync:
             "templates": 3,
             "upstream_url": "https://github.com/samber/awesome-prometheus-alerts",
             "upstream_commit": COMMIT,
+            # Of upstream's text, so before the Postgres patch.
+            "sources_sha256": {
+                "postgresql/postgres-exporter": sha256(RULES.encode()).hexdigest(),
+                "sql-server/mssql-exporter": sha256(RULES.encode()).hexdigest(),
+            },
         }
         assert (repo / "README.md").read_text() == (
             "badge/Alert_Rules-4-red\n| Copy-paste alerts | 4 alert rules, auto-selected |\n"
@@ -301,12 +307,32 @@ class TestShippedFiles:
         shipped = {str(p.relative_to(root).with_suffix("")) for p in root.rglob("*.yaml")}
         assert shipped == set(SOURCES)
 
-    def test_each_template_is_its_sources_exporter(self) -> None:
-        """Upstream names a file's one group after the file: node-exporter, NodeExporter."""
+    def test_each_template_comes_from_its_own_technology(self) -> None:
+        """Said here a second time: a swapped source would sync without a word."""
+        renamed = {
+            "docker": "docker-containers",
+            "host": "host-and-hardware",
+            "postgres": "postgresql",
+            "prometheus": "prometheus-self-monitoring",
+            "sqlserver": "sql-server",
+            "vault": "hashicorp-vault",
+            "windows": "windows-server",
+        }
         for template, source in SOURCES.items():
-            groups = yaml.safe_load((REPO / TEMPLATES / f"{template}.yaml").read_text("utf-8"))
-            exporter = "".join(word.capitalize() for word in source.split("/")[1].split("-"))
-            assert [g["name"] for g in groups["groups"]] == [exporter], template
+            technology = template.split("/")[1]
+            assert source.split("/")[0] == renamed.get(technology, technology)
+
+    def test_each_template_is_its_source_and_the_patches(self) -> None:
+        """Undo the patches, and the file is upstream's byte for byte."""
+        stats = json.loads((REPO / "alert_stats.json").read_text(encoding="utf-8"))
+        assert set(stats["sources_sha256"]) == set(SOURCES.values())
+        for template, source in SOURCES.items():
+            text = (REPO / TEMPLATES / f"{template}.yaml").read_text(encoding="utf-8")
+            for old, new in PATCHES.get(template, []):
+                assert text.count(new) == 1, (template, new)
+                text = text.replace(new, old)
+            digest = sha256(text.encode()).hexdigest()
+            assert digest == stats["sources_sha256"][source], template
 
     def test_the_counts_are_the_templates_own(self) -> None:
         by_source = {}

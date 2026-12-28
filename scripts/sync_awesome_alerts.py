@@ -6,8 +6,10 @@
 Each template under src/nthlayer_generate/alerts/templates/ is a copy of one
 upstream exporter file, named in SOURCES; PATCHES holds the few rules that are
 changed on the way. Nothing is written unless every source is there and has
-alerts, and every patch still applies. The upstream commit and the number of
-alerts go to alert_stats.json, and the number to README.md.
+alerts, and every patch still applies. The upstream commit, the number of alerts
+and each source's digest go to alert_stats.json, and the number to README.md.
+A template edited by hand no longer matches its source's digest, and a test says
+so: change PATCHES instead.
 
 A refresh changes the alerts generate writes, so it also needs the goldens
 re-pinned (NTHLAYER_UPDATE_GOLDENS=1 pytest tests/golden) and their diff read.
@@ -16,6 +18,7 @@ re-pinned (NTHLAYER_UPDATE_GOLDENS=1 pytest tests/golden) and their diff read.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -161,23 +164,25 @@ def count_alerts(name: str, text: str) -> int:
     return count
 
 
-def read_templates(upstream: Path) -> tuple[dict[str, str], int]:
-    """Each template's new text, and the alerts in them (a source copied to
-    two templates counts once)."""
+def read_templates(upstream: Path) -> tuple[dict[str, str], int, dict[str, str]]:
+    """Each template's new text, the alerts in them (a source copied to two
+    templates counts once), and each source's SHA-256 before its patches."""
     texts: dict[str, str] = {}
     counts: dict[str, int] = {}
+    digests: dict[str, str] = {}
     for template, source in SOURCES.items():
         path = upstream / "dist" / "rules" / f"{source}.yml"
         if not path.is_file():
             raise SyncError(f"{template}: upstream has no dist/rules/{source}.yml")
         text = path.read_text(encoding="utf-8")
+        digests[source] = hashlib.sha256(text.encode()).hexdigest()
         for old, new in PATCHES.get(template, []):
             if text.count(old) != 1:
                 raise SyncError(f"{template}: patch text found {text.count(old)} times: {old!r}")
             text = text.replace(old, new)
         texts[template] = text
         counts[source] = count_alerts(template, text)
-    return texts, sum(counts.values())
+    return texts, sum(counts.values()), digests
 
 
 def updated_readme(readme: str, total: int) -> str:
@@ -194,7 +199,7 @@ def updated_readme(readme: str, total: int) -> str:
 
 def sync(upstream: Path, commit: str, repo: Path = REPO, dry_run: bool = False) -> int:
     """Refresh every template in ``repo`` from the checkout; the alert count."""
-    texts, total = read_templates(upstream)
+    texts, total, digests = read_templates(upstream)
     readme = updated_readme((repo / "README.md").read_text(encoding="utf-8"), total)
     stats = (
         json.dumps(
@@ -203,6 +208,7 @@ def sync(upstream: Path, commit: str, repo: Path = REPO, dry_run: bool = False) 
                 "templates": len(texts),
                 "upstream_url": UPSTREAM_URL,
                 "upstream_commit": commit,
+                "sources_sha256": digests,
             },
             indent=2,
         )

@@ -9,8 +9,6 @@ queries) and gesellix/couchdb-prometheus-exporter (lib/exporter.go).
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -76,26 +74,11 @@ def test_the_runbook_link_escapes_the_alert_name() -> None:
 TARGET = 'instance="db:9187",job="pg"'
 TABLE = f'{TARGET},datname="shop",schemaname="public",relname="orders"'
 SERVER = ',server="db:5432"'
-# postgres_exporter up to 0.12 put "server" on every series, 0.13 to 0.19 only
-# on those its older queries still served (settings and slots here), and 0.20
-# on none: (label on settings and slots, label on the rest).
+# postgres_exporter put "server" on every series up to 0.12, then moved its
+# metrics one by one to collectors without it, the settings only in 0.20:
+# (label on the settings, label on the locks).
 LABEL_LAYOUTS = {"every": (SERVER, SERVER), "settings": (SERVER, ""), "none": ("", "")}
 assert LABEL_LAYOUTS
-
-
-def _locks(count: int, old: str, new: str) -> dict[str, str]:
-    return {
-        f'pg_locks_count{{{TARGET}{new},datname="shop",mode="rowexclusivelock"}}': f"{count}x30",
-        f"pg_settings_max_locks_per_transaction{{{TARGET}{old}}}": "64x30",
-        f"pg_settings_max_connections{{{TARGET}{old}}}": "100x30",
-    }
-
-
-def _slot(replica: int, old: str, new: str) -> dict[str, str]:
-    return {
-        f'pg_replication_slots_active{{{TARGET}{old},slot_name="standby"}}': "0x30",
-        f"pg_replication_is_replica{{{TARGET}{new}}}": f"{replica}x30",
-    }
 
 
 def _fires(technology: str, alert: str, series: dict[str, str], *, step: str) -> bool:
@@ -127,19 +110,36 @@ def _fires(technology: str, alert: str, series: dict[str, str], *, step: str) ->
 
 @pytest.mark.parametrize("layout", LABEL_LAYOUTS)
 @pytest.mark.parametrize(
-    ("alert", "series", "fires"),
-    [
-        # 64 locks for each of 100 connections: 20% is 1280.
-        ("PostgresqlTooManyLocksAcquired", partial(_locks, 1300), True),
-        ("PostgresqlTooManyLocksAcquired", partial(_locks, 1200), False),
-        ("PostgresqlUnusedReplicationSlot", partial(_slot, 0), True),
-        ("PostgresqlUnusedReplicationSlot", partial(_slot, 1), False),
-    ],
+    # 64 locks for each of 100 connections: 20% is 1280, on one server.
+    ("locks", "fires"),
+    [((1300, 0), True), ((1200, 0), False), ((700, 700), False)],
 )
-def test_postgres_alerts_match_whatever_the_exporter_version(
-    alert: str, series: Callable[[str, str], dict[str, str]], fires: bool, layout: str
-) -> None:
-    assert _fires("postgres", alert, series(*LABEL_LAYOUTS[layout]), step="1m") is fires
+def test_the_postgres_locks_alert(locks: tuple[int, int], fires: bool, layout: str) -> None:
+    on_settings, on_locks = LABEL_LAYOUTS[layout]
+    series = {}
+    for instance, count in zip(("db1:9187", "db2:9187"), locks, strict=True):
+        target = f'instance="{instance}",job="pg"'
+        lock = f'{target}{on_locks},datname="shop",mode="rowexclusivelock"'
+        series |= {
+            f"pg_locks_count{{{lock}}}": f"{count}x30",
+            f"pg_settings_max_locks_per_transaction{{{target}{on_settings}}}": "64x30",
+            f"pg_settings_max_connections{{{target}{on_settings}}}": "100x30",
+        }
+    assert _fires("postgres", "PostgresqlTooManyLocksAcquired", series, step="1m") is fires
+
+
+# pg_replication_is_replica never had "server"; the slots lost it in 0.20.
+@pytest.mark.parametrize("server", [SERVER, ""], ids=["server on slots", "none"])
+@pytest.mark.parametrize(("replica", "fires"), [(0, True), (1, False)])
+def test_the_postgres_unused_slot_alert(replica: int, fires: bool, server: str) -> None:
+    """Beside another instance that is a primary with no slot: not that one's."""
+    slot = f'{TARGET}{server},slot_name="standby",database="shop"'
+    series = {
+        f"pg_replication_slots_active{{{slot}}}": "0x30",
+        f"pg_replication_is_replica{{{TARGET}}}": f"{replica}x30",
+        'pg_replication_is_replica{instance="other:9187",job="pg"}': "0x30",
+    }
+    assert _fires("postgres", "PostgresqlUnusedReplicationSlot", series, step="1m") is fires
 
 
 @pytest.mark.parametrize(

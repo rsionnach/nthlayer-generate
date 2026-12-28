@@ -156,8 +156,10 @@ Two settings can still hide these alerts, because they last a minute at most:
 - **Alertmanager's grouping**: an alert that is over before its group is next
   sent is never sent. The `alertmanager.yaml` that `nthlayer apply` writes gives
   these alerts a `group_wait` of `10s`, whatever the service's tier, and groups
-  them by `instance` too, so that two restarts are two notifications
-  (opensrm-um1ie). If you wrote your own configuration, do the same for them.
+  them by `instance` too, so that you hear of each instance that restarts
+  (opensrm-um1ie). A second alert for the same instance within five minutes joins
+  the first notification. If you wrote your own configuration, do the same for
+  these alerts.
 
 ## ⚠️ Upgrading: the alert templates follow upstream again
 

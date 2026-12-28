@@ -63,6 +63,7 @@ SERVER = ',server="db:5432"'
 # on those its older queries still served (settings and slots here), and 0.20
 # on none: (label on settings and slots, label on the rest).
 LABEL_LAYOUTS = {"every": (SERVER, SERVER), "settings": (SERVER, ""), "none": ("", "")}
+assert LABEL_LAYOUTS
 
 
 def _locks(count: int, old: str, new: str) -> dict[str, str]:
@@ -111,7 +112,7 @@ def _fires(technology: str, alert: str, series: dict[str, str], *, step: str) ->
     return fired
 
 
-@pytest.mark.parametrize(("old", "new"), LABEL_LAYOUTS.values(), ids=LABEL_LAYOUTS)
+@pytest.mark.parametrize("layout", LABEL_LAYOUTS)
 @pytest.mark.parametrize(
     ("alert", "series", "fires"),
     [
@@ -123,9 +124,9 @@ def _fires(technology: str, alert: str, series: dict[str, str], *, step: str) ->
     ],
 )
 def test_postgres_alerts_match_whatever_the_exporter_version(
-    alert: str, series: Callable[[str, str], dict[str, str]], fires: bool, old: str, new: str
+    alert: str, series: Callable[[str, str], dict[str, str]], fires: bool, layout: str
 ) -> None:
-    assert _fires("postgres", alert, series(old, new), step="1m") is fires
+    assert _fires("postgres", alert, series(*LABEL_LAYOUTS[layout]), step="1m") is fires
 
 
 @pytest.mark.parametrize(

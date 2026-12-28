@@ -154,10 +154,10 @@ class AlertTemplateLoader:
         # Determine category from parent directory
         category = template_file.parent.name
 
-        # Parse rules
+        # Parse rules. An empty "groups:" or "rules:" is null, not a list.
         alerts = []
-        for group in data.get("groups", []):
-            for rule_dict in group.get("rules", []):
+        for group in data.get("groups") or []:
+            for rule_dict in group.get("rules") or []:
                 if "alert" not in rule_dict:
                     # Skip recording rules (not alerts)
                     continue

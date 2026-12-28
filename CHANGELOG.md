@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.2.5](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.4...v7.2.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* let short-lived alerts fire (opensrm-ktdq) ([d2b8503](https://github.com/rsionnach/nthlayer-generate/commit/d2b85035dc76966c80c3f4fa7fa88ebab6c062c4))
+
+
+### Documentation
+
+* say what the short-lived alerts need (opensrm-ktdq) ([6699e9b](https://github.com/rsionnach/nthlayer-generate/commit/6699e9bdeebeced7a515bcbd6169ec948c440518))
+
 ## [7.2.4](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.3...v7.2.4) (2026-12-28)
 
 

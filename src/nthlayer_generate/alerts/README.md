@@ -4,12 +4,12 @@ Automatic alert generation from [awesome-prometheus-alerts](https://github.com/s
 
 ## Overview
 
-This module provides **580+ battle-tested alerting rules** for 50+ technologies, automatically applied based on service dependencies.
+This module provides alerting rules for common technologies, automatically applied based on service dependencies.
 
 ## Quick Start
 
 ```python
-from nthlayer.alerts import AlertTemplateLoader
+from nthlayer_generate.alerts import AlertTemplateLoader
 
 # Load alerts for PostgreSQL
 loader = AlertTemplateLoader()
@@ -24,7 +24,7 @@ for alert in alerts:
     customized = alert.customize_for_service(
         service_name="search-api",
         team="platform",
-        tier=1,
+        tier="critical",
         notification_channel="pagerduty",
         runbook_url="https://runbooks.example.com"
     )
@@ -51,24 +51,24 @@ for alert in alerts:
 └──────────────────────────────────────────┘
 ```
 
-## Template Organization
+## Templates
 
+Each file under `templates/<category>/` holds the alerts for the technology it is
+named after, and is a copy of one awesome-prometheus-alerts file.
+`scripts/sync_awesome_alerts.py` lists which one, applies the few corrections we
+make, and refreshes them all:
+
+```bash
+python scripts/sync_awesome_alerts.py --dry-run   # what would change
+python scripts/sync_awesome_alerts.py
 ```
-templates/
-├── databases/
-│   ├── postgres.yaml      # 15 PostgreSQL alerts
-│   ├── mysql.yaml         # 12 MySQL alerts
-│   ├── redis.yaml         # 8 Redis alerts
-│   └── mongodb.yaml       # 10 MongoDB alerts
-├── proxies/
-│   ├── nginx.yaml         # 6 Nginx alerts
-│   └── haproxy.yaml       # 8 HAProxy alerts
-├── orchestrators/
-│   └── kubernetes.yaml    # 25 K8s alerts
-└── brokers/
-    ├── kafka.yaml         # 18 Kafka alerts
-    └── rabbitmq.yaml      # 12 RabbitMQ alerts
-```
+
+Never edit a template by hand: a test compares each with its source. The script's
+docstring says how to change one, and what else a refresh needs.
+
+`alert_stats.json` records the upstream commit. A monthly workflow runs the script
+and opens a pull request. To ship another technology, add it to the script's
+`SOURCES` and run it.
 
 ## Alert Format
 
@@ -97,15 +97,7 @@ The loader supports common aliases:
 - `k8s` → `kubernetes`
 - `mariadb` → `mysql`
 
-## Next Steps
-
-1. **Populate templates/** - Download from awesome-prometheus-alerts
-2. **Add filters.py** - Tier-based filtering
-3. **Add customizer.py** - Service-specific customization
-4. **Integration** - Add to reconciliation workflow
-
 ## Resources
 
 - [awesome-prometheus-alerts GitHub](https://github.com/samber/awesome-prometheus-alerts)
-- [Implementation Plan](../../../docs/product/AWESOME_PROMETHEUS_INTEGRATION.md)
 - [Prometheus Alerting Docs](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/)

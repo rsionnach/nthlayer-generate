@@ -35,30 +35,40 @@ NthLayer uses the grafana-foundation-sdk for type-safe dashboard generation. Thi
 
 ### What We Use
 
-NthLayer includes 46 alert template files sourced from awesome-prometheus-alerts, covering:
-- Databases (PostgreSQL, MySQL, Redis, MongoDB, Elasticsearch, etc.)
+NthLayer includes 47 alert template files sourced from awesome-prometheus-alerts, covering:
+- Databases (PostgreSQL, MySQL, Redis, Memcached, MongoDB, Elasticsearch, etc.)
 - Message Brokers (Kafka, RabbitMQ, NATS, Pulsar)
 - Load Balancers (Nginx, HAProxy, Traefik, Apache)
 - Orchestrators (Kubernetes, Nomad, Istio, Linkerd)
 - Observability (Prometheus, Loki, Thanos, Cortex)
-- And many more (46 technologies total)
+- And many more
 
 ### How We Use It
 
-1. **Templates are loaded** from `src/nthlayer/alerts/templates/`
+1. **Templates are loaded** from `src/nthlayer_generate/alerts/templates/`
 2. **Customized per service** with:
    - Service name labels
    - Team labels
    - Tier labels (critical/standard/low)
    - Runbook URLs
    - Notification channel annotations
-3. **Original alert logic preserved** - expressions and thresholds unchanged
+3. **Original alert logic preserved** - except for the corrections under [Changes Made](#changes-made)
 4. **Generated with attribution** - all output files include CC BY 4.0 attribution
 
 ### Changes Made
 
-- **No changes to alert logic** - Original PromQL expressions preserved
-- **Additions only:**
+- **Corrections in the templates**, listed as `PATCHES` in `scripts/sync_awesome_alerts.py`:
+  - `PostgresqlTableNotAutoVacuumed` and `PostgresqlTableNotAutoAnalyzed` no longer
+    compare a table with a server-wide setting, which matched nothing
+  - `PostgresqlTooManyLocksAcquired` and `PostgresqlUnusedReplicationSlot` match on
+    `instance` and `job`, so they need one PostgreSQL server per scraped instance
+  - `PostgresqlReplicationRoleChanged` looks back 5 minutes, not 1
+  - `Couchdb5xxErrorRatioHigh` sums away the `code` label
+- **Corrections in the generated files:**
+  - An alert with `for: 0m` gets `for: 1m`
+  - An annotation that names a label the expression drops says so, for example
+    `[instance unavailable]`
+- **Additions:**
   - Service context labels
   - Team metadata
   - Runbook URL annotations
@@ -70,7 +80,7 @@ CC BY 4.0 permits commercial use with proper attribution.
 NthLayer complies by:
 - ✅ Providing clear attribution in code and documentation
 - ✅ Linking to original repository and license
-- ✅ Indicating that templates are used as-is with customizations
+- ✅ Listing the changes made to the templates
 - ✅ Including license information in template directory
 - ✅ Adding attribution header to all generated output
 

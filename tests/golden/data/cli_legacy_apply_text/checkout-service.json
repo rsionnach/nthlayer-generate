@@ -5,11 +5,11 @@
     "  ✓ SLOs  3 created",
     "  ✓ Recording  22 rules",
     "  ✓ Backstage  1 created",
-    "  ✓ Alerts  29 generated",
+    "  ✓ Alerts  40 generated",
     "  ✓ Dashboard  1 generated",
     "  ✓ PagerDuty  configured",
     "",
-    "Applied 57 resources in <duration> → <tmp>/out/",
+    "Applied 68 resources in <duration> → <tmp>/out/",
     ""
   ]
 }

@@ -210,7 +210,6 @@ def test_alert_template_loader_unknown_technology():
     assert alerts == []
 
 
-@pytest.mark.skip("Requires full template library")
 def test_list_available_technologies():
     """Test listing all available technologies"""
     loader = AlertTemplateLoader()
@@ -509,9 +508,10 @@ def test_manifest_alerts_go_through_validation():
     """A template's ``for: 0m`` is raised to 1m on the manifest path.
 
     Ported from the legacy TestAlertValidationIntegration (opensrm-wo62.4.22).
-    alerts/templates/brokers/rabbitmq.yaml ships two ``for: 0m`` rules, and
-    examples/services/email-worker.yaml depends on rabbitmq, so validation
-    has a real zero to fix.
+    alerts/templates/databases/postgres.yaml ships ``for: 0m`` rules, and
+    examples/services/payment-api-with-deps.yaml, a critical service (so no alert
+    is filtered out), depends on postgresql, so validation has real zeros to
+    fix.
     """
     from nthlayer_common.manifest import load_manifest
 
@@ -520,17 +520,20 @@ def test_manifest_alerts_go_through_validation():
     zero_durations = {"0m", "0s", ""}
     zero_rules_in_template = {
         rule.name
-        for rule in AlertTemplateLoader().load_technology("rabbitmq")
+        for rule in AlertTemplateLoader().load_technology("postgres")
         if rule.duration in zero_durations
     }
-    assert zero_rules_in_template, "rabbitmq.yaml no longer ships a for: 0m rule; pick another"
+    assert zero_rules_in_template, "postgres.yaml no longer ships a for: 0m rule; pick another"
 
     manifest = load_manifest(
-        Path(__file__).resolve().parents[1] / "examples" / "services" / "email-worker.yaml",
+        Path(__file__).resolve().parents[1]
+        / "examples"
+        / "services"
+        / "payment-api-with-deps.yaml",
         suppress_deprecation_warning=True,
     )
     # A list, not a name-keyed dict: a same-named alert from another
-    # dependency must not hide a rabbitmq one.
+    # dependency must not hide a postgres one.
     alerts = [
         (alert.name, alert.duration)
         for alert in generate_alerts_from_manifest(manifest, quiet=True)

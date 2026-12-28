@@ -5,23 +5,24 @@ groups:
   
   rules:
 
+    # The job summary gauges only grow: a failed allocation stays counted until the job is garbage collected, so the rule alerts on new ones.
     - alert: NomadJobFailed
-      expr: 'nomad_nomad_job_summary_failed > 0'
+      expr: 'delta(nomad_nomad_job_summary_failed[10m]) > 0'
       for: 0m
       labels:
         severity: warning
       annotations:
-        summary: Nomad job failed (instance {{ $labels.instance }})
-        description: "Nomad job failed\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+        summary: Nomad job failed{{ with $labels.instance }} (instance {{ . }}){{ end }}
+        description: "Nomad job {{ $labels.job }} had {{ $value | printf \"%.0f\" }} new failed allocation(s) in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     - alert: NomadJobLost
-      expr: 'nomad_nomad_job_summary_lost > 0'
+      expr: 'delta(nomad_nomad_job_summary_lost[10m]) > 0'
       for: 0m
       labels:
         severity: warning
       annotations:
-        summary: Nomad job lost (instance {{ $labels.instance }})
-        description: "Nomad job lost\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+        summary: Nomad job lost{{ with $labels.instance }} (instance {{ . }}){{ end }}
+        description: "Nomad job {{ $labels.job }} had {{ $value | printf \"%.0f\" }} new lost allocation(s) in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     - alert: NomadJobQueued
       expr: 'nomad_nomad_job_summary_queued > 0'
@@ -29,8 +30,8 @@ groups:
       labels:
         severity: warning
       annotations:
-        summary: Nomad job queued (instance {{ $labels.instance }})
-        description: "Nomad job queued\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+        summary: Nomad job queued{{ with $labels.instance }} (instance {{ . }}){{ end }}
+        description: "Nomad job {{ $labels.job }} has {{ $value }} queued allocations.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
 
     - alert: NomadBlockedEvaluation
       expr: 'nomad_nomad_blocked_evals_total_blocked > 0'
@@ -38,5 +39,5 @@ groups:
       labels:
         severity: warning
       annotations:
-        summary: Nomad blocked evaluation (instance {{ $labels.instance }})
-        description: "Nomad blocked evaluation\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+        summary: Nomad blocked evaluation{{ with $labels.instance }} (instance {{ . }}){{ end }}
+        description: "Nomad has {{ $value }} blocked evaluations. The cluster may lack resources to place allocations.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

@@ -14,7 +14,7 @@ Define reliability requirements in a manifest. Generate dashboards, alerts, SLOs
 [![Status: Alpha](https://img.shields.io/badge/Status-Alpha-orange?style=for-the-badge)](https://github.com/rsionnach/nthlayer)
 [![PyPI](https://img.shields.io/pypi/v/nthlayer?style=for-the-badge&logo=pypi&logoColor=white)](https://pypi.org/project/nthlayer/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge)](LICENSE)
-[![Alert Rules](https://img.shields.io/badge/Alert_Rules-593+-red?style=for-the-badge&logo=prometheus&logoColor=white)](https://github.com/samber/awesome-prometheus-alerts)
+[![Alert Rules](https://img.shields.io/badge/Alert_Rules-574-red?style=for-the-badge&logo=prometheus&logoColor=white)](https://github.com/samber/awesome-prometheus-alerts)
 
 ## TL;DR
 
@@ -137,6 +137,42 @@ $ nthlayer validate service.yaml --policies policies.yaml
 ```
 
 ---
+
+## ⚠️ Upgrading: the alert templates follow upstream again
+
+The templates are now copies of the current
+[awesome-prometheus-alerts](https://github.com/samber/awesome-prometheus-alerts)
+files, with a few corrections ([ATTRIBUTION.md](ATTRIBUTION.md) lists them).
+**Expect more alerts** (PostgreSQL 15 to 26, Redis 12 to 18, Kubernetes 36 to 46),
+and new thresholds, durations or severities on some you have: Kafka consumer lag
+warns above 10,000 messages, where it was critical above 50. Memcached and
+ZooKeeper are new (opensrm-yaos).
+
+**48 alert names are gone.** Update any Alertmanager route, silence or runbook
+page that uses one:
+
+| Technology | Old name | New name |
+|---|---|---|
+| Cassandra | `CassandraBadHacker` | `CassandraAuthenticationFailures` |
+| Cassandra | `CassandraClientRequestReadFailure`, `CassandraClientRequestUnavailableRead`, `CassandraClientRequestUnavailableWrite`, `CassandraClientRequestWriteFailure`, `CassandraCommitlogPendingTasks`, `CassandraCompactionExecutorBlockedTasks`, `CassandraConnectionTimeoutsTotal`, `CassandraFlushWriterBlockedTasks`, `CassandraStorageExceptions`, `CassandraTombstoneDump` | The same, ending in `(criteo)` |
+| Ceph | `CephOsdLowSpace` | `CephOsdNearFull`, `CephOsdFull` |
+| Ceph | `CephState` | `CephHealthWarning`, `CephHealthError` |
+| Cortex | `CortexNotificationAreBeingDropped` | `CortexNotificationsAreBeingDropped` |
+| Cortex | `CortexNotificationError` | `CortexNotificationErrors` |
+| etcd | `EtcdHighNumberOfFailedGrpcRequests`, `EtcdHighNumberOfFailedHttpRequests` | The same, ending in `Warning` and `Critical` |
+| HAProxy | `HaproxyBackendConnectionErrors`, `HaproxyFrontendSecurityBlockedRequests`, `HaproxyHighHttp4xxErrorRateBackend`, `HaproxyHighHttp4xxErrorRateServer`, `HaproxyHighHttp5xxErrorRateBackend`, `HaproxyHighHttp5xxErrorRateServer`, `HaproxyHttpSlowingDown`, `HaproxyPendingRequests`, `HaproxyRetryHigh`, `HaproxyServerConnectionErrors`, `HaproxyServerHealthcheckFailure`, `HaproxyServerResponseErrors` | The same, ending in `(v1)` |
+| Istio | `IstioPilotHighTotalRequestRate` | `IstioPilotHighPushErrorRate` |
+| Kafka | `KafkaConsumersGroup` | `KafkaConsumerGroupLag` |
+| MongoDB | `MongodbCursorsTimeouts`, `MongodbNumberCursorsOpen`, `MongodbReplicationLag`, `MongodbTooManyConnections` | The same, ending in `(percona)` |
+| ClickHouse | `ClickhouseHighNetworkTraffic` | None |
+| CouchDB | `CouchdbProcessRestarted` | None |
+| Host | `HostUnusualDiskReadRate` | None |
+| NATS | `NatsFrequentAuthenticationTimeouts`, `NatsHighConnectionCount`, `NatsHighSubscriptionsCount`, `NatsJetstreamConsumersExceeded`, `NatsMaxPayloadSizeExceeded`, `NatsMaxPingOperationsExceeded`, `NatsWriteDeadlineExceeded` | None |
+| PostgreSQL | `PostgresqlHighRateDeadlock`, `PostgresqlHighRateStatementTimeout` | None |
+| Vault | `VaultTooManyPendingTokens` | None |
+
+A runbook link now percent-encodes the alert name, which matters for names with
+brackets: `HaproxyRetryHigh(v1)` links to `.../HaproxyRetryHigh%28v1%29`.
 
 ## ⚠️ Upgrading: a v2 judgment ratio's `target` label is the declared ceiling
 
@@ -523,7 +559,7 @@ Works with: **GitHub Actions**, **GitLab CI**, **ArgoCD**, **Tekton**, **Jenkins
 |---------------------|----------|
 | Set SLOs in isolation | Validate against dependency chains |
 | Manual dashboard creation | Generate from spec |
-| Copy-paste alerts | 593+ alert templates, auto-selected |
+| Copy-paste alerts | 574 alert rules, auto-selected |
 | Discover missing metrics in incidents | Enforce before deployment |
 | "Is this ready?" = opinion | "Is this ready?" = deterministic check |
 

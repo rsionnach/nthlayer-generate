@@ -7,7 +7,7 @@
           "alert": "PostgresqlDown",
           "annotations": {
             "description": "Postgresql instance is down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql down (instance {{ $labels.instance }})"
+            "summary": "Postgresql down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "pg_up == 0",
           "for": "1m",
@@ -20,10 +20,170 @@
           }
         },
         {
+          "alert": "PostgresqlFlapping",
+          "annotations": {
+            "description": "Postgresql on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "changes(pg_up[10m]) >= 4",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlReplicationRoleChanged",
+          "annotations": {
+            "description": "The replication role (primary/replica) of {{ $labels.instance }} has just changed, which usually indicates a failover happened. Verify whether this was expected.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql replication role changed{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "pg_replication_is_replica and changes(pg_replication_is_replica[5m]) > 0",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlBloatIndexHigh(>80%)",
+          "annotations": {
+            "description": "The index {{ $labels.idxname }} is bloated. You should execute `REINDEX INDEX CONCURRENTLY {{ $labels.idxname }};`\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql bloat index high (> 80%){{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "pg_bloat_btree_bloat_pct > 80 and on (idxname) (pg_bloat_btree_real_size > 100000000)",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlBloatTableHigh(>80%)",
+          "annotations": {
+            "description": "The table {{ $labels.relname }} is bloated. You should execute `VACUUM {{ $labels.relname }};`\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql bloat table high (> 80%){{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "pg_bloat_table_bloat_pct > 80 and on (relname) (pg_bloat_table_real_size > 200000000)",
+          "for": "1h",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlLong-runningTransaction",
+          "annotations": {
+            "description": "A transaction on database {{ $labels.datname }} has been running for more than 2 minutes, which can hold locks, cause table bloat, and delay replication.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql long-running transaction{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "avg by (datname) (pg_stat_activity_max_tx_duration{datname!~\"template.*|postgres\"}) > 2 * 60",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlLowCacheHitRate",
+          "annotations": {
+            "description": "PostgreSQL buffer cache hit rate for database {{ $labels.datname }} is {{ $value | humanizePercentage }}, below the 98% target, indicating heavy disk I/O; consider increasing shared_buffers.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql low cache hit rate{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "sum by (datname) (rate(pg_stat_database_blks_hit{datname!~\"template.*|postgres\",datid!=\"0\"}[5m])) / (sum by (datname) (rate(pg_stat_database_blks_hit{datname!~\"template.*|postgres\",datid!=\"0\"}[5m])) + sum by (datname) (rate(pg_stat_database_blks_read{datname!~\"template.*|postgres\",datid!=\"0\"}[5m]))) < 0.98 and (sum by (datname) (rate(pg_stat_database_blks_hit{datname!~\"template.*|postgres\",datid!=\"0\"}[5m])) + sum by (datname) (rate(pg_stat_database_blks_read{datname!~\"template.*|postgres\",datid!=\"0\"}[5m]))) > 0",
+          "for": "5m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlNotEnoughConnections",
+          "annotations": {
+            "description": "PostgreSQL instance should have more connections (> 5)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql not enough connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "sum by (datname) (pg_stat_activity_count{datname!~\"template.*|postgres\"}) < 5",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlTooManyLocksAcquired",
+          "annotations": {
+            "description": "Too many locks acquired on the database. If this alert happens frequently, we may need to increase the postgres setting max_locks_per_transaction.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql too many locks acquired{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "((sum by (instance, job) (pg_locks_count)) / max by (instance, job) (pg_settings_max_locks_per_transaction * pg_settings_max_connections)) > 0.20 and max by (instance, job) (pg_settings_max_locks_per_transaction * pg_settings_max_connections) > 0",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlMaxConnectionsReached",
+          "annotations": {
+            "description": "PostgreSQL instance {{ $labels.instance }} has reached the maximum usable connection limit (max_connections minus superuser_reserved_connections). New client connections will be rejected until connections free up.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql max connections reached{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "sum by (instance, job, server) (pg_stat_activity_count) >= (min by (instance, job, server) (pg_settings_max_connections) - min by (instance, job, server) (pg_settings_superuser_reserved_connections))",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlTooManyConnections",
+          "annotations": {
+            "description": "PostgreSQL instance has too many connections (> 80%).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql too many connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "sum by (instance, job, server) (pg_stat_activity_count) > min by (instance, job, server) ((pg_settings_max_connections - pg_settings_superuser_reserved_connections) * 0.8)",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
           "alert": "PostgresqlRestarted",
           "annotations": {
             "description": "Postgresql restarted\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql restarted (instance {{ $labels.instance }})"
+            "summary": "Postgresql restarted{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "time() - pg_postmaster_start_time_seconds < 60",
           "for": "1m",
@@ -39,7 +199,7 @@
           "alert": "PostgresqlExporterError",
           "annotations": {
             "description": "Postgresql exporter is showing errors. A query may be buggy in query.yaml\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql exporter error (instance {{ $labels.instance }})"
+            "summary": "Postgresql exporter error{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "pg_exporter_last_scrape_error > 0",
           "for": "1m",
@@ -52,10 +212,26 @@
           }
         },
         {
+          "alert": "PostgresqlCommitRateLow",
+          "annotations": {
+            "description": "Postgresql seems to be processing very few transactions\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql commit rate low{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "increase(pg_stat_database_xact_commit{datname!~\"template.*|postgres\",datid!=\"0\"}[5m]) < 5",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
           "alert": "PostgresqlTableNotAutoVacuumed",
           "annotations": {
             "description": "Table {{ $labels.relname }} has not been auto vacuumed for 10 days\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql table not auto vacuumed (instance {{ $labels.instance }})"
+            "summary": "Postgresql table not auto vacuumed{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "(pg_stat_user_tables_last_autovacuum > 0) and (time() - pg_stat_user_tables_last_autovacuum) > 60 * 60 * 24 * 10",
           "for": "1m",
@@ -71,42 +247,10 @@
           "alert": "PostgresqlTableNotAutoAnalyzed",
           "annotations": {
             "description": "Table {{ $labels.relname }} has not been auto analyzed for 10 days\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql table not auto analyzed (instance {{ $labels.instance }})"
+            "summary": "Postgresql table not auto analyzed{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "(pg_stat_user_tables_last_autoanalyze > 0) and (time() - pg_stat_user_tables_last_autoanalyze) > 60 * 60 * 24 * 10",
+          "expr": "(pg_stat_user_tables_last_autoanalyze > 0) and (time() - pg_stat_user_tables_last_autoanalyze) > 24 * 60 * 60 * 10",
           "for": "1m",
-          "labels": {
-            "routing": "self",
-            "service": "payment-api",
-            "severity": "warning",
-            "team": "payments",
-            "tier": "critical"
-          }
-        },
-        {
-          "alert": "PostgresqlTooManyConnections",
-          "annotations": {
-            "description": "PostgreSQL instance has too many connections (> 80%).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql too many connections (instance {{ $labels.instance }})"
-          },
-          "expr": "sum by (instance, job, server) (pg_stat_activity_count) > min by (instance, job, server) (pg_settings_max_connections * 0.8)",
-          "for": "2m",
-          "labels": {
-            "routing": "self",
-            "service": "payment-api",
-            "severity": "warning",
-            "team": "payments",
-            "tier": "critical"
-          }
-        },
-        {
-          "alert": "PostgresqlNotEnoughConnections",
-          "annotations": {
-            "description": "PostgreSQL instance should have more connections (> 5)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql not enough connections (instance {{ $labels.instance }})"
-          },
-          "expr": "sum by (instance, job, server) (pg_stat_activity_count) < 5",
-          "for": "2m",
           "labels": {
             "routing": "self",
             "service": "payment-api",
@@ -118,10 +262,10 @@
         {
           "alert": "PostgresqlDeadLocks",
           "annotations": {
-            "description": "PostgreSQL has dead-locks\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql dead locks (instance {{ $labels.instance }})"
+            "description": "PostgreSQL has dead-locks ({{ $value }} in the last minute)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql dead locks{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "increase(pg_stat_database_deadlocks{datname!~\"template.*|postgres\"}[1m]) > 5",
+          "expr": "increase(pg_stat_database_deadlocks{datname!~\"template.*|postgres\",datid!=\"0\"}[1m]) > 5",
           "for": "1m",
           "labels": {
             "routing": "self",
@@ -134,10 +278,10 @@
         {
           "alert": "PostgresqlHighRollbackRate",
           "annotations": {
-            "description": "Ratio of transactions being aborted compared to committed is > 2 %\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql high rollback rate (instance [instance unavailable])"
+            "description": "Ratio of transactions being aborted compared to committed is > 10 %\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql high rollback rate{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "sum by (namespace,datname) ((rate(pg_stat_database_xact_rollback{datname!~\"template.*|postgres\",datid!=\"0\"}[3m])) / ((rate(pg_stat_database_xact_rollback{datname!~\"template.*|postgres\",datid!=\"0\"}[3m])) + (rate(pg_stat_database_xact_commit{datname!~\"template.*|postgres\",datid!=\"0\"}[3m])))) > 0.02",
+          "expr": "sum by (namespace,datname,instance) (rate(pg_stat_database_xact_rollback{datname!~\"template.*|postgres\",datid!=\"0\"}[3m])) / (sum by (namespace,datname,instance) (rate(pg_stat_database_xact_rollback{datname!~\"template.*|postgres\",datid!=\"0\"}[3m])) + sum by (namespace,datname,instance) (rate(pg_stat_database_xact_commit{datname!~\"template.*|postgres\",datid!=\"0\"}[3m]))) > 0.10 and (sum by (namespace,datname,instance) (rate(pg_stat_database_xact_rollback{datname!~\"template.*|postgres\",datid!=\"0\"}[3m])) + sum by (namespace,datname,instance) (rate(pg_stat_database_xact_commit{datname!~\"template.*|postgres\",datid!=\"0\"}[3m]))) > 0",
           "for": "1m",
           "labels": {
             "routing": "self",
@@ -148,26 +292,10 @@
           }
         },
         {
-          "alert": "PostgresqlCommitRateLow",
-          "annotations": {
-            "description": "Postgresql seems to be processing very few transactions\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql commit rate low (instance {{ $labels.instance }})"
-          },
-          "expr": "rate(pg_stat_database_xact_commit[1m]) < 10",
-          "for": "2m",
-          "labels": {
-            "routing": "self",
-            "service": "payment-api",
-            "severity": "critical",
-            "team": "payments",
-            "tier": "critical"
-          }
-        },
-        {
           "alert": "PostgresqlLowXidConsumption",
           "annotations": {
             "description": "Postgresql seems to be consuming transaction IDs very slowly\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql low XID consumption (instance {{ $labels.instance }})"
+            "summary": "Postgresql low XID consumption{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "rate(pg_txid_current[1m]) < 5",
           "for": "2m",
@@ -180,45 +308,13 @@
           }
         },
         {
-          "alert": "PostgresqlHighRateStatementTimeout",
-          "annotations": {
-            "description": "Postgres transactions are showing high rate of statement timeouts\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql high rate statement timeout (instance {{ $labels.instance }})"
-          },
-          "expr": "rate(postgresql_errors_total{type=\"statement_timeout\"}[1m]) > 3",
-          "for": "1m",
-          "labels": {
-            "routing": "self",
-            "service": "payment-api",
-            "severity": "critical",
-            "team": "payments",
-            "tier": "critical"
-          }
-        },
-        {
-          "alert": "PostgresqlHighRateDeadlock",
-          "annotations": {
-            "description": "Postgres detected deadlocks\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql high rate deadlock (instance {{ $labels.instance }})"
-          },
-          "expr": "increase(postgresql_errors_total{type=\"deadlock_detected\"}[1m]) > 1",
-          "for": "1m",
-          "labels": {
-            "routing": "self",
-            "service": "payment-api",
-            "severity": "critical",
-            "team": "payments",
-            "tier": "critical"
-          }
-        },
-        {
           "alert": "PostgresqlUnusedReplicationSlot",
           "annotations": {
             "description": "Unused Replication Slots\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql unused replication slot (instance {{ $labels.instance }})"
+            "summary": "Postgresql unused replication slot{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "pg_replication_slots_active == 0",
-          "for": "1m",
+          "expr": "(pg_replication_slots_active == 0) and on (instance, job) (pg_replication_is_replica == 0)",
+          "for": "10m",
           "labels": {
             "routing": "self",
             "service": "payment-api",
@@ -231,14 +327,94 @@
           "alert": "PostgresqlTooManyDeadTuples",
           "annotations": {
             "description": "PostgreSQL dead tuples is too large\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Postgresql too many dead tuples (instance {{ $labels.instance }})"
+            "summary": "Postgresql too many dead tuples{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "((pg_stat_user_tables_n_dead_tup > 10000) / (pg_stat_user_tables_n_live_tup + pg_stat_user_tables_n_dead_tup)) >= 0.1",
+          "expr": "((pg_stat_user_tables_n_dead_tup > 10000) / (pg_stat_user_tables_n_live_tup + pg_stat_user_tables_n_dead_tup)) >= 0.1 and (pg_stat_user_tables_n_live_tup + pg_stat_user_tables_n_dead_tup) > 0",
           "for": "2m",
           "labels": {
             "routing": "self",
             "service": "payment-api",
             "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlInvalidIndex",
+          "annotations": {
+            "description": "The table {{ $labels.relname }} has an invalid index: {{ $labels.indexrelname }}. You should execute `DROP INDEX {{ $labels.indexrelname }};`\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql invalid index{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "pg_general_index_info_pg_relation_size{indexrelname=~\".*ccnew.*\"}",
+          "for": "6h",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlReplicationLag",
+          "annotations": {
+            "description": "The PostgreSQL replication lag is high (> 5s)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql replication lag{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "pg_replication_lag_seconds > 5",
+          "for": "30s",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlTooManyCheckpointsRequested",
+          "annotations": {
+            "description": "More than half of the checkpoints on {{ $labels.instance }} are unscheduled (requested) rather than timed, which usually means checkpoint_timeout or max_wal_size needs tuning.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql too many checkpoints requested{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "(rate(pg_stat_bgwriter_checkpoints_timed_total[5m]) / (rate(pg_stat_bgwriter_checkpoints_timed_total[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total[5m])) < 0.5 and (rate(pg_stat_bgwriter_checkpoints_timed_total[5m]) + rate(pg_stat_bgwriter_checkpoints_req_total[5m])) > 0) or (rate(pg_stat_checkpointer_num_timed_total[5m]) / (rate(pg_stat_checkpointer_num_timed_total[5m]) + rate(pg_stat_checkpointer_num_requested_total[5m])) < 0.5 and (rate(pg_stat_checkpointer_num_timed_total[5m]) + rate(pg_stat_checkpointer_num_requested_total[5m])) > 0)",
+          "for": "5m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlSslCompressionActive",
+          "annotations": {
+            "description": "Database allows connections with SSL compression enabled. This may add significant jitter in replication delay. Replicas should turn off SSL compression via `sslcompression=0` in `recovery.conf`.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql SSL compression active{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "sum by (instance) (pg_stat_ssl_compression) > 0",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "PostgresqlConfigurationChanged",
+          "annotations": {
+            "description": "Postgres Database configuration change has occurred\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Postgresql configuration changed{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "{__name__=~\"pg_settings_.*\",__name__!=\"pg_settings_transaction_read_only\"} != ON(__name__, instance) {__name__=~\"pg_settings_.*\",__name__!=\"pg_settings_transaction_read_only\"} OFFSET 5m",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "info",
             "team": "payments",
             "tier": "critical"
           }
@@ -252,9 +428,25 @@
           "alert": "RedisDown",
           "annotations": {
             "description": "Redis instance is down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis down (instance {{ $labels.instance }})"
+            "summary": "Redis down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "redis_up == 0",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "RedisFlapping",
+          "annotations": {
+            "description": "Redis on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "changes(redis_up[10m]) >= 4",
           "for": "1m",
           "labels": {
             "routing": "self",
@@ -268,7 +460,7 @@
           "alert": "RedisMissingMaster",
           "annotations": {
             "description": "Redis cluster has no node marked as master.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis missing master (instance [instance unavailable])"
+            "summary": "Redis missing master{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "(count(redis_instance_info{role=\"master\"}) or vector(0)) < 1",
           "for": "1m",
@@ -284,7 +476,7 @@
           "alert": "RedisTooManyMasters",
           "annotations": {
             "description": "Redis cluster has too many nodes marked as master.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis too many masters (instance [instance unavailable])"
+            "summary": "Redis too many masters{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "count(redis_instance_info{role=\"master\"}) > 1",
           "for": "1m",
@@ -300,7 +492,7 @@
           "alert": "RedisDisconnectedSlaves",
           "annotations": {
             "description": "Redis not replicating for all slaves. Consider reviewing the redis replication status.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis disconnected slaves (instance [instance unavailable])"
+            "summary": "Redis disconnected slaves{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "count without (instance, job) (redis_connected_slaves) - sum without (instance, job) (redis_connected_slaves) - 1 > 0",
           "for": "1m",
@@ -316,7 +508,7 @@
           "alert": "RedisReplicationBroken",
           "annotations": {
             "description": "Redis instance lost a slave\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis replication broken (instance {{ $labels.instance }})"
+            "summary": "Redis replication broken{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "delta(redis_connected_slaves[1m]) < 0",
           "for": "1m",
@@ -329,12 +521,28 @@
           }
         },
         {
-          "alert": "RedisClusterFlapping",
+          "alert": "RedisClusterStateNotOk",
           "annotations": {
-            "description": "Changes have been detected in Redis replica connection. This can occur when replica nodes lose connection to the master and reconnect (a.k.a flapping).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis cluster flapping (instance {{ $labels.instance }})"
+            "description": "The Redis Cluster reports a non-ok state, meaning it is unable to serve queries, typically because hash slots are unassigned or too many nodes are down.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster state not ok{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "changes(redis_connected_slaves[1m]) > 1",
+          "expr": "redis_cluster_state == 0",
+          "for": "5m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "RedisMasterLinkDown",
+          "annotations": {
+            "description": "Redis replica {{ $labels.instance }} has lost its connection to master {{ $labels.master_host }}:{{ $labels.master_port }} and is no longer receiving updates.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis master link down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "redis_master_link_up == 0",
           "for": "2m",
           "labels": {
             "routing": "self",
@@ -345,17 +553,17 @@
           }
         },
         {
-          "alert": "RedisMissingBackup",
+          "alert": "RedisClusterSlotFail",
           "annotations": {
-            "description": "Redis has not been backuped for 24 hours\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis missing backup (instance {{ $labels.instance }})"
+            "description": "Some hash slots of the Redis Cluster are marked as FAIL, meaning part of the keyspace is unreachable and requires manual intervention or a failover.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster slot fail{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "time() - redis_rdb_last_save_timestamp_seconds > 60 * 60 * 24",
-          "for": "1m",
+          "expr": "redis_cluster_slots_fail > 0",
+          "for": "5m",
           "labels": {
             "routing": "self",
             "service": "payment-api",
-            "severity": "critical",
+            "severity": "warning",
             "team": "payments",
             "tier": "critical"
           }
@@ -364,9 +572,9 @@
           "alert": "RedisOutOfSystemMemory",
           "annotations": {
             "description": "Redis is running out of system memory (> 90%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis out of system memory (instance {{ $labels.instance }})"
+            "summary": "Redis out of system memory{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "redis_memory_used_bytes / redis_total_system_memory_bytes * 100 > 90",
+          "expr": "redis_memory_used_bytes / redis_total_system_memory_bytes * 100 > 90 and redis_total_system_memory_bytes > 0",
           "for": "2m",
           "labels": {
             "routing": "self",
@@ -380,7 +588,7 @@
           "alert": "RedisOutOfConfiguredMaxmemory",
           "annotations": {
             "description": "Redis is running out of configured maxmemory (> 90%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis out of configured maxmemory (instance {{ $labels.instance }})"
+            "summary": "Redis out of configured maxmemory{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90 and on(instance) redis_memory_max_bytes > 0",
           "for": "2m",
@@ -393,12 +601,44 @@
           }
         },
         {
+          "alert": "RedisEvictedKeys",
+          "annotations": {
+            "description": "Redis is evicting keys because maxmemory has been reached. Check whether maxmemory is sized appropriately, review the eviction policy, or investigate unexpected key growth or missing TTLs.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis evicted keys{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "increase(redis_evicted_keys_total[5m]) > 0",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "RedisClusterFlapping",
+          "annotations": {
+            "description": "Changes have been detected in Redis replica connection. This can occur when replica nodes lose connection to the master and reconnect (a.k.a flapping).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "changes(redis_connected_slaves[1m]) > 1",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "critical",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
           "alert": "RedisTooManyConnections",
           "annotations": {
             "description": "Redis is running out of connections (> 90% used)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis too many connections (instance {{ $labels.instance }})"
+            "summary": "Redis too many connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "redis_connected_clients / redis_config_maxclients * 100 > 90",
+          "expr": "redis_connected_clients / redis_config_maxclients * 100 > 90 and redis_config_maxclients > 0",
           "for": "2m",
           "labels": {
             "routing": "self",
@@ -412,7 +652,7 @@
           "alert": "RedisNotEnoughConnections",
           "annotations": {
             "description": "Redis instance should have more connections (> 5)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis not enough connections (instance {{ $labels.instance }})"
+            "summary": "Redis not enough connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "redis_connected_clients < 5",
           "for": "2m",
@@ -428,9 +668,41 @@
           "alert": "RedisRejectedConnections",
           "annotations": {
             "description": "Some connections to Redis has been rejected\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis rejected connections (instance {{ $labels.instance }})"
+            "summary": "Redis rejected connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "increase(redis_rejected_connections_total[1m]) > 0",
+          "expr": "increase(redis_rejected_connections_total[1m]) > 5",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "RedisClusterSlotPfail",
+          "annotations": {
+            "description": "Some hash slots of the Redis Cluster are tentatively marked as PFAIL (possibly failing), an early warning sign of node problems before they escalate to a hard FAIL state.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster slot pfail{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "redis_cluster_slots_pfail > 0",
+          "for": "5m",
+          "labels": {
+            "routing": "self",
+            "service": "payment-api",
+            "severity": "warning",
+            "team": "payments",
+            "tier": "critical"
+          }
+        },
+        {
+          "alert": "RedisMissingBackup",
+          "annotations": {
+            "description": "Redis has not been backed up for 48 hours\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis missing backup{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "time() - redis_rdb_last_save_timestamp_seconds > 60 * 60 * 48",
           "for": "1m",
           "labels": {
             "routing": "self",

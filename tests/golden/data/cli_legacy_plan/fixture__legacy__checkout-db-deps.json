@@ -2,8 +2,8 @@
   "json": {
     "checks": {
       "alert_generation": {
-        "alert_count": 16,
-        "message": "16 alerts will be generated",
+        "alert_count": 27,
+        "message": "27 alerts will be generated",
         "status": "pass"
       },
       "dashboard_generation": {
@@ -27,15 +27,15 @@
       "resources": {
         "alerts": [
           {
-            "count": 6,
+            "count": 8,
             "severity": "critical"
           },
           {
-            "count": 1,
+            "count": 2,
             "severity": "info"
           },
           {
-            "count": 9,
+            "count": 17,
             "severity": "warning"
           }
         ],
@@ -96,15 +96,15 @@
     "resources": {
       "alerts": [
         {
-          "count": 6,
+          "count": 8,
           "severity": "critical"
         },
         {
-          "count": 1,
+          "count": 2,
           "severity": "info"
         },
         {
-          "count": 9,
+          "count": 17,
           "severity": "warning"
         }
       ],

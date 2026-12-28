@@ -51,10 +51,10 @@ nthlayer generate-alerts payment-api.yaml
 
 ```
 📊 Loading alerts for dependencies: postgres, redis
-   ✓ postgres: 15 alerts
-   ✓ redis: 12 alerts
+   ✓ postgres: 26 alerts
+   ✓ redis: 18 alerts
 
-✅ Generated 27 total alerts
+✅ Generated 44 total alerts
    Written to: generated/alerts/payment-api.yaml
 ```
 
@@ -62,74 +62,71 @@ nthlayer generate-alerts payment-api.yaml
 
 ## Supported Technologies (46)
 
-### Databases (14)
-- **postgres** - 15 alerts (down, replication, vacuum, connections, etc.)
-- **mysql** - 14 alerts (down, replication, slow queries, connections, etc.)
-- **redis** - 12 alerts (down, memory, replication, evictions, etc.)
-- **mongodb** - 7 alerts (down, replication, cursors, etc.)
-- **elasticsearch** - 19 alerts (cluster health, shards, JVM, etc.)
-- **cassandra** - 18 alerts (down, compaction, read/write latency, etc.)
-- **couchdb** - 18 alerts
-- **clickhouse** - 20 alerts
-- **sqlserver** - 2 alerts
-- **etcd** - 13 alerts
-- **consul** - 3 alerts
-- **minio** - 3 alerts
-- **zookeeper** - (available)
+### Databases (10)
+- **postgres** - down, replication, vacuum, connections, etc.
+- **mysql** - down, replication, slow queries, connections, etc.
+- **redis** - down, memory, replication, evictions, etc.
+- **memcached** - down, memory, connections, hit rate, etc.
+- **mongodb** - down, replication, cursors, etc.
+- **elasticsearch** - cluster health, shards, JVM, etc.
+- **cassandra** - down, compaction, read/write latency, etc.
+- **couchdb**
+- **clickhouse**
+- **sqlserver** (also **sql-server**)
 
-### Message Brokers (5)
-- **kafka** - 2 alerts (consumer lag, offline partitions)
-- **rabbitmq** - 10 alerts (down, memory, disk, connections, etc.)
-- **nats** - 19 alerts
-- **pulsar** - 10 alerts
+### Message Brokers (4)
+- **kafka** - consumer lag, offline partitions
+- **rabbitmq** - down, memory, disk, connections, etc.
+- **nats**
+- **pulsar**
 
 ### Proxies/Load Balancers (5)
-- **nginx** - 3 alerts (down, high connections, etc.)
-- **haproxy** - 16 alerts (down, backend errors, response time, etc.)
-- **traefik** - 3 alerts
-- **apache** - 3 alerts
-- **caddy** - 3 alerts
+- **nginx** - down, high connections, etc.
+- **haproxy** - down, backend errors, response time, etc.
+- **traefik**
+- **apache**
+- **caddy**
 
 ### Orchestrators (4)
-- **kubernetes** - 36 alerts (pod/node health, resources, etc.)
-- **nomad** - 4 alerts
-- **istio** - 10 alerts
-- **linkerd** - 1 alert
+- **kubernetes** - pod/node health, resources, etc.
+- **nomad**
+- **istio**
+- **linkerd**
 
 ### Storage (3)
-- **minio** - 3 alerts (disk usage, availability, etc.)
-- **ceph** - 13 alerts (cluster health, OSDs, etc.)
-- **zfs** - 1 alert
+- **minio** - disk usage, availability, etc.
+- **ceph** - cluster health, OSDs, etc.
+- **zfs**
 
 ### Infrastructure (5)
-- **consul** - 3 alerts (leader election, raft, etc.)
-- **etcd** - 13 alerts (leader election, disk, etc.)
-- **vault** - 4 alerts (sealed, HA, etc.)
-- **coredns** - 1 alert
-- **zookeeper** - (available)
+- **consul** - leader election, raft, etc.
+- **etcd** - leader election, disk, etc.
+- **vault** - sealed, HA, etc.
+- **coredns**
+- **zookeeper** - down, too many leaders or none, etc.
 
 ### Observability (5)
-- **prometheus** - 28 alerts (self-monitoring, TSDB, targets, etc.)
-- **loki** - 4 alerts
-- **thanos** - 2 alerts
-- **cortex** - 6 alerts
-- **promtail** - 2 alerts
+- **prometheus** - self-monitoring, TSDB, targets, etc.
+- **loki**
+- **thanos**
+- **cortex**
+- **promtail**
 
 ### CI/CD (3)
-- **jenkins** - 8 alerts (executors, jobs, disk, etc.)
-- **argocd** - 2 alerts
-- **fluxcd** - 4 alerts
+- **jenkins** - executors, jobs, disk, etc.
+- **argocd**
+- **fluxcd**
 
 ### Runtimes (3)
-- **jvm** - 1 alert (memory, GC, etc.)
-- **php-fpm** - 1 alert
-- **sidekiq** - 2 alerts
+- **jvm** - memory, GC, etc.
+- **php-fpm**
+- **sidekiq**
 
 ### Systems/Security (4)
-- **host** - 35 alerts (CPU, memory, disk, network, etc.)
-- **docker** - 9 alerts (containers, images, etc.)
-- **windows** - 5 alerts
-- **blackbox** - 9 alerts (endpoint monitoring)
+- **host** - CPU, memory, disk, network, etc.
+- **docker** - containers, images, etc.
+- **windows**
+- **blackbox** - endpoint monitoring
 
 ---
 
@@ -143,7 +140,7 @@ tier: critical
 ```
 **Gets:** All alerts (comprehensive monitoring)
 
-Example: 15 postgres alerts (down, replication, vacuum, slow queries, etc.)
+Example, for postgres: down, replication, vacuum, slow queries, etc.
 
 ### Standard Tier
 ```yaml
@@ -151,7 +148,7 @@ tier: standard
 ```
 **Gets:** Critical + Warning alerts (balanced)
 
-Example: 10 postgres alerts (down, replication, critical issues only)
+Example, for postgres: all but `PostgresqlConfigurationChanged`, which is `info`
 
 ### Low Tier
 ```yaml
@@ -159,7 +156,7 @@ tier: low
 ```
 **Gets:** Only critical alerts (minimal noise)
 
-Example: 5 postgres alerts (down, critical replication issues only)
+Example, for postgres: down, restarted, out of connections, too many locks, etc.
 
 ---
 
@@ -416,9 +413,8 @@ tier: standard  # or low
 Alert templates sourced from **awesome-prometheus-alerts**:
 - Repository: https://github.com/samber/awesome-prometheus-alerts
 - License: CC BY 4.0
-- 580+ production-tested rules from thousands of engineers
 
-NthLayer customizes these templates with your service context but preserves the original alert logic.
+NthLayer customizes these templates with your service context and corrects the few that cannot work as written; see [ATTRIBUTION.md](../ATTRIBUTION.md).
 
 ---
 
@@ -449,7 +445,7 @@ NthLayer customizes these templates with your service context but preserves the 
 
 ### Q: What if a technology isn't supported?
 
-**A:** Open an issue! We're adding more technologies regularly. Currently 46 supported, 63 available in awesome-prometheus-alerts.
+**A:** Open an issue! We're adding more technologies regularly. awesome-prometheus-alerts covers many that NthLayer does not ship yet.
 
 ---
 

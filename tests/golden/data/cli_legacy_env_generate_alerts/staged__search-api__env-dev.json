@@ -10,7 +10,7 @@
               "alert": "ElasticsearchClusterRed",
               "annotations": {
                 "description": "Elastic Cluster Red status\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Elasticsearch Cluster Red (instance {{ $labels.instance }})"
+                "summary": "Elasticsearch Cluster Red{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "elasticsearch_cluster_health_status{color=\"red\"} == 1",
               "for": "1m",
@@ -26,9 +26,41 @@
               "alert": "ElasticsearchDiskOutOfSpace",
               "annotations": {
                 "description": "The disk usage is over 90%\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Elasticsearch disk out of space (instance {{ $labels.instance }})"
+                "summary": "Elasticsearch disk out of space{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
-              "expr": "elasticsearch_filesystem_data_available_bytes / elasticsearch_filesystem_data_size_bytes * 100 < 10",
+              "expr": "elasticsearch_filesystem_data_available_bytes / elasticsearch_filesystem_data_size_bytes * 100 < 10 and elasticsearch_filesystem_data_size_bytes > 0",
+              "for": "1m",
+              "labels": {
+                "routing": "self",
+                "service": "search-api",
+                "severity": "critical",
+                "team": "search",
+                "tier": "low"
+              }
+            },
+            {
+              "alert": "ElasticsearchDown",
+              "annotations": {
+                "description": "Elasticsearch is unreachable from the exporter on {{ $labels.instance }}\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+                "summary": "Elasticsearch down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+              },
+              "expr": "elasticsearch_scrape_success{collector=\"cluster-health\"} == 0",
+              "for": "1m",
+              "labels": {
+                "routing": "self",
+                "service": "search-api",
+                "severity": "critical",
+                "team": "search",
+                "tier": "low"
+              }
+            },
+            {
+              "alert": "ElasticsearchFlapping",
+              "annotations": {
+                "description": "Elasticsearch on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+                "summary": "Elasticsearch flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+              },
+              "expr": "changes(elasticsearch_scrape_success{collector=\"cluster-health\"}[10m]) >= 4",
               "for": "1m",
               "labels": {
                 "routing": "self",
@@ -42,7 +74,7 @@
               "alert": "ElasticsearchHealthyDataNodes",
               "annotations": {
                 "description": "Missing data node in Elasticsearch cluster\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Elasticsearch Healthy Data Nodes (instance {{ $labels.instance }})"
+                "summary": "Elasticsearch Healthy Data Nodes{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "elasticsearch_cluster_health_number_of_data_nodes < 3",
               "for": "1m",
@@ -58,7 +90,7 @@
               "alert": "ElasticsearchHealthyNodes",
               "annotations": {
                 "description": "Missing node in Elasticsearch cluster\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Elasticsearch Healthy Nodes (instance {{ $labels.instance }})"
+                "summary": "Elasticsearch Healthy Nodes{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "elasticsearch_cluster_health_number_of_nodes < 3",
               "for": "1m",
@@ -74,9 +106,9 @@
               "alert": "ElasticsearchHeapUsageTooHigh",
               "annotations": {
                 "description": "The heap usage is over 90%\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Elasticsearch Heap Usage Too High (instance {{ $labels.instance }})"
+                "summary": "Elasticsearch Heap Usage Too High{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
-              "expr": "(elasticsearch_jvm_memory_used_bytes{area=\"heap\"} / elasticsearch_jvm_memory_max_bytes{area=\"heap\"}) * 100 > 90",
+              "expr": "(elasticsearch_jvm_memory_used_bytes{area=\"heap\"} / elasticsearch_jvm_memory_max_bytes{area=\"heap\"}) * 100 > 90 and elasticsearch_jvm_memory_max_bytes{area=\"heap\"} > 0",
               "for": "2m",
               "labels": {
                 "routing": "self",
@@ -90,10 +122,10 @@
               "alert": "ElasticsearchUnassignedShards",
               "annotations": {
                 "description": "Elasticsearch has unassigned shards\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Elasticsearch unassigned shards (instance {{ $labels.instance }})"
+                "summary": "Elasticsearch unassigned shards{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "elasticsearch_cluster_health_unassigned_shards > 0",
-              "for": "1m",
+              "for": "2m",
               "labels": {
                 "routing": "self",
                 "service": "search-api",
@@ -111,7 +143,7 @@
               "alert": "RedisClusterFlapping",
               "annotations": {
                 "description": "Changes have been detected in Redis replica connection. This can occur when replica nodes lose connection to the master and reconnect (a.k.a flapping).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis cluster flapping (instance {{ $labels.instance }})"
+                "summary": "Redis cluster flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "changes(redis_connected_slaves[1m]) > 1",
               "for": "2m",
@@ -124,10 +156,26 @@
               }
             },
             {
+              "alert": "RedisClusterStateNotOk",
+              "annotations": {
+                "description": "The Redis Cluster reports a non-ok state, meaning it is unable to serve queries, typically because hash slots are unassigned or too many nodes are down.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+                "summary": "Redis cluster state not ok{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+              },
+              "expr": "redis_cluster_state == 0",
+              "for": "5m",
+              "labels": {
+                "routing": "self",
+                "service": "search-api",
+                "severity": "critical",
+                "team": "search",
+                "tier": "low"
+              }
+            },
+            {
               "alert": "RedisDisconnectedSlaves",
               "annotations": {
                 "description": "Redis not replicating for all slaves. Consider reviewing the redis replication status.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis disconnected slaves (instance [instance unavailable])"
+                "summary": "Redis disconnected slaves{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "count without (instance, job) (redis_connected_slaves) - sum without (instance, job) (redis_connected_slaves) - 1 > 0",
               "for": "1m",
@@ -143,7 +191,7 @@
               "alert": "RedisDown",
               "annotations": {
                 "description": "Redis instance is down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis down (instance {{ $labels.instance }})"
+                "summary": "Redis down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "redis_up == 0",
               "for": "1m",
@@ -156,12 +204,44 @@
               }
             },
             {
+              "alert": "RedisFlapping",
+              "annotations": {
+                "description": "Redis on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+                "summary": "Redis flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+              },
+              "expr": "changes(redis_up[10m]) >= 4",
+              "for": "1m",
+              "labels": {
+                "routing": "self",
+                "service": "search-api",
+                "severity": "critical",
+                "team": "search",
+                "tier": "low"
+              }
+            },
+            {
+              "alert": "RedisMasterLinkDown",
+              "annotations": {
+                "description": "Redis replica {{ $labels.instance }} has lost its connection to master {{ $labels.master_host }}:{{ $labels.master_port }} and is no longer receiving updates.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+                "summary": "Redis master link down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+              },
+              "expr": "redis_master_link_up == 0",
+              "for": "2m",
+              "labels": {
+                "routing": "self",
+                "service": "search-api",
+                "severity": "critical",
+                "team": "search",
+                "tier": "low"
+              }
+            },
+            {
               "alert": "RedisMissingBackup",
               "annotations": {
-                "description": "Redis has not been backuped for 24 hours\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis missing backup (instance {{ $labels.instance }})"
+                "description": "Redis has not been backed up for 48 hours\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+                "summary": "Redis missing backup{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
-              "expr": "time() - redis_rdb_last_save_timestamp_seconds > 60 * 60 * 24",
+              "expr": "time() - redis_rdb_last_save_timestamp_seconds > 60 * 60 * 48",
               "for": "1m",
               "labels": {
                 "routing": "self",
@@ -175,25 +255,9 @@
               "alert": "RedisMissingMaster",
               "annotations": {
                 "description": "Redis cluster has no node marked as master.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis missing master (instance [instance unavailable])"
+                "summary": "Redis missing master{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "(count(redis_instance_info{role=\"master\"}) or vector(0)) < 1",
-              "for": "1m",
-              "labels": {
-                "routing": "self",
-                "service": "search-api",
-                "severity": "critical",
-                "team": "search",
-                "tier": "low"
-              }
-            },
-            {
-              "alert": "RedisRejectedConnections",
-              "annotations": {
-                "description": "Some connections to Redis has been rejected\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis rejected connections (instance {{ $labels.instance }})"
-              },
-              "expr": "increase(redis_rejected_connections_total[1m]) > 0",
               "for": "1m",
               "labels": {
                 "routing": "self",
@@ -207,7 +271,7 @@
               "alert": "RedisReplicationBroken",
               "annotations": {
                 "description": "Redis instance lost a slave\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis replication broken (instance {{ $labels.instance }})"
+                "summary": "Redis replication broken{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "delta(redis_connected_slaves[1m]) < 0",
               "for": "1m",
@@ -223,7 +287,7 @@
               "alert": "RedisTooManyMasters",
               "annotations": {
                 "description": "Redis cluster has too many nodes marked as master.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-                "summary": "Redis too many masters (instance [instance unavailable])"
+                "summary": "Redis too many masters{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "count(redis_instance_info{role=\"master\"}) > 1",
               "for": "1m",
@@ -300,11 +364,11 @@
     "  • Low tier: Only critical alerts",
     "",
     "📊 Loading alerts for dependencies: elasticsearch, redis",
-    "  ✓ elasticsearch: 6 alerts (5 fixed)",
-    "  ✓ redis: 8 alerts (7 fixed)",
+    "  ✓ elasticsearch: 8 alerts (3 fixed)",
+    "  ✓ redis: 10 alerts (5 fixed)",
     "",
-    "✅ Generated 16 total alerts",
-    "  Breakdown: elasticsearch=6, redis=8, SLO not-evaluable=2",
+    "✅ Generated 20 total alerts",
+    "  Breakdown: elasticsearch=8, redis=10, SLO not-evaluable=2",
     "  Written to: <tmp>/out/alerts.yaml",
     "",
     "Next steps:",

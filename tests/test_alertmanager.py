@@ -17,7 +17,8 @@ from nthlayer_generate.alertmanager import (
 from nthlayer_generate.alerts.validator import SHORT_LIVED_ALERTS
 
 # An empty list would leave the tests below with nothing to run.
-assert SHORT_LIVED_ALERTS
+SHORT_LIVED = sorted(SHORT_LIVED_ALERTS)
+assert SHORT_LIVED
 
 
 class TestPagerDutyReceiver:
@@ -242,7 +243,7 @@ def _matches(matcher: str, labels: dict[str, str]) -> bool:
     return re.fullmatch(value, label) is not None if regex else label == value
 
 
-@pytest.mark.parametrize("alert", sorted(SHORT_LIVED_ALERTS))
+@pytest.mark.parametrize("alert", SHORT_LIVED)
 @pytest.mark.parametrize("tier", ["critical", "high", "standard", "low"])
 @pytest.mark.parametrize("routing", ["self", "sre"])
 def test_a_short_lived_alert_is_sent_before_it_is_over(alert: str, tier: str, routing: str) -> None:

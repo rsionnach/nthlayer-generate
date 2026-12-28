@@ -7,11 +7,13 @@ and routing rules based on service definitions.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from nthlayer_generate.alerts.validator import SHORT_LIVED_ALERTS
 
 
 @dataclass
@@ -199,6 +201,7 @@ def generate_alertmanager_config(
             matchers=['routing="sre"'],
             group_by=["alertname", "service"],
         )
+        sre_route.routes.append(_short_lived_route(sre_route))
         routes.append(sre_route)
 
     # Create default route to team
@@ -209,6 +212,7 @@ def generate_alertmanager_config(
         group_wait=_tier_to_group_wait(tier),
         repeat_interval=_tier_to_repeat_interval(tier),
     )
+    default_route.routes.append(_short_lived_route(default_route))
     routes.append(default_route)
 
     # Create root route
@@ -232,6 +236,25 @@ def generate_alertmanager_config(
         route=root_route,
         receivers=receivers,
         inhibit_rules=inhibit_rules,
+    )
+
+
+def _short_lived_route(parent: Route) -> Route:
+    """The child of ``parent`` for the alerts that last a minute at most.
+
+    Alertmanager never sends an alert that is over when its group's first wait
+    ends, so these cannot wait as long as the others of a low-tier service do.
+    """
+    names = "|".join(sorted(SHORT_LIVED_ALERTS))
+    # "[(]" and not "\\(": a backslash is an escape inside the matcher's quotes too.
+    pattern = names.replace("(", "[(]").replace(")", "[)]")
+    return replace(
+        parent,
+        matchers=[f'alertname=~"{pattern}"'],
+        group_wait="10s",
+        # A copy, or the YAML gets an anchor and an alias for the shared list.
+        group_by=list(parent.group_by),
+        routes=[],
     )
 
 

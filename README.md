@@ -154,8 +154,9 @@ Two settings can still hide these alerts, because they last a minute at most:
   `CassandraHintsCount` and `CassandraStorageExceptions(criteo)` count several
   changes in that minute, so they need 10 and 20 seconds.
 - **Alertmanager's `group_wait`**: an alert that is over before the wait ends is
-  never sent. The `alertmanager.yaml` that `nthlayer apply` writes for a low-tier
-  service waits `5m`.
+  never sent. The `alertmanager.yaml` that `nthlayer apply` writes sends these
+  after `10s`, whatever the service's tier (opensrm-um1ie). If you wrote your own
+  configuration, give them a short wait there too.
 
 ## ⚠️ Upgrading: the alert templates follow upstream again
 

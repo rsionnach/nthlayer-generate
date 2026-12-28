@@ -316,6 +316,9 @@ def write_prometheus_yaml(alerts: List[AlertRule], output_file: Path, service_na
         f.write("#\n")
         f.write(f"# Customized for service: {service_name}\n")
         f.write("# Customizations: service labels, runbook URLs, tier filtering\n")
+        f.write(
+            "# Corrections to the templates: https://github.com/rsionnach/nthlayer-generate/blob/main/ATTRIBUTION.md\n"
+        )
         f.write("#\n\n")
 
         yaml.dump(output, f, default_flow_style=False, sort_keys=False, width=120)

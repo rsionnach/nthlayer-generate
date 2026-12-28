@@ -109,7 +109,7 @@
                 "summary": "Postgresql restarted{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "time() - pg_postmaster_start_time_seconds < 60",
-              "for": "1m",
+              "for": "0m",
               "labels": {
                 "routing": "self",
                 "service": "batch-reports",
@@ -205,7 +205,7 @@
     "Output: <tmp>/out/alerts.yaml",
     "",
     "📊 Loading alerts for dependencies: postgresql, s3",
-    "  ✓ postgresql: 8 alerts (3 fixed)",
+    "  ✓ postgresql: 8 alerts (2 fixed)",
     "  ⚠️  s3: No alerts found",
     "",
     "✅ Generated 11 total alerts",

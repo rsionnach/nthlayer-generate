@@ -37,6 +37,7 @@ from golden._corpus import OPENSRM
 
 from nthlayer_generate.alerts.loader import AlertTemplateLoader
 from nthlayer_generate.alerts.models import AlertRule
+from nthlayer_generate.alerts.validator import SHORT_LIVED_ALERTS
 from nthlayer_generate.cli.alerts import (
     alerts_evaluate_command,
     alerts_show_command,
@@ -478,7 +479,8 @@ def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Pat
     critical, ticket otherwise (docs/plans/2026-03-10-alert-for-budget-policy.md:
     "overrides AlertRule.duration by severity"). With no block, each alert
     keeps its template's own duration — except a zero or empty template
-    ``for``, which is raised to the 1m minimum.
+    ``for``, which is raised to the 1m minimum unless the alert's condition
+    lasts a minute or less.
 
     Both rules, and the page/ticket defaults, are documented in
     docs-site/commands/generate-alerts.md, "Alert durations (for)"
@@ -514,7 +516,7 @@ def test_generated_alert_for_durations_follow_the_block(case: str, tmp_path: Pat
         )
         for alert in alerts:
             own = template[(alert.technology, alert.name)]
-            raised = own in DOCUMENTED_RAISED_FROM
+            raised = own in DOCUMENTED_RAISED_FROM and alert.name not in SHORT_LIVED_ALERTS
             assert alert.duration == (DOCUMENTED_MINIMUM_FOR if raised else own), alert.name
 
 

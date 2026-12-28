@@ -9,6 +9,7 @@ queries) and gesellix/couchdb-prometheus-exporter (lib/exporter.go).
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ import yaml
 import nthlayer_generate.alerts
 from nthlayer_generate.alerts import AlertTemplateLoader
 from nthlayer_generate.alerts.models import AlertRule
+from nthlayer_generate.alerts.validator import SHORT_LIVED_ALERTS
 from nthlayer_generate.validation.promtool import PromtoolStatus, run_rule_tests
 
 TEMPLATES = Path(nthlayer_generate.alerts.__file__).parent / "templates"
@@ -178,3 +180,107 @@ def test_the_couchdb_error_ratio_can_match(errors: int, fires: bool) -> None:
         f"couchdb_httpd_requests{{{node}}}": "0+100x30",
     }
     assert _fires("couchdb", "Couchdb5xxErrorRatioHigh", series, step="1m") is fires
+
+
+def _shipped_with_zero_for() -> dict[str, str]:
+    """Each alert upstream gives ``for: 0m``, and its expression."""
+    return {
+        rule["alert"]: rule["expr"]
+        for path in SHIPPED
+        for group in yaml.safe_load(path.read_text(encoding="utf-8"))["groups"]
+        for rule in group["rules"]
+        if rule["for"] == "0m"
+    }
+
+
+# The uptime or start time that Lusitaniae/apache_exporter, node_exporter,
+# percona/mongodb_exporter, mysqld_exporter and postgres_exporter
+# (collector/pg_postmaster.go) expose. HostRebooted and
+# MongodbInstanceRecentlyRestarted last longer than a minute, so generate raises
+# them and they still fire; the other three keep their zero.
+RESTARTS = {
+    "ApacheRestart": ("apache", "apache_uptime_seconds_total", "uptime"),
+    "HostRebooted": ("host", "node_boot_time_seconds", "started"),
+    "MongodbInstanceRecentlyRestarted": ("mongodb", "mongodb_ss_uptime", "uptime"),
+    "MysqlRestarted": ("mysql", "mysql_global_status_uptime", "uptime"),
+    "PostgresqlRestarted": ("postgres", "pg_postmaster_start_time_seconds", "started"),
+}
+assert RESTARTS
+
+
+@pytest.mark.parametrize("alert", RESTARTS)
+def test_a_restart_alert_fires(alert: str) -> None:
+    """At minute 5 the process restarts: its uptime is 0, or its start is 300 s."""
+    technology, metric, kind = RESTARTS[alert]
+    values = "9000+60x4 0+60x24" if kind == "uptime" else "-9000x4 300x24"
+    series = {f'{metric}{{instance="i",job="j"}}': values}
+    assert _fires(technology, alert, series, step="1m")
+
+
+def test_every_shipped_restart_alert_is_tested() -> None:
+    clock = re.compile("uptime|postmaster_start|boot_time")
+    assert {name for name, expr in _shipped_with_zero_for().items() if clock.search(expr)} == set(
+        RESTARTS
+    )
+
+
+@pytest.mark.parametrize(
+    ("technology", "alert", "series", "values"),
+    [
+        ("coredns", "CorednsPanicCount", "coredns_panics_total", "0x9 1x20"),
+        ("redis", "RedisReplicationBroken", "redis_connected_slaves", "2x9 1x20"),
+    ],
+)
+@pytest.mark.parametrize(("step", "fires"), [("15s", True), ("30s", True), ("1m", False)])
+def test_an_event_in_a_one_minute_window_fires(
+    technology: str, alert: str, series: str, values: str, step: str, fires: bool
+) -> None:
+    """At a one-minute scrape the window holds one sample, as the docs say."""
+    labelled = {f'{series}{{instance="i",job="j"}}': values}
+    assert _fires(technology, alert, labelled, step=step) is fires
+
+
+@pytest.mark.parametrize(
+    ("alert", "step", "fires"),
+    [
+        ("CassandraHintsCount", "10s", True),
+        ("CassandraHintsCount", "15s", False),
+        ("CassandraStorageExceptions(criteo)", "20s", True),
+        ("CassandraStorageExceptions(criteo)", "30s", False),
+    ],
+)
+def test_two_alerts_need_a_shorter_scrape_interval(alert: str, step: str, fires: bool) -> None:
+    """They count changes in the minute; the counter rises at every scrape."""
+    name = {
+        "CassandraHintsCount": "org:apache:cassandra:metrics:storage:totalhints:count",
+        "CassandraStorageExceptions(criteo)": (
+            "org:apache:cassandra:metrics:storage:exceptions:count"
+        ),
+    }[alert]
+    series = {f'cassandra_stats{{instance="i",job="j",name="{name}"}}': "0+1x30"}
+    assert _fires("cassandra", alert, series, step=step) is fires
+
+
+def test_the_short_lived_alerts_are_the_ones_that_keep_their_zero() -> None:
+    """A single event leaves such a window before a ``for: 1m`` is over."""
+    short = {
+        name
+        for name, expr in _shipped_with_zero_for().items()
+        if re.search(r"\[(1m|[1-5]?\ds|60s)\]", expr)
+    }
+    assert short
+    generated = {
+        rule["alert"]: rule["for"] for path in SHIPPED for rule in _as_generated(path.stem)
+    }
+    assert {name: generated[name] for name in short} == dict.fromkeys(short, "0m")
+    # Nothing else keeps a zero but the restarts that last a minute.
+    kept = {name for name, duration in generated.items() if duration == "0m"}
+    assert kept - short == {"ApacheRestart", "MysqlRestarted", "PostgresqlRestarted"}
+    assert kept == SHORT_LIVED_ALERTS
+
+
+@pytest.mark.parametrize(("values", "fires"), [("1x9 0 1x19", False), ("1x9 0x20", True)])
+def test_a_single_bad_scrape_does_not_page(values: str, fires: bool) -> None:
+    """Why every other ``for: 0m`` is raised."""
+    series = {'haproxy_up{instance="i",job="j"}': values}
+    assert _fires("haproxy", "HaproxyDown", series, step="1m") is fires

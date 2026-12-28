@@ -138,6 +138,25 @@ $ nthlayer validate service.yaml --policies policies.yaml
 
 ---
 
+## ⚠️ Upgrading: alerts on a restart or a single event now fire
+
+About 20 template alerts have a condition that lasts a minute or less, such as
+`PostgresqlRestarted`, `MysqlRestarted` and `RedisReplicationBroken`. generate
+used to raise their `for: 0m` to `1m`, so they missed a restart, a single event or
+a short burst. They now keep `0m` (opensrm-ktdq): **expect alerts you have not
+seen before**, several of them `critical`. Every other `for: 0m` is still raised to
+`1m`, so that one bad scrape cannot page.
+
+Two settings can still hide these alerts, because they last a minute at most:
+
+- **Scrape and evaluation intervals**: most of them look back one minute, which
+  needs two scrapes. Use 30 seconds or less; Prometheus's default is one minute.
+  `CassandraHintsCount` and `CassandraStorageExceptions(criteo)` count several
+  changes in that minute, so they need 10 and 20 seconds.
+- **Alertmanager's `group_wait`**: an alert that is over before the wait ends is
+  never sent. The `alertmanager.yaml` that `nthlayer apply` writes for a low-tier
+  service waits `5m`.
+
 ## ⚠️ Upgrading: the alert templates follow upstream again
 
 The templates are now copies of the current

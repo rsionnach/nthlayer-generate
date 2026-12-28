@@ -303,7 +303,7 @@
             "summary": "Redis replication broken{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "delta(redis_connected_slaves[1m]) < 0",
-          "for": "1m",
+          "for": "0m",
           "labels": {
             "routing": "self",
             "service": "analytics-stream",
@@ -463,7 +463,7 @@
             "summary": "Redis rejected connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "increase(redis_rejected_connections_total[1m]) > 5",
-          "for": "1m",
+          "for": "0m",
           "labels": {
             "routing": "self",
             "service": "analytics-stream",

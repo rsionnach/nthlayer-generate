@@ -244,7 +244,7 @@
                 "summary": "MySQL restarted{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "mysql_global_status_uptime < 60",
-              "for": "1m",
+              "for": "0m",
               "labels": {
                 "routing": "self",
                 "service": "checkout-service",
@@ -648,7 +648,7 @@
                 "summary": "Redis rejected connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "increase(redis_rejected_connections_total[1m]) > 5",
-              "for": "1m",
+              "for": "0m",
               "labels": {
                 "routing": "self",
                 "service": "checkout-service",
@@ -667,7 +667,7 @@
                 "summary": "Redis replication broken{{ with $labels.instance }} (instance {{ . }}){{ end }}"
               },
               "expr": "delta(redis_connected_slaves[1m]) < 0",
-              "for": "1m",
+              "for": "0m",
               "labels": {
                 "routing": "self",
                 "service": "checkout-service",
@@ -794,8 +794,8 @@
     "Output: <tmp>/out/alerts.yaml",
     "",
     "📊 Loading alerts for dependencies: mysql, redis",
-    "  ✓ mysql: 19 alerts (3 fixed)",
-    "  ✓ redis: 18 alerts (6 fixed)",
+    "  ✓ mysql: 19 alerts (2 fixed)",
+    "  ✓ redis: 18 alerts (4 fixed)",
     "",
     "✅ Generated 40 total alerts",
     "  Breakdown: mysql=19, redis=18, SLO not-evaluable=3",

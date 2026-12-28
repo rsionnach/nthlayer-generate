@@ -19,6 +19,7 @@ import yaml
 import nthlayer_generate.alerts
 from nthlayer_generate.alerts import AlertTemplateLoader
 from nthlayer_generate.alerts.models import AlertRule
+from nthlayer_generate.alerts.validator import SHORT_LIVED_ALERTS
 from nthlayer_generate.validation.promtool import PromtoolStatus, run_rule_tests
 
 TEMPLATES = Path(nthlayer_generate.alerts.__file__).parent / "templates"
@@ -192,7 +193,9 @@ def _shipped_with_zero_for() -> dict[str, str]:
     }
 
 
-# Prometheus's own uptime metrics, each a process or host that just started.
+# The uptime or start time that Lusitaniae/apache_exporter, node_exporter,
+# percona/mongodb_exporter, mysqld_exporter and postgres_exporter
+# (collector/pg_postmaster.go) expose.
 RESTARTS = {
     "ApacheRestart": ("apache", "apache_uptime_seconds_total", "uptime"),
     "HostRebooted": ("host", "node_boot_time_seconds", "started"),
@@ -226,10 +229,13 @@ def test_every_shipped_restart_alert_is_tested() -> None:
         ("redis", "RedisReplicationBroken", "redis_connected_slaves", "2x9 1x20"),
     ],
 )
+@pytest.mark.parametrize(("step", "fires"), [("15s", True), ("30s", True), ("1m", False)])
 def test_an_event_in_a_one_minute_window_fires(
-    technology: str, alert: str, series: str, values: str
+    technology: str, alert: str, series: str, values: str, step: str, fires: bool
 ) -> None:
-    assert _fires(technology, alert, {f'{series}{{instance="i",job="j"}}': values}, step="15s")
+    """At a one-minute scrape the window holds one sample, as the docs say."""
+    labelled = {f'{series}{{instance="i",job="j"}}': values}
+    assert _fires(technology, alert, labelled, step=step) is fires
 
 
 def test_every_alert_over_a_window_of_a_minute_or_less_keeps_its_zero() -> None:
@@ -247,6 +253,7 @@ def test_every_alert_over_a_window_of_a_minute_or_less_keeps_its_zero() -> None:
     # Nothing else keeps a zero but the restarts that last a minute.
     kept = {name for name, duration in generated.items() if duration == "0m"}
     assert kept - short == {"ApacheRestart", "MysqlRestarted", "PostgresqlRestarted"}
+    assert kept == SHORT_LIVED_ALERTS
 
 
 @pytest.mark.parametrize(("values", "fires"), [("1x9 0 1x19", False), ("1x9 0x20", True)])

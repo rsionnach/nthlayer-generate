@@ -242,8 +242,10 @@ def generate_alertmanager_config(
 def _short_lived_route(parent: Route) -> Route:
     """The child of ``parent`` for the alerts that last a minute at most.
 
-    Alertmanager never sends an alert that is over when its group's first wait
-    ends, so these cannot wait as long as the others of a low-tier service do.
+    Alertmanager never sends an alert that is over when its group is next sent.
+    That is after ``group_wait`` for the group's first alert, and at the next
+    ``group_interval`` for a later one, such as a second instance's restart, so
+    both have to be short.
     """
     names = "|".join(sorted(SHORT_LIVED_ALERTS))
     # "[(]" and not "\\(": a backslash is an escape inside the matcher's quotes too.
@@ -252,6 +254,7 @@ def _short_lived_route(parent: Route) -> Route:
         parent,
         matchers=[f'alertname=~"{pattern}"'],
         group_wait="10s",
+        group_interval="10s",
         # A copy, or the YAML gets an anchor and an alias for the shared list.
         group_by=list(parent.group_by),
         routes=[],

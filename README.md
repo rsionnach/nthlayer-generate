@@ -153,10 +153,11 @@ Two settings can still hide these alerts, because they last a minute at most:
   needs two scrapes. Use 30 seconds or less; Prometheus's default is one minute.
   `CassandraHintsCount` and `CassandraStorageExceptions(criteo)` count several
   changes in that minute, so they need 10 and 20 seconds.
-- **Alertmanager's `group_wait`**: an alert that is over before the wait ends is
-  never sent. The `alertmanager.yaml` that `nthlayer apply` writes sends these
-  after `10s`, whatever the service's tier (opensrm-um1ie). If you wrote your own
-  configuration, give them a short wait there too.
+- **Alertmanager's `group_wait` and `group_interval`**: an alert that is over
+  before its group is next sent is never sent. The `alertmanager.yaml` that
+  `nthlayer apply` writes gives these alerts `10s` for both, whatever the
+  service's tier (opensrm-um1ie). If you wrote your own configuration, set both
+  well under a minute for them.
 
 ## ⚠️ Upgrading: the alert templates follow upstream again
 

@@ -42,28 +42,16 @@ jobs:
             python scripts/sync_awesome_alerts.py
           fi
 
-      - name: Update README badge with alert count
-        if: inputs.dry_run != 'true'
-        run: |
-          # Read the count from alert_stats.json
-          COUNT=$(python -c "import json; print(json.load(open('alert_stats.json'))['total_alerts'])")
-          echo "Alert count: $COUNT"
-
-          # Update the badge in README.md
-          sed -i "s/Alert_Rules-[0-9]*+-/Alert_Rules-${COUNT}+-/" README.md
-
-          echo "Updated README badge to show $COUNT alerts"
-
       - name: Check for changes
         id: changes
         run: |
-          if git diff --quiet src/nthlayer/alerts/templates/ alert_stats.json README.md; then
+          # Anything the script wrote, new files included
+          if [ -z "$(git status --porcelain)" ]; then
             echo "has_changes=false" >> $GITHUB_OUTPUT
             echo "No changes detected"
           else
             echo "has_changes=true" >> $GITHUB_OUTPUT
-            echo "Changes detected:"
-            git diff --stat src/nthlayer/alerts/templates/ alert_stats.json README.md
+            git status --short
           fi
 
       - name: Run tests
@@ -84,16 +72,14 @@ jobs:
 
             This PR syncs alert templates from [awesome-prometheus-alerts](https://github.com/samber/awesome-prometheus-alerts).
 
-            ### What changed
+            Each template is a copy of one upstream file; `scripts/sync_awesome_alerts.py`
+            holds the list and the few rules changed on the way. `alert_stats.json` names
+            the upstream commit.
 
-            - Updated alert templates from upstream
-            - Applied NthLayer validation fixes (min duration, label validation)
+            ### Before merging
 
-            ### Testing
-
-            - [ ] `make test` passes
-            - [ ] `make lint` passes
-            - [ ] Spot-check a few alert files for correctness
+            - [ ] Read the changed alerts: they go out to every service using the technology
+            - [ ] Re-pin the goldens (`NTHLAYER_UPDATE_GOLDENS=1 pytest tests/golden`) and read their diff
 
             ### Notes
 

@@ -1,439 +1,291 @@
-"""
-Tests for the awesome-prometheus-alerts sync script.
+"""The alert-template sync: scripts/sync_awesome_alerts.py [opensrm-yaos].
+
+Fixture provenance: ``upstream`` writes the layout and rule shape of
+awesome-prometheus-alerts' ``dist/rules/<technology>/<exporter>.yml`` files,
+which are Prometheus rule files. ``git_upstream`` commits it to a real local
+repository, so the fetch runs git rather than a stand-in for it.
 """
 
-# Import from scripts directory
+from __future__ import annotations
+
+import json
+import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
+import pytest
 import yaml
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
 
-from sync_awesome_alerts import (
-    ConvertedAlert,
-    alert_to_prometheus_dict,
-    apply_nthlayer_fixes,
-    group_by_technology,
-    guess_category,
-    normalize_alert_name,
-    parse_upstream_rules,
-    write_template_file,
-)
+import sync_awesome_alerts as sync_script  # noqa: E402
+from sync_awesome_alerts import SOURCES, SyncError, sync  # noqa: E402
 
+TEMPLATES = Path("src/nthlayer_generate/alerts/templates")
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+RULES = """groups:
 
-class TestNormalizeAlertName:
-    """Tests for alert name normalization."""
-
-    def test_simple_name(self):
-        assert normalize_alert_name("Prometheus job missing") == "PrometheusJobMissing"
-
-    def test_hyphenated_name(self):
-        assert normalize_alert_name("Redis-missing-master") == "RedisMissingMaster"
-
-    def test_underscored_name(self):
-        assert normalize_alert_name("host_cpu_high") == "HostCpuHigh"
-
-    def test_mixed_separators(self):
-        assert normalize_alert_name("MySQL slow-queries_high") == "MysqlSlowQueriesHigh"
+- name: PostgresExporter
 
 
-class TestGuessCategory:
-    """Tests for category guessing from service names."""
+  rules:
 
-    def test_postgresql(self):
-        category, tech = guess_category("PostgreSQL", "Databases")
-        assert category == "databases"
-        assert tech == "postgres"
-
-    def test_redis(self):
-        category, tech = guess_category("Redis", "Databases")
-        assert category == "databases"
-        assert tech == "redis"
-
-    def test_kubernetes(self):
-        category, tech = guess_category("Kubernetes", "Container orchestration")
-        assert category == "orchestrators"
-        assert tech == "kubernetes"
-
-    def test_prometheus(self):
-        category, tech = guess_category("Prometheus self-monitoring", "Basic monitoring")
-        assert category == "monitoring"
-        assert tech == "prometheus"
-
-    def test_unknown_defaults_to_other(self):
-        category, tech = guess_category("Some Unknown Service", "Unknown Group")
-        assert category == "other"
-        assert tech == "some-unknown-service"
-
-
-class TestParseUpstreamRules:
-    """Tests for parsing upstream rules.yml format."""
-
-    def test_parse_simple_rule(self):
-        rules_yaml = """
-groups:
-  - name: Databases
-    services:
-      - name: PostgreSQL
-        exporters:
-          - slug: postgres-exporter
-            rules:
-              - name: Postgresql down
-                description: PostgreSQL instance is down
-                query: pg_up == 0
-                severity: critical
+    - alert: PostgresqlDown
+      expr: 'pg_up == 0'
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: Postgresql down (instance {{ $labels.instance }})
+        description: "Größe n/a\\n  VALUE = {{ $value }}"
+    - alert: PostgresqlRestarted
+      expr: 'time() - pg_postmaster_start_time_seconds < 60'
 """
-        alerts = parse_upstream_rules(rules_yaml)
-
-        assert len(alerts) == 1
-        assert alerts[0].name == "PostgresqlDown"
-        assert alerts[0].expr == "pg_up == 0"
-        assert alerts[0].severity == "critical"
-        assert alerts[0].technology == "postgres"
-
-    def test_parse_rule_with_for_duration(self):
-        rules_yaml = """
-groups:
-  - name: Monitoring
-    services:
-      - name: Prometheus self-monitoring
-        exporters:
-          - slug: embedded
-            rules:
-              - name: Prometheus rule evaluation slow
-                description: Rule evaluation is slow
-                query: 'prometheus_rule_group_last_duration_seconds > 30'
-                severity: warning
-                for: 5m
-"""
-        alerts = parse_upstream_rules(rules_yaml)
-
-        assert len(alerts) == 1
-        assert alerts[0].duration == "5m"
-
-    def test_parse_multiple_services(self):
-        rules_yaml = """
-groups:
-  - name: Databases
-    services:
-      - name: PostgreSQL
-        exporters:
-          - slug: postgres-exporter
-            rules:
-              - name: Postgresql down
-                query: pg_up == 0
-                severity: critical
-      - name: Redis
-        exporters:
-          - slug: redis-exporter
-            rules:
-              - name: Redis down
-                query: redis_up == 0
-                severity: critical
-"""
-        alerts = parse_upstream_rules(rules_yaml)
-
-        assert len(alerts) == 2
-        assert alerts[0].technology == "postgres"
-        assert alerts[1].technology == "redis"
+README = "badge/Alert_Rules-1-red\n| Copy-paste alerts | 1 alert rules, auto-selected |\n"
 
 
-class TestApplyNthlayerFixes:
-    """Tests for NthLayer-specific fixes."""
-
-    def test_fixes_zero_duration(self):
-        alerts = [
-            ConvertedAlert(
-                name="TestAlert",
-                expr="up == 0",
-                duration="0m",
-                severity="critical",
-                summary="Test",
-                description="Test",
-                category="test",
-                technology="test",
-            )
-        ]
-
-        fixed = apply_nthlayer_fixes(alerts)
-
-        assert fixed[0].duration == "1m"
-
-    def test_fixes_empty_duration(self):
-        alerts = [
-            ConvertedAlert(
-                name="TestAlert",
-                expr="up == 0",
-                duration="",
-                severity="critical",
-                summary="Test",
-                description="Test",
-                category="test",
-                technology="test",
-            )
-        ]
-
-        fixed = apply_nthlayer_fixes(alerts)
-
-        assert fixed[0].duration == "1m"
-
-    def test_preserves_valid_duration(self):
-        alerts = [
-            ConvertedAlert(
-                name="TestAlert",
-                expr="up == 0",
-                duration="5m",
-                severity="critical",
-                summary="Test",
-                description="Test",
-                category="test",
-                technology="test",
-            )
-        ]
-
-        fixed = apply_nthlayer_fixes(alerts)
-
-        assert fixed[0].duration == "5m"
+@pytest.fixture
+def small_map(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Three templates, two of them copies of one source; one patched rule."""
+    sources = {
+        "databases/postgres": "postgresql/postgres-exporter",
+        "databases/sql-server": "sql-server/mssql-exporter",
+        "databases/sqlserver": "sql-server/mssql-exporter",
+    }
+    monkeypatch.setattr(sync_script, "SOURCES", sources)
+    monkeypatch.setattr(
+        sync_script, "PATCHES", {"databases/postgres": [("pg_up == 0", "pg_up < 1")]}
+    )
 
 
-class TestGroupByTechnology:
-    """Tests for grouping alerts by category and technology."""
-
-    def test_groups_correctly(self):
-        alerts = [
-            ConvertedAlert(
-                name="PostgresqlDown",
-                expr="pg_up == 0",
-                duration="1m",
-                severity="critical",
-                summary="Postgresql down",
-                description="Test",
-                category="databases",
-                technology="postgres",
-            ),
-            ConvertedAlert(
-                name="PostgresqlSlow",
-                expr="pg_slow > 100",
-                duration="5m",
-                severity="warning",
-                summary="Postgresql slow",
-                description="Test",
-                category="databases",
-                technology="postgres",
-            ),
-            ConvertedAlert(
-                name="RedisDown",
-                expr="redis_up == 0",
-                duration="1m",
-                severity="critical",
-                summary="Redis down",
-                description="Test",
-                category="databases",
-                technology="redis",
-            ),
-        ]
-
-        grouped = group_by_technology(alerts)
-
-        assert "databases" in grouped
-        assert "postgres" in grouped["databases"]
-        assert "redis" in grouped["databases"]
-        assert len(grouped["databases"]["postgres"]) == 2
-        assert len(grouped["databases"]["redis"]) == 1
+@pytest.fixture
+def upstream(tmp_path: Path) -> Path:
+    root = tmp_path / "upstream"
+    for source in ("postgresql/postgres-exporter", "sql-server/mssql-exporter"):
+        path = root / "dist" / "rules" / f"{source}.yml"
+        path.parent.mkdir(parents=True)
+        path.write_text(RULES, encoding="utf-8")
+    return root
 
 
-class TestAlertToPrometheusDict:
-    """Tests for converting alerts to Prometheus format."""
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    (root / TEMPLATES).mkdir(parents=True)
+    (root / "README.md").write_text(README, encoding="utf-8")
+    return root
 
-    def test_converts_to_prometheus_format(self):
-        alert = ConvertedAlert(
-            name="PostgresqlDown",
-            expr="pg_up == 0",
-            duration="1m",
-            severity="critical",
-            summary="Postgresql down",
-            description="PostgreSQL instance is down",
-            category="databases",
-            technology="postgres",
+
+def _files(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+@pytest.mark.usefixtures("small_map")
+class TestSync:
+    def test_copies_each_source_with_its_patch(self, upstream: Path, repo: Path) -> None:
+        assert sync(upstream, COMMIT, repo) == 4
+
+        written = _files(repo / TEMPLATES)
+        assert written == {
+            "databases/postgres.yaml": RULES.replace("pg_up == 0", "pg_up < 1").encode(),
+            "databases/sql-server.yaml": RULES.encode(),
+            "databases/sqlserver.yaml": RULES.encode(),
+        }
+
+    def test_records_the_count_and_the_commit(self, upstream: Path, repo: Path) -> None:
+        sync(upstream, COMMIT, repo)
+
+        # Four: the source two templates copy is counted once.
+        assert json.loads((repo / "alert_stats.json").read_text()) == {
+            "total_alerts": 4,
+            "templates": 3,
+            "upstream_url": "https://github.com/samber/awesome-prometheus-alerts",
+            "upstream_commit": COMMIT,
+        }
+        assert (repo / "README.md").read_text() == (
+            "badge/Alert_Rules-4-red\n| Copy-paste alerts | 4 alert rules, auto-selected |\n"
         )
 
-        result = alert_to_prometheus_dict(alert)
+    def test_a_second_run_changes_nothing(
+        self, upstream: Path, repo: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        sync(upstream, COMMIT, repo)
+        before = _files(repo)
+        capsys.readouterr()
 
-        assert result["alert"] == "PostgresqlDown"
-        assert result["expr"] == "pg_up == 0"
-        assert result["for"] == "1m"
-        assert result["labels"]["severity"] == "critical"
-        assert "{{ $labels.instance }}" in result["annotations"]["summary"]
-        assert "{{ $value }}" in result["annotations"]["description"]
+        sync(upstream, COMMIT, repo)
+        assert _files(repo) == before
+        assert capsys.readouterr().out == f"4 alerts in 3 templates, 0 changed, from {COMMIT}\n"
+
+    def test_a_template_that_differs_is_replaced(
+        self, upstream: Path, repo: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        sync(upstream, COMMIT, repo)
+        (repo / TEMPLATES / "databases/sqlserver.yaml").write_text("groups: []\n")
+        capsys.readouterr()
+
+        sync(upstream, COMMIT, repo)
+        assert (repo / TEMPLATES / "databases/sqlserver.yaml").read_bytes() == RULES.encode()
+        assert "wrote databases/sqlserver.yaml\n4 alerts in 3 templates, 1 changed" in (
+            capsys.readouterr().out
+        )
+
+    def test_a_dry_run_names_the_changes_and_writes_nothing(
+        self, upstream: Path, repo: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        before = _files(repo)
+        sync(upstream, COMMIT, repo, dry_run=True)
+        assert _files(repo) == before
+        assert not (repo / TEMPLATES / "databases").exists()
+        assert "would write databases/postgres.yaml" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        ("text", "message"),
+        [
+            (None, "upstream has no dist/rules/sql-server/mssql-exporter.yml"),
+            ("", "upstream has no alerts in it"),
+            ("groups:\n", "upstream has no alerts in it"),
+            # Upstream's own placeholder for an exporter it has no rules for.
+            ("groups:\n\n- name: X\n\n\n  rules:\n", "upstream has no alerts in it"),
+            (
+                "groups:\n- name: X\n  rules:\n  - record: a:b\n    expr: up\n",
+                "upstream has no alerts in it",
+            ),
+            ("<!DOCTYPE html>", "not a rules file"),
+            ("groups: [", "not a rules file"),
+            ("groups: 3", "not a rules file"),
+        ],
+    )
+    def test_a_bad_source_stops_the_sync_before_any_write(
+        self, upstream: Path, repo: Path, text: str | None, message: str
+    ) -> None:
+        source = upstream / "dist/rules/sql-server/mssql-exporter.yml"
+        if text is None:
+            source.unlink()
+        else:
+            source.write_text(text, encoding="utf-8")
+        before = _files(repo)
+
+        with pytest.raises(SyncError, match=message):
+            sync(upstream, COMMIT, repo)
+        assert _files(repo) == before
+
+    @pytest.mark.parametrize("times", [0, 2])
+    def test_a_patch_that_no_longer_applies_stops_the_sync(
+        self, upstream: Path, repo: Path, times: int
+    ) -> None:
+        source = upstream / "dist/rules/postgresql/postgres-exporter.yml"
+        source.write_text(RULES.replace("pg_up == 0", " or ".join(["pg_up == 0"] * times) or "x"))
+        before = _files(repo)
+
+        with pytest.raises(SyncError, match=f"patch text found {times} times"):
+            sync(upstream, COMMIT, repo)
+        assert _files(repo) == before
+
+    @pytest.mark.parametrize("readme", ["", README + README, README.splitlines()[0]])
+    def test_a_readme_without_the_two_counts_stops_the_sync(
+        self, upstream: Path, repo: Path, readme: str
+    ) -> None:
+        (repo / "README.md").write_text(readme, encoding="utf-8")
+        before = _files(repo)
+        with pytest.raises(SyncError, match="README.md: .* found"):
+            sync(upstream, COMMIT, repo)
+        assert _files(repo) == before
+
+    def test_a_moved_templates_directory_is_an_error(self, upstream: Path, repo: Path) -> None:
+        """The old script wrote to a directory that was gone, and passed."""
+        (repo / TEMPLATES).rmdir()
+        with pytest.raises(SyncError, match="no templates directory"):
+            sync(upstream, COMMIT, repo)
+        assert not (repo / TEMPLATES).exists()
 
 
-class TestWriteTemplateFile:
-    """Tests for writing template files."""
+@pytest.fixture
+def git_upstream(upstream: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """``upstream`` as a repository the script fetches from: its two commits,
+    the earlier one on branch ``older``."""
 
-    def test_writes_valid_yaml(self):
-        alerts = [
-            ConvertedAlert(
-                name="PostgresqlDown",
-                expr="pg_up == 0",
-                duration="1m",
-                severity="critical",
-                summary="Postgresql down",
-                description="PostgreSQL instance is down",
-                category="databases",
-                technology="postgres",
-            )
-        ]
+    def git(*args: str) -> str:
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        return subprocess.run(
+            ["git", "-C", str(upstream), *identity, *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
-            output_file = write_template_file(
-                category="databases",
-                technology="postgres",
-                alerts=alerts,
-                output_dir=output_dir,
-                dry_run=False,
-            )
-
-            assert output_file.exists()
-
-            # Verify it's valid YAML
-            with open(output_file) as f:
-                content = f.read()
-                # Skip header comments
-                yaml_content = "\n".join(
-                    line for line in content.split("\n") if not line.startswith("#")
-                )
-                data = yaml.safe_load(yaml_content)
-
-            assert "groups" in data
-            assert len(data["groups"]) == 1
-            assert data["groups"][0]["name"] == "postgres"
-            assert len(data["groups"][0]["rules"]) == 1
-
-    def test_dry_run_does_not_write(self):
-        alerts = [
-            ConvertedAlert(
-                name="TestAlert",
-                expr="up == 0",
-                duration="1m",
-                severity="critical",
-                summary="Test",
-                description="Test",
-                category="test",
-                technology="test",
-            )
-        ]
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
-            output_file = write_template_file(
-                category="test",
-                technology="test",
-                alerts=alerts,
-                output_dir=output_dir,
-                dry_run=True,
-            )
-
-            # File should not exist in dry run
-            assert not output_file.exists()
+    git("init", "--quiet", "--initial-branch=master")
+    git("add", ".")
+    commit = ("-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty")
+    git(*commit, "-m", "rules")
+    git("branch", "older")
+    git(*commit, "-m", "later")
+    monkeypatch.setattr(sync_script, "UPSTREAM_URL", str(upstream))
+    return {ref: git("rev-parse", ref) for ref in ("older", "master")}
 
 
-class TestIntegration:
-    """Integration tests for the full sync pipeline."""
+@pytest.mark.usefixtures("small_map")
+class TestMain:
+    @pytest.fixture(autouse=True)
+    def _into_the_test_repo(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        real = sync_script.sync
 
-    def test_full_sync_with_sample_data(self):
-        """Test full sync pipeline with sample upstream data."""
-        sample_rules = """
-groups:
-  - name: Databases
-    services:
-      - name: PostgreSQL
-        exporters:
-          - slug: postgres-exporter
-            rules:
-              - name: Postgresql down
-                description: PostgreSQL instance is down
-                query: pg_up == 0
-                severity: critical
-              - name: Postgresql high rollback rate
-                description: Ratio of transactions being aborted is high
-                query: 'sum by (namespace,datname) (rate(pg_stat_database_xact_rollback[3m])) > 0.02'
-                severity: warning
-                for: 0m
-      - name: Redis
-        exporters:
-          - slug: redis-exporter
-            rules:
-              - name: Redis down
-                description: Redis instance is down
-                query: redis_up == 0
-                severity: critical
-"""
-        # Parse
-        alerts = parse_upstream_rules(sample_rules)
-        assert len(alerts) == 3
+        def into_test_repo(upstream: Path, commit: str, dry_run: bool) -> int:
+            return real(upstream, commit, repo, dry_run)
 
-        # Apply fixes
-        fixed = apply_nthlayer_fixes(alerts)
+        monkeypatch.setattr(sync_script, "sync", into_test_repo)
 
-        # Verify 0m was fixed
-        rollback_alert = next(a for a in fixed if "Rollback" in a.name)
-        assert rollback_alert.duration == "1m"
+    @pytest.mark.parametrize(
+        ("argv", "ref"), [([], "master"), (["--ref", "older"], "older")], ids=["default", "ref"]
+    )
+    def test_syncs_from_the_ref(
+        self, git_upstream: dict[str, str], repo: Path, argv: list[str], ref: str
+    ) -> None:
+        assert sync_script.main(argv) == 0
+        stats = json.loads((repo / "alert_stats.json").read_text())
+        assert stats["upstream_commit"] == git_upstream[ref]
+        assert (repo / TEMPLATES / "databases/postgres.yaml").is_file()
 
-        # Group
-        grouped = group_by_technology(fixed)
-        assert "databases" in grouped
-        assert "postgres" in grouped["databases"]
-        assert "redis" in grouped["databases"]
+    @pytest.mark.usefixtures("git_upstream")
+    def test_dry_run_writes_nothing(self, repo: Path) -> None:
+        before = _files(repo)
+        assert sync_script.main(["--dry-run"]) == 0
+        assert _files(repo) == before
 
-        # Write
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
+    @pytest.mark.usefixtures("git_upstream")
+    def test_an_unknown_ref_fails_and_writes_nothing(
+        self, repo: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        before = _files(repo)
+        assert sync_script.main(["--ref", "no-such-branch"]) == 1
+        assert capsys.readouterr().err.startswith("Error: git fetch failed: ")
+        assert _files(repo) == before
 
-            for category, technologies in grouped.items():
-                for technology, tech_alerts in technologies.items():
-                    output_file = write_template_file(category, technology, tech_alerts, output_dir)
-                    assert output_file.exists()
 
-            # Verify files
-            assert (output_dir / "databases" / "postgres.yaml").exists()
-            assert (output_dir / "databases" / "redis.yaml").exists()
+class TestShippedFiles:
+    """What the last sync left in the repository."""
 
-    def test_synced_templates_loadable_by_nthlayer(self):
-        """Test that synced templates can be loaded by NthLayer's AlertTemplateLoader."""
-        from nthlayer_generate.alerts import AlertTemplateLoader
+    def test_every_template_has_a_source_and_every_source_a_template(self) -> None:
+        root = REPO / TEMPLATES
+        shipped = {str(p.relative_to(root).with_suffix("")) for p in root.rglob("*.yaml")}
+        assert shipped == set(SOURCES)
 
-        sample_rules = """
-groups:
-  - name: Databases
-    services:
-      - name: PostgreSQL
-        exporters:
-          - slug: postgres-exporter
-            rules:
-              - name: Postgresql down
-                description: PostgreSQL instance is down
-                query: pg_up == 0
-                severity: critical
-                for: 1m
-"""
-        alerts = parse_upstream_rules(sample_rules)
-        fixed = apply_nthlayer_fixes(alerts)
-        grouped = group_by_technology(fixed)
+    def test_each_template_is_its_sources_exporter(self) -> None:
+        """Upstream names a file's one group after the file: node-exporter, NodeExporter."""
+        for template, source in SOURCES.items():
+            groups = yaml.safe_load((REPO / TEMPLATES / f"{template}.yaml").read_text("utf-8"))
+            exporter = "".join(word.capitalize() for word in source.split("/")[1].split("-"))
+            assert [g["name"] for g in groups["groups"]] == [exporter], template
 
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
+    def test_the_counts_are_the_templates_own(self) -> None:
+        by_source = {}
+        for template, source in SOURCES.items():
+            groups = yaml.safe_load((REPO / TEMPLATES / f"{template}.yaml").read_text("utf-8"))
+            by_source[source] = sum(len(g["rules"]) for g in groups["groups"])
+        total = sum(by_source.values())
 
-            for category, technologies in grouped.items():
-                for technology, tech_alerts in technologies.items():
-                    write_template_file(category, technology, tech_alerts, output_dir)
-
-            # Try loading with NthLayer's loader
-            loader = AlertTemplateLoader(templates_dir=output_dir)
-            loaded = loader.load_technology("postgres")
-
-            assert len(loaded) == 1
-            assert loaded[0].name == "PostgresqlDown"
-            assert loaded[0].severity == "critical"
+        stats = json.loads((REPO / "alert_stats.json").read_text(encoding="utf-8"))
+        assert (stats["total_alerts"], stats["templates"]) == (total, len(SOURCES))
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        assert sync_script.updated_readme(readme, total) == readme

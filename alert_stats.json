@@ -1,7 +1,6 @@
 {
-  "total_alerts": 593,
-  "categories": 11,
-  "files": 62,
-  "last_sync": "2026-01-14T00:00:00+00:00",
-  "upstream_url": "https://github.com/samber/awesome-prometheus-alerts"
+  "total_alerts": 574,
+  "templates": 47,
+  "upstream_url": "https://github.com/samber/awesome-prometheus-alerts",
+  "upstream_commit": "3848ff456f0b1e9c6cf911249f706b07f4d80961"
 }

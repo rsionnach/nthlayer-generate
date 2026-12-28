@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict
+from urllib.parse import quote
 
 from nthlayer_generate.core.dashboard_uid import dashboard_url
 
@@ -144,7 +145,9 @@ class AlertRule:
             customized.annotations["channel"] = notification_channel
 
         if runbook_url:
-            customized.annotations["runbook"] = f"{runbook_url}/{service_name}/{self.name}"
+            customized.annotations["runbook"] = (
+                f"{runbook_url}/{service_name}/{quote(self.name, safe='')}"
+            )
 
         if grafana_url:
             customized.annotations["dashboard"] = (

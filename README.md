@@ -14,7 +14,7 @@ Define reliability requirements in a manifest. Generate dashboards, alerts, SLOs
 [![Status: Alpha](https://img.shields.io/badge/Status-Alpha-orange?style=for-the-badge)](https://github.com/rsionnach/nthlayer)
 [![PyPI](https://img.shields.io/pypi/v/nthlayer?style=for-the-badge&logo=pypi&logoColor=white)](https://pypi.org/project/nthlayer/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge)](LICENSE)
-[![Alert Rules](https://img.shields.io/badge/Alert_Rules-593+-red?style=for-the-badge&logo=prometheus&logoColor=white)](https://github.com/samber/awesome-prometheus-alerts)
+[![Alert Rules](https://img.shields.io/badge/Alert_Rules-574-red?style=for-the-badge&logo=prometheus&logoColor=white)](https://github.com/samber/awesome-prometheus-alerts)
 
 ## TL;DR
 
@@ -523,7 +523,7 @@ Works with: **GitHub Actions**, **GitLab CI**, **ArgoCD**, **Tekton**, **Jenkins
 |---------------------|----------|
 | Set SLOs in isolation | Validate against dependency chains |
 | Manual dashboard creation | Generate from spec |
-| Copy-paste alerts | 593+ alert templates, auto-selected |
+| Copy-paste alerts | 574 alert rules, auto-selected |
 | Discover missing metrics in incidents | Enforce before deployment |
 | "Is this ready?" = opinion | "Is this ready?" = deterministic check |
 

@@ -7,9 +7,25 @@
           "alert": "MongodbDown",
           "annotations": {
             "description": "MongoDB instance is down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "MongoDB Down (instance {{ $labels.instance }})"
+            "summary": "MongoDB Down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "mongodb_up == 0",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "critical",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "MongodbFlapping",
+          "annotations": {
+            "description": "MongoDB on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "changes(mongodb_up[10m]) >= 4",
           "for": "1m",
           "labels": {
             "routing": "self",
@@ -23,7 +39,7 @@
           "alert": "MongodbReplicaMemberUnhealthy",
           "annotations": {
             "description": "MongoDB replica member is not healthy\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Mongodb replica member unhealthy (instance {{ $labels.instance }})"
+            "summary": "Mongodb replica member unhealthy{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "mongodb_rs_members_health == 0",
           "for": "1m",
@@ -36,12 +52,12 @@
           }
         },
         {
-          "alert": "MongodbReplicationLag",
+          "alert": "MongodbReplicaSetHasNoPrimary",
           "annotations": {
-            "description": "Mongodb replication lag is more than 10s\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "MongoDB replication lag (instance {{ $labels.instance }})"
+            "description": "MongoDB replica set {{ $labels.job }} has no writable primary, so all writes will fail until a new primary is elected.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB replica set has no primary{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "(mongodb_rs_members_optimeDate{member_state=\"PRIMARY\"} - on (set) group_right mongodb_rs_members_optimeDate{member_state=\"SECONDARY\"}) / 1000 > 10",
+          "expr": "sum(mongodb_ss_repl_isWritablePrimary) by (job) == 0",
           "for": "1m",
           "labels": {
             "routing": "self",
@@ -52,10 +68,42 @@
           }
         },
         {
+          "alert": "MongodbReplicaSetPrimaryChanged",
+          "annotations": {
+            "description": "MongoDB member {{ $labels.instance }} became the replica set primary in the last 10 minutes, which may indicate an election due to failover or instability.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB replica set primary changed{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "changes(mongodb_rs_myState[10m]) > 0 and mongodb_rs_myState == 1",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "MongodbTooManyConnections(percona)",
+          "annotations": {
+            "description": "Too many connections (> 80%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB too many connections (Percona){{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "mongodb_ss_connections{conn_type=\"current\"} / (mongodb_ss_connections{conn_type=\"current\"} + mongodb_ss_connections{conn_type=\"available\"}) * 100 > 80 and (mongodb_ss_connections{conn_type=\"current\"} + mongodb_ss_connections{conn_type=\"available\"}) > 0",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
           "alert": "MongodbReplicationHeadroom",
           "annotations": {
             "description": "MongoDB replication headroom is <= 0\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "MongoDB replication headroom (instance [instance unavailable])"
+            "summary": "MongoDB replication headroom{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "sum(avg(mongodb_mongod_replset_oplog_head_timestamp - mongodb_mongod_replset_oplog_tail_timestamp)) - sum(avg(mongodb_rs_members_optimeDate{member_state=\"PRIMARY\"} - on (set) group_right mongodb_rs_members_optimeDate{member_state=\"SECONDARY\"})) <= 0",
           "for": "1m",
@@ -68,10 +116,26 @@
           }
         },
         {
-          "alert": "MongodbNumberCursorsOpen",
+          "alert": "MongodbReplicationLag(percona)",
+          "annotations": {
+            "description": "Mongodb replication lag is more than 30s\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB replication lag (Percona){{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "(mongodb_rs_members_optimeDate{member_state=\"PRIMARY\"} - on (set) group_right mongodb_rs_members_optimeDate{member_state=\"SECONDARY\"}) / 1000 > 30",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "MongodbNumberCursorsOpen(percona)",
           "annotations": {
             "description": "Too many cursors opened by MongoDB for clients (> 10k)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "MongoDB number cursors open (instance {{ $labels.instance }})"
+            "summary": "MongoDB number cursors open (Percona){{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "mongodb_ss_metrics_cursor_open{csr_type=\"total\"} > 10 * 1000",
           "for": "2m",
@@ -84,10 +148,10 @@
           }
         },
         {
-          "alert": "MongodbCursorsTimeouts",
+          "alert": "MongodbCursorsTimeouts(percona)",
           "annotations": {
-            "description": "Too many cursors are timing out\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "MongoDB cursors timeouts (instance {{ $labels.instance }})"
+            "description": "Too many cursors are timing out ({{ $value }} in the last minute)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB cursors timeouts (Percona){{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "increase(mongodb_ss_metrics_cursor_timedOut[1m]) > 100",
           "for": "2m",
@@ -100,17 +164,49 @@
           }
         },
         {
-          "alert": "MongodbTooManyConnections",
+          "alert": "MongodbWiredtigerReadTicketsExhausted",
           "annotations": {
-            "description": "Too many connections (> 80%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "MongoDB too many connections (instance {{ $labels.instance }})"
+            "description": "WiredTiger available read tickets on {{ $labels.instance }} have dropped to {{ $value }}, which causes read requests to queue and latency to spike.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB WiredTiger read tickets exhausted{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "avg by(instance) (rate(mongodb_ss_connections{conn_type=\"current\"}[1m])) / avg by(instance) (sum (mongodb_ss_connections) by (instance)) * 100 > 80",
+          "expr": "mongodb_ss_wt_concurrentTransactions_available{txn_rw_type=\"read\"} < 50",
           "for": "2m",
           "labels": {
             "routing": "self",
             "service": "analytics-stream",
             "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "MongodbWiredtigerWriteTicketsExhausted",
+          "annotations": {
+            "description": "WiredTiger available write tickets on {{ $labels.instance }} have dropped to {{ $value }}, which causes write requests to queue and latency to spike.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB WiredTiger write tickets exhausted{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "mongodb_ss_wt_concurrentTransactions_available{txn_rw_type=\"write\"} < 50",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "MongodbInstanceRecentlyRestarted",
+          "annotations": {
+            "description": "MongoDB instance {{ $labels.instance }} was restarted {{ $value }} seconds ago.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "MongoDB instance recently restarted{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "mongodb_ss_uptime < 300",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "info",
             "team": "data",
             "tier": "high"
           }
@@ -124,9 +220,25 @@
           "alert": "RedisDown",
           "annotations": {
             "description": "Redis instance is down\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis down (instance {{ $labels.instance }})"
+            "summary": "Redis down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "redis_up == 0",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "critical",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "RedisFlapping",
+          "annotations": {
+            "description": "Redis on {{ $labels.instance }} changed state {{ $value | printf \"%.0f\" }} times in the last 10 minutes.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "changes(redis_up[10m]) >= 4",
           "for": "1m",
           "labels": {
             "routing": "self",
@@ -140,7 +252,7 @@
           "alert": "RedisMissingMaster",
           "annotations": {
             "description": "Redis cluster has no node marked as master.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis missing master (instance [instance unavailable])"
+            "summary": "Redis missing master{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "(count(redis_instance_info{role=\"master\"}) or vector(0)) < 1",
           "for": "1m",
@@ -156,7 +268,7 @@
           "alert": "RedisTooManyMasters",
           "annotations": {
             "description": "Redis cluster has too many nodes marked as master.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis too many masters (instance [instance unavailable])"
+            "summary": "Redis too many masters{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "count(redis_instance_info{role=\"master\"}) > 1",
           "for": "1m",
@@ -172,7 +284,7 @@
           "alert": "RedisDisconnectedSlaves",
           "annotations": {
             "description": "Redis not replicating for all slaves. Consider reviewing the redis replication status.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis disconnected slaves (instance [instance unavailable])"
+            "summary": "Redis disconnected slaves{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "count without (instance, job) (redis_connected_slaves) - sum without (instance, job) (redis_connected_slaves) - 1 > 0",
           "for": "1m",
@@ -188,7 +300,7 @@
           "alert": "RedisReplicationBroken",
           "annotations": {
             "description": "Redis instance lost a slave\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis replication broken (instance {{ $labels.instance }})"
+            "summary": "Redis replication broken{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "delta(redis_connected_slaves[1m]) < 0",
           "for": "1m",
@@ -201,12 +313,28 @@
           }
         },
         {
-          "alert": "RedisClusterFlapping",
+          "alert": "RedisClusterStateNotOk",
           "annotations": {
-            "description": "Changes have been detected in Redis replica connection. This can occur when replica nodes lose connection to the master and reconnect (a.k.a flapping).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis cluster flapping (instance {{ $labels.instance }})"
+            "description": "The Redis Cluster reports a non-ok state, meaning it is unable to serve queries, typically because hash slots are unassigned or too many nodes are down.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster state not ok{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "changes(redis_connected_slaves[1m]) > 1",
+          "expr": "redis_cluster_state == 0",
+          "for": "5m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "critical",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "RedisMasterLinkDown",
+          "annotations": {
+            "description": "Redis replica {{ $labels.instance }} has lost its connection to master {{ $labels.master_host }}:{{ $labels.master_port }} and is no longer receiving updates.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis master link down{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "redis_master_link_up == 0",
           "for": "2m",
           "labels": {
             "routing": "self",
@@ -217,17 +345,17 @@
           }
         },
         {
-          "alert": "RedisMissingBackup",
+          "alert": "RedisClusterSlotFail",
           "annotations": {
-            "description": "Redis has not been backuped for 24 hours\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis missing backup (instance {{ $labels.instance }})"
+            "description": "Some hash slots of the Redis Cluster are marked as FAIL, meaning part of the keyspace is unreachable and requires manual intervention or a failover.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster slot fail{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "time() - redis_rdb_last_save_timestamp_seconds > 60 * 60 * 24",
-          "for": "1m",
+          "expr": "redis_cluster_slots_fail > 0",
+          "for": "5m",
           "labels": {
             "routing": "self",
             "service": "analytics-stream",
-            "severity": "critical",
+            "severity": "warning",
             "team": "data",
             "tier": "high"
           }
@@ -236,9 +364,9 @@
           "alert": "RedisOutOfSystemMemory",
           "annotations": {
             "description": "Redis is running out of system memory (> 90%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis out of system memory (instance {{ $labels.instance }})"
+            "summary": "Redis out of system memory{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "redis_memory_used_bytes / redis_total_system_memory_bytes * 100 > 90",
+          "expr": "redis_memory_used_bytes / redis_total_system_memory_bytes * 100 > 90 and redis_total_system_memory_bytes > 0",
           "for": "2m",
           "labels": {
             "routing": "self",
@@ -252,7 +380,7 @@
           "alert": "RedisOutOfConfiguredMaxmemory",
           "annotations": {
             "description": "Redis is running out of configured maxmemory (> 90%)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis out of configured maxmemory (instance {{ $labels.instance }})"
+            "summary": "Redis out of configured maxmemory{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90 and on(instance) redis_memory_max_bytes > 0",
           "for": "2m",
@@ -265,12 +393,44 @@
           }
         },
         {
+          "alert": "RedisEvictedKeys",
+          "annotations": {
+            "description": "Redis is evicting keys because maxmemory has been reached. Check whether maxmemory is sized appropriately, review the eviction policy, or investigate unexpected key growth or missing TTLs.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis evicted keys{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "increase(redis_evicted_keys_total[5m]) > 0",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "RedisClusterFlapping",
+          "annotations": {
+            "description": "Changes have been detected in Redis replica connection. This can occur when replica nodes lose connection to the master and reconnect (a.k.a flapping).\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster flapping{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "changes(redis_connected_slaves[1m]) > 1",
+          "for": "2m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "critical",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
           "alert": "RedisTooManyConnections",
           "annotations": {
             "description": "Redis is running out of connections (> 90% used)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis too many connections (instance {{ $labels.instance }})"
+            "summary": "Redis too many connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "redis_connected_clients / redis_config_maxclients * 100 > 90",
+          "expr": "redis_connected_clients / redis_config_maxclients * 100 > 90 and redis_config_maxclients > 0",
           "for": "2m",
           "labels": {
             "routing": "self",
@@ -284,7 +444,7 @@
           "alert": "RedisNotEnoughConnections",
           "annotations": {
             "description": "Redis instance should have more connections (> 5)\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis not enough connections (instance {{ $labels.instance }})"
+            "summary": "Redis not enough connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "redis_connected_clients < 5",
           "for": "2m",
@@ -300,9 +460,41 @@
           "alert": "RedisRejectedConnections",
           "annotations": {
             "description": "Some connections to Redis has been rejected\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
-            "summary": "Redis rejected connections (instance {{ $labels.instance }})"
+            "summary": "Redis rejected connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
-          "expr": "increase(redis_rejected_connections_total[1m]) > 0",
+          "expr": "increase(redis_rejected_connections_total[1m]) > 5",
+          "for": "1m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "RedisClusterSlotPfail",
+          "annotations": {
+            "description": "Some hash slots of the Redis Cluster are tentatively marked as PFAIL (possibly failing), an early warning sign of node problems before they escalate to a hard FAIL state.\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis cluster slot pfail{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "redis_cluster_slots_pfail > 0",
+          "for": "5m",
+          "labels": {
+            "routing": "self",
+            "service": "analytics-stream",
+            "severity": "warning",
+            "team": "data",
+            "tier": "high"
+          }
+        },
+        {
+          "alert": "RedisMissingBackup",
+          "annotations": {
+            "description": "Redis has not been backed up for 48 hours\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}",
+            "summary": "Redis missing backup{{ with $labels.instance }} (instance {{ . }}){{ end }}"
+          },
+          "expr": "time() - redis_rdb_last_save_timestamp_seconds > 60 * 60 * 48",
           "for": "1m",
           "labels": {
             "routing": "self",

@@ -53,8 +53,8 @@ https://creativecommons.org/licenses/by/4.0/legalcode
 - ✅ Detailed explanation in ATTRIBUTION.md
 
 **Changes Made:**
-- **No changes to alert logic** - Original PromQL expressions preserved
-- **Additions only:**
+- **Corrections to alerts that cannot work as written**, listed in ATTRIBUTION.md
+- **Additions:**
   - Service labels (service, team, tier)
   - Runbook URL annotations
   - Notification channel annotations

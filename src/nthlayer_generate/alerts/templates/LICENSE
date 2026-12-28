@@ -22,13 +22,16 @@ Licensed under CC BY 4.0
 
 ## Modifications
 
-NthLayer uses these templates as-is with the following customizations:
+NthLayer changes these templates as follows:
+- The label matching of PostgresqlTableNotAutoVacuumed and
+  PostgresqlTableNotAutoAnalyzed corrected in databases/postgres.yaml
+- Zero "for" durations raised to 1m in generated files
 - Service-specific labels added (service, team, tier)
 - Runbook URL annotations added
 - Notification channel annotations added
 - Templates filtered by service tier
 
-The original alert expressions and thresholds are preserved.
+All other alert expressions and thresholds are preserved.
 
 ## Usage in NthLayer
 

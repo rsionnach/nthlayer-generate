@@ -140,7 +140,7 @@ tier: critical
 ```
 **Gets:** All alerts (comprehensive monitoring)
 
-Example: 15 postgres alerts (down, replication, vacuum, slow queries, etc.)
+Example, for postgres: down, replication, vacuum, slow queries, etc.
 
 ### Standard Tier
 ```yaml
@@ -148,7 +148,7 @@ tier: standard
 ```
 **Gets:** Critical + Warning alerts (balanced)
 
-Example: 10 postgres alerts (down, replication, critical issues only)
+Example, for postgres: all but `PostgresqlConfigurationChanged`, which is `info`
 
 ### Low Tier
 ```yaml
@@ -156,7 +156,7 @@ tier: low
 ```
 **Gets:** Only critical alerts (minimal noise)
 
-Example: 5 postgres alerts (down, critical replication issues only)
+Example, for postgres: down, restarted, out of connections, too many locks, etc.
 
 ---
 

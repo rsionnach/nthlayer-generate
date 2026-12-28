@@ -86,15 +86,17 @@ SOURCES = {
 
 # Shipped template -> (upstream text, replacement). Each must match exactly
 # once: when upstream changes the text, the sync stops and the patch is due a
-# second look.
+# second look. ATTRIBUTION.md lists them for users, and templates/LICENSE names
+# the files: change those by hand with this.
 #
 # These are alerts that cannot fire as upstream writes them:
-# - Postgres: two sides of a comparison carry different labels, so none match.
-#   Locks and slots: match on instance and job alone, because whether a series
+# - Postgres locks, slots and autovacuum: the two sides of a comparison carry
+#   different labels, so none match.
+#   Locks and slots now match on instance and job alone, because whether a series
 #   has a "server" label depends on the metric and the postgres_exporter version.
 #   So an exporter that serves several servers as one instance mixes them up.
-#   Autovacuum: compare nothing, and leave out a table never vacuumed. The
-#   counters only grow, so nearly every table is past the threshold.
+#   Autovacuum drops the comparison with the threshold: the counters only grow,
+#   so nearly every table would pass it. "> 0" leaves out a table never vacuumed.
 # - Postgres role change: true for one minute, while generate raises "for: 0m"
 #   to 1m.
 # - CouchDB: only one side of the ratio has a "code" label.
@@ -227,12 +229,14 @@ def sync(upstream: Path, commit: str, repo: Path = REPO, dry_run: bool = False) 
     for template in stale:
         print(f"  {'would write' if dry_run else 'wrote'} {template}.yaml")
     if not dry_run:
-        # The counts go first, so an interrupted run leaves a template for the next one.
+        # The templates go last: after an interrupted run one still differs, so
+        # the next run finishes the job.
         (repo / "README.md").write_text(readme, encoding="utf-8")
         stats_file = repo / "alert_stats.json"
         recorded = stats_file.read_text(encoding="utf-8") if stats_file.is_file() else ""
         # An upstream commit that changes no template is not a change here.
-        if stale or re.sub(r'(?<="upstream_commit": ")\w+', commit, recorded) != stats:
+        with_new_commit = re.sub(r'(?<="upstream_commit": ")\w+', commit, recorded)
+        if stale or with_new_commit != stats:
             stats_file.write_text(stats, encoding="utf-8")
         for template in stale:
             paths[template].parent.mkdir(exist_ok=True)

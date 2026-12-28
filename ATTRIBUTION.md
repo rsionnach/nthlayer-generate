@@ -41,7 +41,7 @@ NthLayer includes 47 alert template files sourced from awesome-prometheus-alerts
 - Load Balancers (Nginx, HAProxy, Traefik, Apache)
 - Orchestrators (Kubernetes, Nomad, Istio, Linkerd)
 - Observability (Prometheus, Loki, Thanos, Cortex)
-- And many more (46 technologies total)
+- And many more
 
 ### How We Use It
 

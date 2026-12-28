@@ -23,7 +23,7 @@ Licensed under CC BY 4.0
 ## Modifications
 
 NthLayer changes these templates as follows:
-- The expressions of five alerts in databases/postgres.yaml and one in
+- The expressions of some alerts in databases/postgres.yaml and
   databases/couchdb.yaml corrected, as ATTRIBUTION.md lists
 - Zero "for" durations raised to 1m in generated files
 - Service-specific labels added (service, team, tier)

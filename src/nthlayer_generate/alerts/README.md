@@ -4,7 +4,7 @@ Automatic alert generation from [awesome-prometheus-alerts](https://github.com/s
 
 ## Overview
 
-This module provides alerting rules for 46 technologies, automatically applied based on service dependencies.
+This module provides alerting rules for common technologies, automatically applied based on service dependencies.
 
 ## Quick Start
 
@@ -62,6 +62,9 @@ make, and refreshes them all:
 python scripts/sync_awesome_alerts.py --dry-run   # what would change
 python scripts/sync_awesome_alerts.py
 ```
+
+Never edit a template by hand: a test compares each with its source. The script's
+docstring says how to change one, and what else a refresh needs.
 
 `alert_stats.json` records the upstream commit. A monthly workflow runs the script
 and opens a pull request. To ship another technology, add it to the script's

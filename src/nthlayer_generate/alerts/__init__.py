@@ -4,7 +4,7 @@ NthLayer Alerts Module
 Automatic alert generation from awesome-prometheus-alerts templates.
 
 Features:
-- Alerting rules for 46 technologies
+- Alerting rules for common technologies
 - Automatic dependency detection
 - Tier-based filtering
 - Multi-platform support (Prometheus, Datadog, CloudWatch)

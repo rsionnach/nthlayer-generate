@@ -89,6 +89,7 @@ SOURCES = {
 # - Postgres: two sides of a comparison carry different labels, so none match.
 #   Locks and slots: match on instance and job alone, because whether a series
 #   has a "server" label depends on the metric and the postgres_exporter version.
+#   So an exporter that serves several servers as one instance mixes them up.
 #   Autovacuum: compare nothing, and leave out a table never vacuumed. The
 #   counters only grow, so nearly every table is past the threshold.
 # - Postgres role change: true for one minute, while generate raises "for: 0m"
@@ -205,20 +206,25 @@ def sync(upstream: Path, commit: str, repo: Path = REPO, dry_run: bool = False) 
     if not templates.is_dir():
         raise SyncError(f"no templates directory at {templates}")
 
-    changed = 0
-    for template, text in texts.items():
-        path = templates / f"{template}.yaml"
-        if path.is_file() and path.read_text(encoding="utf-8") == text:
-            continue
-        changed += 1
+    paths = {template: templates / f"{template}.yaml" for template in texts}
+    stale = [
+        template
+        for template, path in paths.items()
+        if not path.is_file() or path.read_text(encoding="utf-8") != texts[template]
+    ]
+    for template in stale:
         print(f"  {'would write' if dry_run else 'wrote'} {template}.yaml")
-        if not dry_run:
-            path.parent.mkdir(exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-    if not dry_run:
+    stats_file = repo / "alert_stats.json"
+    recorded = json.loads(stats_file.read_text(encoding="utf-8")) if stats_file.is_file() else {}
+    # An upstream commit that changes no template is not a change here. The
+    # counts go first, so an interrupted run leaves a template for the next one.
+    if not dry_run and (stale or {**recorded, "upstream_commit": commit} != stats):
         (repo / "README.md").write_text(readme, encoding="utf-8")
-        (repo / "alert_stats.json").write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
-    print(f"{total} alerts in {len(texts)} templates, {changed} changed, from {commit}")
+        stats_file.write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
+        for template in stale:
+            paths[template].parent.mkdir(exist_ok=True)
+            paths[template].write_text(texts[template], encoding="utf-8")
+    print(f"{total} alerts in {len(texts)} templates, {len(stale)} changed, from {commit}")
     return total
 
 

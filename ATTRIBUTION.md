@@ -61,7 +61,7 @@ NthLayer includes 47 alert template files sourced from awesome-prometheus-alerts
   - `PostgresqlTableNotAutoVacuumed` and `PostgresqlTableNotAutoAnalyzed` no longer
     compare a table with a server-wide setting, which matched nothing
   - `PostgresqlTooManyLocksAcquired` and `PostgresqlUnusedReplicationSlot` match on
-    `instance` and `job`
+    `instance` and `job`, so they need one PostgreSQL server per scraped instance
   - `PostgresqlReplicationRoleChanged` looks back 5 minutes, not 1
   - `Couchdb5xxErrorRatioHigh` sums away the `code` label
 - **Corrections in the generated files:**

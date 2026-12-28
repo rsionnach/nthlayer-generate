@@ -118,6 +118,25 @@ class TestSync:
         assert _files(repo) == before
         assert capsys.readouterr().out == f"4 alerts in 3 templates, 0 changed, from {COMMIT}\n"
 
+    def test_a_commit_that_changes_no_template_is_not_recorded(
+        self, upstream: Path, repo: Path
+    ) -> None:
+        """Or the monthly workflow opens a pull request with nothing in it."""
+        sync(upstream, COMMIT, repo)
+        before = _files(repo)
+        sync(upstream, "f" * 40, repo)
+        assert _files(repo) == before
+
+    def test_a_wrong_count_is_corrected_when_no_template_changed(
+        self, upstream: Path, repo: Path
+    ) -> None:
+        sync(upstream, COMMIT, repo)
+        before = _files(repo)
+        stats = json.loads((repo / "alert_stats.json").read_text())
+        (repo / "alert_stats.json").write_text(json.dumps({**stats, "total_alerts": 5}))
+        sync(upstream, COMMIT, repo)
+        assert _files(repo) == before
+
     def test_a_template_that_differs_is_replaced(
         self, upstream: Path, repo: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:

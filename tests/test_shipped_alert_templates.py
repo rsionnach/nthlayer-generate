@@ -42,6 +42,23 @@ def test_every_alert_in_a_template_loads(path: Path) -> None:
     assert {alert.category for alert in alerts} == {path.parent.name}
 
 
+def _as_generated(technology: str) -> list[dict[str, Any]]:
+    """The technology's rules as generate writes them."""
+    return [
+        rule.customize_for_service("api", "t", "critical").validate_and_fix()[0].to_prometheus()
+        for rule in AlertTemplateLoader().load_technology(technology)
+    ]
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
+def test_prometheus_accepts_every_generated_rule(path: Path) -> None:
+    """One expression that does not parse makes Prometheus refuse the whole file."""
+    group = {"name": "g", "rules": _as_generated(path.stem)}
+    loads = {"expr": "vector(1)", "eval_time": "0m", "exp_samples": [{"labels": "{}", "value": 1}]}
+    result = run_rule_tests([group], [{"interval": "1m", "promql_expr_test": [loads]}])
+    assert result.status is PromtoolStatus.PASSED, result
+
+
 @pytest.mark.parametrize("groups", ["", " []", "\n- name: X\n  rules:", "\n- name: X\n  rules: []"])
 def test_a_template_with_no_rules_loads_as_no_alerts(tmp_path: Path, groups: str) -> None:
     (tmp_path / "c").mkdir()
@@ -83,11 +100,7 @@ def _slot(replica: int, old: str, new: str) -> dict[str, str]:
 
 def _fires(technology: str, alert: str, series: dict[str, str], *, step: str) -> bool:
     """Whether ``alert`` fires, as generate writes it, within 30 steps."""
-    rules = [
-        rule.customize_for_service("api", "t", "critical").validate_and_fix()[0].to_prometheus()
-        for rule in AlertTemplateLoader().load_technology(technology)
-        if rule.name == alert
-    ]
+    rules = [rule for rule in _as_generated(technology) if rule["alert"] == alert]
     assert len(rules) == 1
     query = f'count_over_time(ALERTS{{alertname="{alert}",alertstate="firing"}}[30d]) > bool 0'
 

@@ -81,7 +81,8 @@ jobs:
             ### Before merging
 
             - [ ] Read the changed alerts: they go out to every service using the technology
-            - [ ] Re-pin the goldens (`NTHLAYER_UPDATE_GOLDENS=1 pytest tests/golden`) and read their diff
+            - [ ] Re-pin the goldens (`NTHLAYER_UPDATE_GOLDENS=1 pytest tests/golden`) and read their diff.
+                  Do it on a branch of your own: the next run of this workflow resets this one
 
             ### Notes
 

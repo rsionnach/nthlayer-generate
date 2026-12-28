@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.2.4](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.3...v7.2.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* load an alert template that has no rules (opensrm-8qdb) ([811a037](https://github.com/rsionnach/nthlayer-generate/commit/811a0372c54e6a40b049030cb9e44319d6e715ad))
+* refresh the alert templates from upstream (opensrm-yaos) ([9bfe65e](https://github.com/rsionnach/nthlayer-generate/commit/9bfe65e193e20953dc429d52020381705f0c9218))
+
+
+### Documentation
+
+* say which alert names the refresh changes (opensrm-zvnl) ([c52dc14](https://github.com/rsionnach/nthlayer-generate/commit/c52dc148ad72cb234bb9c2a7cfc19d8f44e1dbc5))
+
 ## [7.2.3](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.2...v7.2.3) (2026-12-27)
 
 

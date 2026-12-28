@@ -138,6 +138,15 @@ $ nthlayer validate service.yaml --policies policies.yaml
 
 ---
 
+## ⚠️ Upgrading: restart alerts and other short-lived alerts now fire
+
+About 20 template alerts have a condition that lasts a minute or less, such as
+`PostgresqlRestarted`, `MysqlRestarted` and `RedisReplicationBroken`. generate
+used to raise their `for: 0m` to `1m`, so they never fired. They now keep `0m`
+(opensrm-ktdq): **expect alerts you have not seen before**, several of them
+`critical`. Every other `for: 0m` is still raised to `1m`, so that one bad scrape
+cannot page.
+
 ## ⚠️ Upgrading: the alert templates follow upstream again
 
 The templates are now copies of the current

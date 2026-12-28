@@ -25,7 +25,7 @@
     "  • Pagerduty generation failed: PagerDuty API returned 401 Unauthorized for POST /teams: the API key is invalid or has been revoked",
     "",
     "Generated files:",
-    "  • alerts.yaml (22.1KB)",
+    "  • alerts.yaml (22.2KB)",
     "  • backstage.json (1.8KB)",
     "  • dashboard.json (12.9KB)",
     "  • recording-rules.yaml (5.6KB)",

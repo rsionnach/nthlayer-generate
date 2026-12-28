@@ -186,7 +186,7 @@
             "summary": "Postgresql restarted{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "time() - pg_postmaster_start_time_seconds < 60",
-          "for": "1m",
+          "for": "0m",
           "labels": {
             "routing": "self",
             "service": "identity-service",
@@ -266,7 +266,7 @@
             "summary": "Postgresql dead locks{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "increase(pg_stat_database_deadlocks{datname!~\"template.*|postgres\",datid!=\"0\"}[1m]) > 5",
-          "for": "1m",
+          "for": "0m",
           "labels": {
             "routing": "self",
             "service": "identity-service",
@@ -511,7 +511,7 @@
             "summary": "Redis replication broken{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "delta(redis_connected_slaves[1m]) < 0",
-          "for": "1m",
+          "for": "0m",
           "labels": {
             "routing": "self",
             "service": "identity-service",
@@ -671,7 +671,7 @@
             "summary": "Redis rejected connections{{ with $labels.instance }} (instance {{ . }}){{ end }}"
           },
           "expr": "increase(redis_rejected_connections_total[1m]) > 5",
-          "for": "1m",
+          "for": "0m",
           "labels": {
             "routing": "self",
             "service": "identity-service",

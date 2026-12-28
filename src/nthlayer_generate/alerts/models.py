@@ -172,7 +172,8 @@ class AlertRule:
 
         Fixes:
         1. Label references in annotations that don't exist in PromQL output
-        2. 'for: 0m' duration changed to minimum safe value (1m)
+        2. 'for: 0m' duration changed to minimum safe value (1m), except for alerts
+           whose condition lasts a minute or less
 
         Returns:
             Tuple of (fixed AlertRule, ValidationResult with issues and fixes)

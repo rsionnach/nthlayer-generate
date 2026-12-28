@@ -365,6 +365,12 @@ class TestAlertValidation:
         assert "1m" == fixed.duration
         assert any("for" in fix for fix in result.fixes_applied)
 
+    @pytest.mark.parametrize(("duration", "expected"), [("0m", "0m"), ("0s", "0s"), ("", "1m")])
+    def test_a_short_lived_alert_keeps_its_zero(self, duration: str, expected: str) -> None:
+        """An empty ``for`` is raised even then: Prometheus refuses it."""
+        alert = AlertRule(name="MysqlRestarted", expr="up == 0", duration=duration, severity="info")
+        assert alert.validate_and_fix()[0].duration == expected
+
     def test_preserves_valid_alert(self):
         """Test that valid alerts are not modified."""
         alert = AlertRule(
@@ -505,7 +511,8 @@ class TestForDurationOverride:
 
 
 def test_manifest_alerts_go_through_validation():
-    """A template's ``for: 0m`` is raised to 1m on the manifest path.
+    """A template's ``for: 0m`` is raised to 1m on the manifest path, except for
+    an alert whose condition lasts a minute or less.
 
     Ported from the legacy TestAlertValidationIntegration (opensrm-wo62.4.22).
     alerts/templates/databases/postgres.yaml ships ``for: 0m`` rules, and
@@ -541,5 +548,21 @@ def test_manifest_alerts_go_through_validation():
     from_zero_rules = [(name, d) for name, d in alerts if name in zero_rules_in_template]
 
     assert {name for name, _ in from_zero_rules} == zero_rules_in_template
-    assert all(duration == "1m" for _, duration in from_zero_rules), from_zero_rules
-    assert not [name for name, duration in alerts if duration in zero_durations]
+    keep = {"PostgresqlRestarted", "PostgresqlDeadLocks"}
+    assert {name for name, _ in from_zero_rules} > keep
+    assert all(d == ("0m" if name in keep else "1m") for name, d in from_zero_rules)
+    # payment-api-with-deps.yaml depends on Redis too.
+    zeros = {name for name, duration in alerts if duration in zero_durations}
+    assert zeros == keep | {"RedisRejectedConnections", "RedisReplicationBroken"}
+
+
+def test_a_generated_file_says_where_the_corrections_are_listed(tmp_path: Path) -> None:
+    """CC BY 4.0 asks for the source, the licence and a note of the changes."""
+    from nthlayer_generate.generators.alerts import write_prometheus_yaml
+
+    alerts = AlertTemplateLoader().load_technology("postgres")
+    write_prometheus_yaml(alerts, tmp_path / "alerts.yaml", "api")
+    header = (tmp_path / "alerts.yaml").read_text(encoding="utf-8").split("\n\n")[0]
+    assert "https://github.com/samber/awesome-prometheus-alerts" in header
+    assert "https://creativecommons.org/licenses/by/4.0/" in header
+    assert "nthlayer-generate/blob/main/ATTRIBUTION.md" in header

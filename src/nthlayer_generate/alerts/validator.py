@@ -3,7 +3,7 @@ Alert Validation and Fixing
 
 Validates alert rules and fixes common issues from upstream templates:
 1. Label references in annotations that don't exist in PromQL output
-2. Missing or zero 'for' duration causing false positives on restart
+2. Missing or zero 'for' duration, with which a single bad scrape pages
 """
 
 from __future__ import annotations
@@ -14,6 +14,35 @@ from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from .models import AlertRule
+
+# Shipped alerts whose condition lasts a minute or less: a restart seen in the
+# uptime, or one event in a one-minute window. Raised to 'for: 1m' they could
+# never fire, and one bad scrape does not set them off. A test derives this list
+# from the templates.
+SHORT_LIVED_ALERTS = frozenset(
+    {
+        "ApacheRestart",
+        "CassandraClientRequestUnavailableRead(criteo)",
+        "CassandraClientRequestUnavailableWrite(criteo)",
+        "CassandraHintsCount",
+        "CassandraStorageExceptions(criteo)",
+        "ContainerHighLowChangeCpuUsage",
+        "CorednsPanicCount",
+        "HaproxyServerConnectionErrors(v1)",
+        "HaproxyServerHealthcheckFailure(v1)",
+        "HostEdacCorrectableErrorsDetected",
+        "MysqlRestarted",
+        "PostgresqlDeadLocks",
+        "PostgresqlRestarted",
+        "PrometheusTsdbCheckpointCreationFailures",
+        "PrometheusTsdbCheckpointDeletionFailures",
+        "PrometheusTsdbHeadTruncationsFailed",
+        "PrometheusTsdbWalCorruptions",
+        "PrometheusTsdbWalTruncationsFailed",
+        "RedisRejectedConnections",
+        "RedisReplicationBroken",
+    }
+)
 
 
 @dataclass
@@ -168,7 +197,8 @@ def validate_and_fix_alert(alert: "AlertRule") -> tuple["AlertRule", ValidationR
 
     Fixes:
     1. Label references in annotations that won't exist in query output
-    2. 'for: 0m' duration changed to minimum safe value
+    2. 'for: 0m' duration changed to minimum safe value, except for
+       SHORT_LIVED_ALERTS
 
     Args:
         alert: AlertRule to validate and fix
@@ -227,8 +257,9 @@ def validate_and_fix_alert(alert: "AlertRule") -> tuple["AlertRule", ValidationR
                 fixes.extend(label_fixes)
 
     # Fix 2: Ensure minimum 'for' duration
-    if alert.duration in ("0m", "0s", ""):
-        issues.append(f"Duration '{alert.duration}' may cause false positives on restart")
+    keeps_zero = alert.name in SHORT_LIVED_ALERTS and alert.duration != ""
+    if alert.duration in ("0m", "0s", "") and not keeps_zero:
+        issues.append(f"Duration '{alert.duration}' lets a single bad scrape page")
         new_duration = "1m"
         fixes.append(f"Changed 'for' from '{alert.duration}' to '1m'")
 

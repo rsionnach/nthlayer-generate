@@ -16,6 +16,9 @@ from nthlayer_generate.alertmanager import (
 )
 from nthlayer_generate.alerts.validator import SHORT_LIVED_ALERTS
 
+# An empty list would leave the tests below with nothing to run.
+assert SHORT_LIVED_ALERTS
+
 
 class TestPagerDutyReceiver:
     """Tests for PagerDutyReceiver."""

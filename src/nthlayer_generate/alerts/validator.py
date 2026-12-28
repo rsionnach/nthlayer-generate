@@ -15,10 +15,11 @@ from typing import TYPE_CHECKING, Callable
 if TYPE_CHECKING:
     from .models import AlertRule
 
-# Shipped alerts whose condition lasts a minute or less: a restart seen in the
-# uptime, or one event in a one-minute window. Raised to 'for: 1m' they would
-# miss it, and one bad scrape does not set them off. A test derives this list
-# from the templates.
+# Shipped 'for: 0m' alerts whose expression reads a range window of a minute or
+# less, or an uptime under a minute. One event or restart sets them off for a
+# minute at most, so raised to 'for: 1m' they would miss it; one bad scrape does
+# not set them off. tests/test_shipped_alert_templates.py checks the list: it
+# finds the windows in the templates, and names the restarts.
 SHORT_LIVED_ALERTS = frozenset(
     {
         "ApacheRestart",
@@ -257,8 +258,9 @@ def validate_and_fix_alert(alert: "AlertRule") -> tuple["AlertRule", ValidationR
                 fixes.extend(label_fixes)
 
     # Fix 2: Ensure minimum 'for' duration
-    keeps_zero = alert.name in SHORT_LIVED_ALERTS and alert.duration != ""
-    if alert.duration in ("0m", "0s", "") and not keeps_zero:
+    # (an empty one in any alert, because Prometheus refuses it)
+    is_zero = alert.duration in ("0m", "0s")
+    if alert.duration == "" or (is_zero and alert.name not in SHORT_LIVED_ALERTS):
         issues.append(f"Duration '{alert.duration}' lets a single bad scrape page")
         new_duration = "1m"
         fixes.append(f"Changed 'for' from '{alert.duration}' to '1m'")

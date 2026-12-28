@@ -195,7 +195,9 @@ def _shipped_with_zero_for() -> dict[str, str]:
 
 # The uptime or start time that Lusitaniae/apache_exporter, node_exporter,
 # percona/mongodb_exporter, mysqld_exporter and postgres_exporter
-# (collector/pg_postmaster.go) expose.
+# (collector/pg_postmaster.go) expose. HostRebooted and
+# MongodbInstanceRecentlyRestarted last longer than a minute, so generate raises
+# them and they still fire; the other three keep their zero.
 RESTARTS = {
     "ApacheRestart": ("apache", "apache_uptime_seconds_total", "uptime"),
     "HostRebooted": ("host", "node_boot_time_seconds", "started"),
@@ -238,7 +240,28 @@ def test_an_event_in_a_one_minute_window_fires(
     assert _fires(technology, alert, labelled, step=step) is fires
 
 
-def test_every_alert_over_a_window_of_a_minute_or_less_keeps_its_zero() -> None:
+@pytest.mark.parametrize(
+    ("alert", "step", "fires"),
+    [
+        ("CassandraHintsCount", "10s", True),
+        ("CassandraHintsCount", "15s", False),
+        ("CassandraStorageExceptions(criteo)", "20s", True),
+        ("CassandraStorageExceptions(criteo)", "30s", False),
+    ],
+)
+def test_two_alerts_need_a_shorter_scrape_interval(alert: str, step: str, fires: bool) -> None:
+    """They count changes in the minute; the counter rises at every scrape."""
+    name = {
+        "CassandraHintsCount": "org:apache:cassandra:metrics:storage:totalhints:count",
+        "CassandraStorageExceptions(criteo)": (
+            "org:apache:cassandra:metrics:storage:exceptions:count"
+        ),
+    }[alert]
+    series = {f'cassandra_stats{{instance="i",job="j",name="{name}"}}': "0+1x30"}
+    assert _fires("cassandra", alert, series, step=step) is fires
+
+
+def test_the_short_lived_alerts_are_the_ones_that_keep_their_zero() -> None:
     """A single event leaves such a window before a ``for: 1m`` is over."""
     short = {
         name

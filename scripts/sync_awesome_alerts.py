@@ -196,12 +196,18 @@ def sync(upstream: Path, commit: str, repo: Path = REPO, dry_run: bool = False) 
     """Refresh every template in ``repo`` from the checkout; the alert count."""
     texts, total = read_templates(upstream)
     readme = updated_readme((repo / "README.md").read_text(encoding="utf-8"), total)
-    stats = {
-        "total_alerts": total,
-        "templates": len(texts),
-        "upstream_url": UPSTREAM_URL,
-        "upstream_commit": commit,
-    }
+    stats = (
+        json.dumps(
+            {
+                "total_alerts": total,
+                "templates": len(texts),
+                "upstream_url": UPSTREAM_URL,
+                "upstream_commit": commit,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     templates = repo / "src" / "nthlayer_generate" / "alerts" / "templates"
     if not templates.is_dir():
         raise SyncError(f"no templates directory at {templates}")
@@ -214,13 +220,14 @@ def sync(upstream: Path, commit: str, repo: Path = REPO, dry_run: bool = False) 
     ]
     for template in stale:
         print(f"  {'would write' if dry_run else 'wrote'} {template}.yaml")
-    stats_file = repo / "alert_stats.json"
-    recorded = json.loads(stats_file.read_text(encoding="utf-8")) if stats_file.is_file() else {}
-    # An upstream commit that changes no template is not a change here. The
-    # counts go first, so an interrupted run leaves a template for the next one.
-    if not dry_run and (stale or {**recorded, "upstream_commit": commit} != stats):
+    if not dry_run:
+        # The counts go first, so an interrupted run leaves a template for the next one.
         (repo / "README.md").write_text(readme, encoding="utf-8")
-        stats_file.write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
+        stats_file = repo / "alert_stats.json"
+        recorded = stats_file.read_text(encoding="utf-8") if stats_file.is_file() else ""
+        # An upstream commit that changes no template is not a change here.
+        if stale or re.sub(r'(?<="upstream_commit": ")\w+', commit, recorded) != stats:
+            stats_file.write_text(stats, encoding="utf-8")
         for template in stale:
             paths[template].parent.mkdir(exist_ok=True)
             paths[template].write_text(texts[template], encoding="utf-8")

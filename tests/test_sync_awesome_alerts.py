@@ -127,13 +127,22 @@ class TestSync:
         sync(upstream, "f" * 40, repo)
         assert _files(repo) == before
 
+    @pytest.mark.parametrize(
+        ("name", "text"),
+        [
+            ("README.md", README.replace("1", "5")),
+            ("alert_stats.json", json.dumps({"total_alerts": 5, "upstream_commit": COMMIT})),
+            ("alert_stats.json", ""),
+            ("alert_stats.json", "<<<<<<< HEAD\n{}"),
+        ],
+        ids=["readme count", "stats count", "empty stats", "conflicted stats"],
+    )
     def test_a_wrong_count_is_corrected_when_no_template_changed(
-        self, upstream: Path, repo: Path
+        self, upstream: Path, repo: Path, name: str, text: str
     ) -> None:
         sync(upstream, COMMIT, repo)
         before = _files(repo)
-        stats = json.loads((repo / "alert_stats.json").read_text())
-        (repo / "alert_stats.json").write_text(json.dumps({**stats, "total_alerts": 5}))
+        (repo / name).write_text(text)
         sync(upstream, COMMIT, repo)
         assert _files(repo) == before
 
@@ -144,11 +153,13 @@ class TestSync:
         (repo / TEMPLATES / "databases/sqlserver.yaml").write_text("groups: []\n")
         capsys.readouterr()
 
-        sync(upstream, COMMIT, repo)
+        sync(upstream, "f" * 40, repo)
         assert (repo / TEMPLATES / "databases/sqlserver.yaml").read_bytes() == RULES.encode()
         assert "wrote databases/sqlserver.yaml\n4 alerts in 3 templates, 1 changed" in (
             capsys.readouterr().out
         )
+        stats = json.loads((repo / "alert_stats.json").read_text())
+        assert stats["upstream_commit"] == "f" * 40
 
     def test_a_dry_run_names_the_changes_and_writes_nothing(
         self, upstream: Path, repo: Path, capsys: pytest.CaptureFixture[str]

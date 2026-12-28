@@ -136,7 +136,7 @@ How long an alert's condition must hold before it fires depends on whether the m
 
 A key set to an empty value or `null` overrides nothing: those alerts keep their template's `for`.
 
-Either way, a `for` of `0m` or `0s` (from a template or from `for_duration`), or a template's empty `for`, is raised to `1m`, so a single bad scrape cannot page. The exceptions are about 20 template alerts whose condition lasts a minute or less, such as `PostgresqlRestarted` and `CorednsPanicCount`: they keep a `0m` or `0s`, because raised to `1m` they could never fire.
+Either way, a `for` of `0m` or `0s` (from a template or from `for_duration`), or a template's empty `for`, is raised to `1m`, so a single bad scrape cannot page. The exceptions are about 20 template alerts whose condition lasts a minute or less, such as `PostgresqlRestarted` and `CorednsPanicCount`: they keep a `0m` or `0s`, because raised to `1m` they would miss a restart or a single event.
 
 `SLONotEvaluable` (below) is not a template alert and is never changed by `for_duration`.
 

@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from .models import AlertRule
 
 # Shipped alerts whose condition lasts a minute or less: a restart seen in the
-# uptime, or one event in a one-minute window. Raised to 'for: 1m' they could
-# never fire, and one bad scrape does not set them off. A test derives this list
+# uptime, or one event in a one-minute window. Raised to 'for: 1m' they would
+# miss it, and one bad scrape does not set them off. A test derives this list
 # from the templates.
 SHORT_LIVED_ALERTS = frozenset(
     {

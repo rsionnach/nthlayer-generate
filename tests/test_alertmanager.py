@@ -249,7 +249,7 @@ def _matches(matcher: str, labels: dict[str, str]) -> bool:
 def test_a_short_lived_alert_is_sent_before_it_is_over(alert: str, tier: str, routing: str) -> None:
     """Alertmanager never sends an alert that is over when its group is next sent:
     after ``group_wait`` for the group's first alert, ``group_interval`` later for
-    any other. So each instance has a group, and a restart of its own to report."""
+    any other. So the wait is short, and each instance has its own group."""
     config = generate_alertmanager_config("api", "team", "key", tier=tier, sre_integration_key="s")
     route = config.to_dict()["route"]
     labels = {"service": "api", "routing": routing, "alertname": alert}
@@ -278,6 +278,7 @@ def test_every_other_alert_keeps_its_tiers_wait(alert: str, tier: str, wait: str
 
 
 def test_the_written_file_has_no_yaml_anchors(tmp_path: Path) -> None:
+    """A list that two routes share would be written as an anchor and an alias."""
     config = generate_alertmanager_config("api", "team", "key", sre_integration_key="s")
     config.write(tmp_path / "alertmanager.yaml")
     text = (tmp_path / "alertmanager.yaml").read_text(encoding="utf-8")

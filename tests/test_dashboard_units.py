@@ -224,6 +224,12 @@ def test_a_legacy_query_beside_a_success_ratio_is_plotted_as_written(tmp_path: P
         ("redis.memory", "cache_memory_megabytes", "Redis Memory Usage", "short"),
         ("redis.memory", "redis_used_memory", "Redis Memory Usage", "short"),
         ("mongodb.query_duration", "db_seconds_bucket", "MongoDB Query Duration (p95)", "ms"),
+        (
+            "mongodb.query_duration",
+            "db_milliseconds_bucket",
+            "MongoDB Query Duration (p95)",
+            "short",
+        ),
         ("mongodb.query_duration", "db_latency_bucket", "MongoDB Query Duration (p95)", "short"),
         ("nats.bytes", "nats_in_bytes", "Bytes/sec", "Bps"),
         ("nats.bytes", "nats_in_megabytes", "Bytes/sec", "short"),

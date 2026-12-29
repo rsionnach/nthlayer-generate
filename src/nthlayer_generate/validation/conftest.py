@@ -119,7 +119,8 @@ class ConftestValidator:
             proc = subprocess.run(
                 cmd,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=30,
             )
 
@@ -234,6 +235,16 @@ class ConftestValidator:
                     rule_name="yaml",
                     validator="native",
                     message=f"Invalid YAML: {e}",
+                )
+            )
+            return result
+        except (OSError, UnicodeDecodeError) as e:
+            result.issues.append(
+                ValidationIssue(
+                    severity=Severity.ERROR,
+                    rule_name="file",
+                    validator="native",
+                    message=f"Cannot read {file_path}: {e}",
                 )
             )
             return result

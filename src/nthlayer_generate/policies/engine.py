@@ -25,11 +25,25 @@ class PolicyEngine:
 
     @classmethod
     def from_yaml(cls, path: Path) -> PolicyEngine:
-        """Load policy rules from a YAML file."""
-        with open(path, encoding="utf-8") as f:
-            data = yaml.safe_load(f)
-        rules = _parse_rules(data.get("rules", []))
-        return cls(rules=rules)
+        """Load policy rules from a YAML file.
+
+        Raises:
+            ValueError: If the file cannot be read, or does not hold policy
+                rules. The message names the file.
+        """
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = yaml.safe_load(f)
+        except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+            raise ValueError(f"Cannot read the policies file {path}: {e}") from e
+        if not isinstance(data, dict):
+            raise ValueError(f"The policies file {path} is not a mapping with a rules: list")
+        try:
+            return cls.from_dict(data)
+        except KeyError as e:
+            raise ValueError(f"A rule in the policies file {path} has no {e}") from e
+        except (AttributeError, TypeError, ValueError) as e:
+            raise ValueError(f"The policies file {path} has an invalid rule: {e}") from e
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PolicyEngine:

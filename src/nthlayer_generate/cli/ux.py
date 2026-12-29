@@ -218,7 +218,7 @@ def header(title: str) -> None:
         result = subprocess.run(
             ["gum", "style", "--border", "rounded", "--padding", "0 2", "--bold", title],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
         )
         print(result.stdout)
     else:
@@ -272,7 +272,7 @@ def text_input(message: str, default: str = "", placeholder: str = "") -> str:
         result = _run_gum(
             ["input", "--placeholder", placeholder or message, "--value", default],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
         )
         return result.stdout.strip() if result.returncode == 0 else default
     else:
@@ -297,7 +297,7 @@ def select(message: str, choices: list[str], default: str | None = None) -> str:
         result = _run_gum(
             ["choose", *choices],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
         )
         return result.stdout.strip() if result.returncode == 0 else (default or choices[0])
     else:
@@ -313,7 +313,7 @@ def multi_select(message: str, choices: list[str], defaults: list[str] | None = 
     """Select multiple items from a list."""
     if has_gum():
         args = ["choose", "--no-limit", *choices]
-        result = _run_gum(args, capture_output=True, text=True)
+        result = _run_gum(args, capture_output=True, encoding="utf-8")
         if result.returncode == 0:
             return [line.strip() for line in result.stdout.strip().split("\n") if line.strip()]
         return defaults or []
@@ -335,7 +335,7 @@ def password_input(message: str) -> str:
         result = _run_gum(
             ["input", "--password", "--placeholder", message],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
         )
         return result.stdout.strip() if result.returncode == 0 else ""
     else:

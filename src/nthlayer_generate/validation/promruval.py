@@ -75,7 +75,8 @@ class PromruvalLinter:
             result = subprocess.run(
                 [self._promruval_path, "version"],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=10,
             )
             # promruval version output varies
@@ -137,7 +138,8 @@ class PromruvalLinter:
             proc_result = subprocess.run(
                 cmd,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=60,
             )
 
@@ -252,7 +254,8 @@ class PromruvalLinter:
             result = subprocess.run(
                 [self._promruval_path, "validation-docs"],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=10,
             )
             # Parse validator names from output

@@ -196,7 +196,7 @@ class FileSecretBackend(BaseSecretBackend):
             with open(self.credentials_file, encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
             if not isinstance(data, dict):
-                raise TypeError(f"a {type(data).__name__}, not a mapping")
+                raise TypeError  # not a mapping
             self._cache = data
         except Exception as e:
             # The type only: a YAML error quotes the line, which holds a secret.

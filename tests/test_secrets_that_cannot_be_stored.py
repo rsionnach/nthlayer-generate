@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from structlog.testing import capture_logs
 
 from nthlayer_generate.config import cli as config_cli
 from nthlayer_generate.config.secrets import (
@@ -42,16 +43,23 @@ def test_storing_a_secret_leaves_a_credentials_file_it_cannot_read(
 ) -> None:
     path = tmp_path / "credentials.yaml"
     path.write_bytes(contents)
-    backend = FileSecretBackend(path)
-    assert backend.get_secret("grafana/api_key") is None
-    assert backend.list_secrets() == []
-    with pytest.raises(OSError) as raised:
-        backend.set_secret("slack/webhook_url", "new")
+    with capture_logs() as logs, pytest.raises(OSError) as raised:
+        FileSecretBackend(path).set_secret("slack/webhook_url", "new")  # not read before
     assert path.read_bytes() == contents
     # the reason is the error's type: a YAML error quotes the line, and its secret
     assert str(raised.value) == (
         f"{path} could not be read as YAML ({reason}); fix or remove it first"
     )
+    assert logs == [
+        {"event": "failed_to_load_credentials", "error": reason, "log_level": "warning"}
+    ]
+
+    backend = FileSecretBackend(path)
+    assert backend.get_secret("grafana/api_key") is None
+    assert backend.list_secrets() == []
+    with pytest.raises(OSError):
+        backend.set_secret("slack/webhook_url", "new")
+    assert path.read_bytes() == contents
 
 
 def test_a_secret_whose_write_failed_is_not_written_with_the_next(tmp_path: Path) -> None:

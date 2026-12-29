@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -244,6 +246,16 @@ def test_gum_prints_a_header_itself(
     assert capfdbinary.readouterr().out == (
         b"\xe9 style --border rounded --padding 0 2 --bold Validate\n\n"
     )
+
+
+def test_a_header_keeps_its_place_when_the_output_is_piped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _on_path(tmp_path, monkeypatch, "gum")
+    (tmp_path / "gum").write_text('#!/bin/sh\nfor last; do :; done\necho "$last"\n', "utf-8")
+    script = "from nthlayer_generate.cli import ux; ux.header('First'); ux.info('Second')"
+    piped = subprocess.run([sys.executable, "-c", script], capture_output=True, check=True)
+    assert piped.stdout.decode("utf-8").splitlines() == ["First", "", "ℹ Second"]
 
 
 @pytest.mark.parametrize(

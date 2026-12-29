@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.7](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.6...v7.2.7) (2026-12-29)
+
+
+### Bug Fixes
+
+* show each dashboard panel's unit (opensrm-v5t1) ([9a3a46e](https://github.com/rsionnach/nthlayer-generate/commit/9a3a46eb1ea1f49587729c52cc9128a60abe0274))
+
 ## [7.2.6](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.5...v7.2.6) (2026-12-29)
 
 

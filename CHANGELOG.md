@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.2.6](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.5...v7.2.6) (2026-12-29)
+
+
+### Bug Fixes
+
+* notify for short-lived alerts at any tier (opensrm-um1ie) ([0fdb578](https://github.com/rsionnach/nthlayer-generate/commit/0fdb578055755ef7ea72763b4920e923a796e4b0))
+
+
+### Documentation
+
+* say how repeat alerts are sent (opensrm-um1ie) ([14aa2a8](https://github.com/rsionnach/nthlayer-generate/commit/14aa2a8266d73c4bd4cc2e34affd3a5f8c7b9795))
+* say who gets an alertmanager.yaml (opensrm-1hglg) ([18e40be](https://github.com/rsionnach/nthlayer-generate/commit/18e40be4c6b85d223caa3764b2585f53ddc502ce))
+
 ## [7.2.5](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.4...v7.2.5) (2026-12-28)
 
 

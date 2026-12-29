@@ -241,7 +241,7 @@ def test_a_legacy_query_beside_a_success_ratio_is_plotted_as_written(tmp_path: P
         ("http.requests_total", "hits", "Request Rate", "reqps"),
     ],
 )
-def test_a_metric_that_does_not_name_its_unit_gets_none(
+def test_a_time_or_size_unit_needs_a_metric_that_names_it(
     tmp_path: Path, intent: str, metric: str, title: str, unit: str
 ) -> None:
     manifest = _legacy("redis", "kafka", "mongodb", "nats")

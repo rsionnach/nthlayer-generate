@@ -167,6 +167,7 @@ class ManifestDashboardBuilder:
                 spec["judgment_type"] = slo.judgment_type
             if has_own_queries(slo):
                 spec["own_queries"] = True
+            # Read by the SLO panel, which plots a 0-1 ratio as a percentage.
             if _plots_good_over_total(slo):
                 spec["query_is_ratio"] = True
             # What the SLO panel plots when the SLO has no query of its own:
@@ -303,9 +304,10 @@ def build_dashboard_from_manifest(
 def _plots_good_over_total(slo: SLODefinition) -> bool:
     """Whether the SLO's own query is its good/total ratio, 0-1.
 
-    nthlayer-common composes that query from a v2 ratioMetric. An SLO can also
-    declare a query beside its good, bad and total ones (v2 with bad and total,
-    or the legacy format), and then the panel plots that query instead.
+    nthlayer-common composes that query from a v2 ratioMetric, and this compares
+    against the exact text it writes (nthlayer_common/manifest/openslo/parser.py).
+    An SLO can also declare a query beside its good, bad and total ones (v2 with
+    bad and total, or the legacy format), and then the panel plots that query.
     """
     composed = f"({slo.good_query}) / ({slo.total_query})"
     return has_own_queries(slo) and slo.indicator_query == composed

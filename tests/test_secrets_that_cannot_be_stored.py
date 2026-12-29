@@ -74,6 +74,25 @@ def test_a_secret_whose_write_failed_is_not_written_with_the_next(tmp_path: Path
     assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"slack": {"webhook_url": "new"}}
 
 
+def test_a_failed_secret_in_an_existing_section_is_not_written_with_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "credentials.yaml"
+    path.write_text("grafana: {api_key: kept}\n", encoding="utf-8")
+    backend = FileSecretBackend(path)
+
+    def full(*args: object, **kwargs: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "mkdir", full)
+        with pytest.raises(OSError, match="No space left"):
+            backend.set_secret("grafana/other", "failed")
+    assert backend.set_secret("slack/webhook_url", "new")
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert saved == {"grafana": {"api_key": "kept"}, "slack": {"webhook_url": "new"}}
+
+
 def test_storing_a_secret_in_an_empty_credentials_file(tmp_path: Path) -> None:
     path = tmp_path / "credentials.yaml"
     path.write_text("# none yet\n", encoding="utf-8")

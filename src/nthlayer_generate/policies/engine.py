@@ -42,7 +42,7 @@ class PolicyEngine:
             return cls.from_dict(data)
         except KeyError as e:
             raise ValueError(f"A rule in the policies file {path} has no {e}") from e
-        except (AttributeError, TypeError, ValueError) as e:
+        except (TypeError, ValueError) as e:
             raise ValueError(f"The policies file {path} has an invalid rule: {e}") from e
 
     @classmethod

@@ -185,43 +185,62 @@ def test_an_slo_file_that_cannot_be_read_is_a_parser_error(tmp_path: Path, unrea
 
 # --- what another program prints is UTF-8, and a stray byte is not a crash ---
 
-# Prints a byte that is not UTF-8, then what each caller looks for.
-A_TOOL = f"""#!/bin/sh
-printf '\\351\\n'
-echo 'tool, version {PROMTOOL_VERSION} (x)'
-echo '- hasLabels caf\303\251'
+# One line: a byte that is not UTF-8, then "café" in UTF-8, where each caller
+# looks (conftest's text output is read for FAIL). DECODED is that line read as
+# UTF-8 with the stray byte replaced.
+A_TOOL = """#!/bin/sh
+printf -- '- \\351caf\\303\\251 version \\351caf\\303\\251 FAIL\\n'
 """
+DECODED = "- \N{REPLACEMENT CHARACTER}café version \N{REPLACEMENT CHARACTER}café FAIL"
+WORD = "\N{REPLACEMENT CHARACTER}café"
+
+
+def _promtool_test_output(rules: Path) -> str:
+    """run_rule_tests runs only the pinned version, so that is answered first."""
+    answer = f'[ "$1" = --version ] && echo "version {PROMTOOL_VERSION}" && exit\n'
+    tool = rules.parent / "promtool"
+    tool.write_text(A_TOOL.replace("printf", answer + "printf", 1), encoding="utf-8")
+    return run_rule_tests([], [{"alert_rule_test": [1]}]).output
+
+
+def _conftest_message(rules: Path) -> str:
+    policies = rules.parent / "policies"
+    policies.mkdir()
+    return ConftestValidator(policy_dir=policies)._validate_with_conftest(rules).issues[0].message
 
 
 @pytest.mark.parametrize(
-    ("tool", "call"),
+    ("tool", "call", "text"),
     [
-        ("promtool", lambda path: promtool_version(find_promtool())),
-        ("promtool", lambda path: run_rule_tests([], [{"alert_rule_test": [1]}]).version),
-        ("pint", lambda path: PintLinter().get_version()),
-        ("pint", lambda path: PintLinter().lint_file(path).pint_version),
-        ("promruval", lambda path: PromruvalLinter().get_version()),
+        ("promtool", lambda rules: promtool_version(find_promtool()), WORD),
+        ("promtool", _promtool_test_output, DECODED + "\n"),
+        ("pint", lambda rules: PintLinter().get_version(), DECODED),
+        ("pint", lambda rules: PintLinter().lint_file(rules).raw_output, DECODED + "\n"),
+        ("promruval", lambda rules: PromruvalLinter().get_version(), DECODED),
+        (
+            "promruval",
+            lambda rules: PromruvalLinter().validate_file(rules).issues[0].message,
+            DECODED,
+        ),
+        ("promruval", lambda rules: PromruvalLinter().list_validators()[0], WORD),
+        ("conftest", _conftest_message, DECODED),
     ],
-    ids=["promtool-version", "promtool-test", "pint-version", "pint-lint", "promruval-version"],
+    ids=[
+        "promtool-version",
+        "promtool-test",
+        "pint-version",
+        "pint-lint",
+        "promruval-version",
+        "promruval-validate",
+        "promruval-docs",
+        "conftest",
+    ],
 )
-def test_a_tool_s_output_with_a_stray_byte_is_still_read(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool: str, call: Any
+def test_a_tool_s_output_is_read_as_utf_8_and_a_stray_byte_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool: str, call: Any, text: str
 ) -> None:
     rules = _on_path(tmp_path, monkeypatch, tool)
-    assert call(rules) == PROMTOOL_VERSION
-
-
-def test_promruval_and_conftest_output_with_a_stray_byte_is_still_read(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    rules = _on_path(tmp_path, monkeypatch, "promruval")
-    assert PromruvalLinter().list_validators() == ["hasLabels"]
-    assert PromruvalLinter().validate_file(rules).file_path == rules
-    _on_path(tmp_path, monkeypatch, "conftest")
-    policies = tmp_path / "policies"
-    policies.mkdir()
-    result = ConftestValidator(policy_dir=policies)._validate_with_conftest(rules)
-    assert result.file_path == rules
+    assert call(rules) == text
 
 
 def _on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool: str) -> Path:

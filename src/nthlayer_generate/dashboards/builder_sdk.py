@@ -281,7 +281,7 @@ class DashboardBuilderSDK:
                 # A good/total ratio is 0-1 and its target a percentage. Any
                 # other query may be a duration or a rate, and nothing says
                 # which, so it is plotted as written, with no unit.
-                is_ratio = isinstance(slo_spec, dict) and slo_spec.get("own_queries")
+                is_ratio = isinstance(slo_spec, dict) and slo_spec.get("query_is_ratio")
                 if is_ratio:
                     expr = f"({expr}) * 100"
                 unit = "percent" if is_ratio else None

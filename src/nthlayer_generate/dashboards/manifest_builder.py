@@ -11,7 +11,12 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 import structlog
-from nthlayer_common.manifest import Dependency, ReliabilityManifest, SourceFormat
+from nthlayer_common.manifest import (
+    Dependency,
+    ReliabilityManifest,
+    SLODefinition,
+    SourceFormat,
+)
 
 from nthlayer_generate.core.slo_kind import slo_kind
 from nthlayer_generate.core.slo_queries import has_own_queries
@@ -162,6 +167,8 @@ class ManifestDashboardBuilder:
                 spec["judgment_type"] = slo.judgment_type
             if has_own_queries(slo):
                 spec["own_queries"] = True
+            if _plots_good_over_total(slo):
+                spec["query_is_ratio"] = True
             # What the SLO panel plots when the SLO has no query of its own:
             # the series the recording rules write for it (opensrm-z3lx).
             if slo.name in value_series:
@@ -291,6 +298,17 @@ def build_dashboard_from_manifest(
         prometheus_url=prometheus_url,
     )
     return builder.build()
+
+
+def _plots_good_over_total(slo: SLODefinition) -> bool:
+    """Whether the SLO's own query is its good/total ratio, 0-1.
+
+    nthlayer-common composes that query from a v2 ratioMetric. An SLO can also
+    declare a query beside its good, bad and total ones (v2 with bad and total,
+    or the legacy format), and then the panel plots that query instead.
+    """
+    composed = f"({slo.good_query}) / ({slo.total_query})"
+    return has_own_queries(slo) and slo.indicator_query == composed
 
 
 def _slo_panel_query(slo: Any, series: str) -> str:

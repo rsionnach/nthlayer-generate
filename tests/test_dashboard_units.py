@@ -138,6 +138,28 @@ def test_an_slo_of_one_query_is_plotted_as_written(tmp_path: Path) -> None:
     assert "unit" not in _defaults(panel)
 
 
+P99 = "histogram_quantile(0.99, sum by (le) (rate(rpc_seconds_bucket[5m])))"
+
+
+def test_a_v2_query_beside_a_bad_ratio_is_plotted_as_written(tmp_path: Path) -> None:
+    """The SLO has a ratio, but its panel plots the other query."""
+    ratio = {"counter": True, "bad": _query("sum(up == 0)"), "total": _query("count(up)")}
+    doc = _v2("probes", {"ratioMetric": ratio, "query": P99})
+    panel = _build(tmp_path, doc)["probes"]
+    assert panel["targets"][0]["expr"] == P99
+    assert "unit" not in _defaults(panel)
+
+
+def test_a_legacy_query_beside_a_success_ratio_is_plotted_as_written(tmp_path: Path) -> None:
+    manifest = _legacy()
+    ratio = {"good_query": "sum(up)", "total_query": "count(up)"}
+    spec = {"objective": 99, "indicator": {"query": P99}, "indicators": [{"success_ratio": ratio}]}
+    manifest["resources"].append({"kind": "SLO", "name": "latency", "spec": spec})
+    panel = _build(tmp_path, manifest)["latency"]
+    assert panel["targets"][0]["expr"] == P99
+    assert "unit" not in _defaults(panel)
+
+
 @pytest.mark.parametrize(
     ("intent", "metric", "title", "unit"),
     [

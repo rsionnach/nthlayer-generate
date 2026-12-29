@@ -25,7 +25,9 @@
           {
             "description": "Target: 99.5%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -51,7 +53,9 @@
           {
             "description": "Target: 95.0%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -90,7 +94,9 @@
           {
             "description": "Total requests per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "reqps"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -116,7 +122,9 @@
           {
             "description": "Percentage of requests returning 5xx errors",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -142,7 +150,9 @@
           {
             "description": "95th percentile request duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {

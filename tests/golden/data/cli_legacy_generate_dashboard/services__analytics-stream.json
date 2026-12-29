@@ -25,7 +25,9 @@
           {
             "description": "Target: 99.5%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -51,7 +53,9 @@
           {
             "description": "Target: 95.0%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -90,7 +94,9 @@
           {
             "description": "Events processed per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -116,7 +122,9 @@
           {
             "description": "Percentage of events failing",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -142,7 +150,9 @@
           {
             "description": "95th percentile event processing duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -181,7 +191,9 @@
           {
             "description": "Active MongoDB connections",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -207,7 +219,9 @@
           {
             "description": "Database operations per second by type",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "ops"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -233,7 +247,9 @@
           {
             "description": "Query execution time (95th percentile)",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -259,7 +275,9 @@
           {
             "description": "Redis memory consumption",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "bytes"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -285,7 +303,11 @@
           {
             "description": "Cache hit rate - should be >90% for good performance",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "max": 100,
+                "min": 0,
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -311,7 +333,9 @@
           {
             "description": "Number of connected clients",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -337,7 +361,9 @@
           {
             "description": "Cache hits and misses per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -368,7 +394,9 @@
           {
             "description": "Keys evicted due to memory pressure - should be zero",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -394,7 +422,9 @@
           {
             "description": "Keys expired per second due to TTL",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -420,7 +450,9 @@
           {
             "description": "Redis commands processed per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -446,7 +478,9 @@
           {
             "description": "Total number of keys in database",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {

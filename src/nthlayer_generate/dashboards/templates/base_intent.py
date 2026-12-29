@@ -17,6 +17,12 @@ from nthlayer_generate.dashboards.templates.base import TechnologyTemplate
 
 logger = structlog.get_logger()
 
+# What a metric's name has to contain for a panel to show it in this unit. An
+# intent can resolve to a metric on another scale (kafka_consumergroup_lag counts
+# messages, http_server_duration_bucket is in milliseconds), and Prometheus names
+# end in the base unit. A panel whose metric does not say is shown as a number.
+_BASE_UNITS = {"s": "_seconds", "ms": "_seconds", "bytes": "_bytes", "Bps": "_bytes"}
+
 
 class IntentBasedTemplate(TechnologyTemplate):
     """
@@ -110,6 +116,7 @@ class IntentBasedTemplate(TechnologyTemplate):
         targets = []
         all_resolved = True
         unresolved_intents = []
+        unit = spec.unit
 
         for query_spec in spec.queries:
             result = self._resolve_intent(query_spec.intent)
@@ -124,6 +131,8 @@ class IntentBasedTemplate(TechnologyTemplate):
 
                 # Build target with resolved metric
                 expr = query_spec.build_query(result.metric_name, service_name, extra_metrics)
+                if _BASE_UNITS.get(spec.unit, "") not in result.metric_name:
+                    unit = "short"
                 metric_prefix = result.metric_name.split("_")[0]
                 targets.append(
                     Target(
@@ -154,7 +163,7 @@ class IntentBasedTemplate(TechnologyTemplate):
             panel_type=self._panel_type_to_string(spec.panel_type),
             targets=targets,
             description=spec.description,
-            unit=spec.unit,
+            unit=unit,
             grid_pos={"h": spec.height, "w": spec.width, "x": 0, "y": 0},
         )
 

@@ -859,7 +859,9 @@
           {
             "description": "Total requests per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "reqps"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -885,7 +887,9 @@
           {
             "description": "Percentage of requests returning 5xx errors",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -911,7 +915,9 @@
           {
             "description": "95th percentile request duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -950,7 +956,9 @@
           {
             "description": "Elasticsearch cluster health (0=green, 1=yellow, 2=red)",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -976,7 +984,9 @@
           {
             "description": "Number of active and relocating shards",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1007,7 +1017,9 @@
           {
             "description": "Search queries per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1033,7 +1045,9 @@
           {
             "description": "Search query latency (95th percentile)",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1059,7 +1073,9 @@
           {
             "description": "Documents indexed per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "ops"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1085,7 +1101,9 @@
           {
             "description": "Total size of all indices",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "bytes"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1111,7 +1129,9 @@
           {
             "description": "Total number of documents across all indices",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1137,7 +1157,11 @@
           {
             "description": "JVM heap memory utilization percentage",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "max": 100,
+                "min": 0,
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1163,7 +1187,9 @@
           {
             "description": "Garbage collection time per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1189,7 +1215,9 @@
           {
             "description": "Redis memory consumption",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "bytes"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1215,7 +1243,11 @@
           {
             "description": "Cache hit rate - should be >90% for good performance",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "max": 100,
+                "min": 0,
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1241,7 +1273,9 @@
           {
             "description": "Number of connected clients",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1267,7 +1301,9 @@
           {
             "description": "Cache hits and misses per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1298,7 +1334,9 @@
           {
             "description": "Keys evicted due to memory pressure - should be zero",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1324,7 +1362,9 @@
           {
             "description": "Keys expired per second due to TTL",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1350,7 +1390,9 @@
           {
             "description": "Redis commands processed per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1376,7 +1418,9 @@
           {
             "description": "Total number of keys in database",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {

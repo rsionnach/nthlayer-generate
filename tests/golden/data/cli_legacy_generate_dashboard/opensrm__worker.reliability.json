@@ -25,7 +25,9 @@
           {
             "description": "Target: 99.9%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -51,7 +53,9 @@
           {
             "description": "Target: 100.0%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -77,7 +81,9 @@
           {
             "description": "Target: 0.5%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -116,7 +122,9 @@
           {
             "description": "Jobs/notifications processed per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -142,7 +150,9 @@
           {
             "description": "Percentage of jobs/notifications failing",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -168,7 +178,9 @@
           {
             "description": "95th percentile processing duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {

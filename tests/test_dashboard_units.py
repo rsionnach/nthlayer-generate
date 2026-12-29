@@ -1,0 +1,167 @@
+"""Every panel says what it measures, and its query is on that scale (opensrm-v5t1).
+
+Grafana's ``percent`` is 0-100 and ``percentunit`` 0-1
+(https://grafana.com/docs/grafana/latest/panels-visualizations/configure-standard-options/#unit).
+A Prometheus metric names its base unit, seconds or bytes
+(https://prometheus.io/docs/practices/naming/).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from golden._corpus import V2_EXAMPLES
+from nthlayer_common.manifest import load_manifest
+
+from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
+from nthlayer_generate.dashboards.templates import get_template_or_none
+
+TECHNOLOGIES = ["elasticsearch", "http", "kafka", "mongodb", "mysql", "postgresql", "redis"]
+
+
+def _panels(dashboard: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every panel that queries something, by descent into rows."""
+    found = []
+    for panel in dashboard.get("panels", []):
+        found += _panels(panel)
+        if panel.get("targets"):
+            found.append(panel)
+    return found
+
+
+def _defaults(panel: dict[str, Any]) -> dict[str, Any]:
+    return panel["fieldConfig"]["defaults"]
+
+
+def _build(tmp_path: Path, manifest: dict[str, Any], **options: Any) -> dict[str, dict[str, Any]]:
+    path = tmp_path / "service.yaml"
+    path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+    loaded = load_manifest(path, suppress_deprecation_warning=True)
+    dashboard = ManifestDashboardBuilder(loaded, **options).build()["dashboard"]
+    return {panel["title"]: panel for panel in _panels(dashboard)}
+
+
+def _legacy(*databases: str, **service: Any) -> dict[str, Any]:
+    """The legacy format is the one that names a dependency's technology."""
+    entries = [{"name": f"{d}-main", "type": d} for d in databases]
+    return {
+        "service": {"name": "shop", "team": "t", "tier": "high", "type": "api", **service},
+        "resources": [{"kind": "Dependencies", "name": "deps", "spec": {"databases": entries}}],
+    }
+
+
+def test_each_technology_panel_carries_its_unit(tmp_path: Path) -> None:
+    panels = _build(tmp_path, _legacy("postgresql", "redis", "mysql", "elasticsearch"))
+    units = {title: _defaults(panel).get("unit") for title, panel in panels.items()}
+    assert units["Error Rate"] == "percent"
+    assert units["Request Rate"] == "reqps"
+    assert units["Request Latency (p95)"] == "s"
+    assert units["Database Size"] == "bytes"  # a stat
+    assert units["Cache Hit Rate"] == "percent"  # a gauge
+    assert units["Connected Clients"] == "short"
+    assert None not in units.values()
+
+
+def test_a_gauge_runs_over_its_whole_scale(tmp_path: Path) -> None:
+    """Without a maximum, Grafana draws a gauge up to the largest value it saw."""
+    panels = _build(tmp_path, _legacy("postgresql", "redis", "elasticsearch"))
+    gauges = [panel for panel in panels.values() if panel["type"] == "gauge"]
+    assert len(gauges) == 4
+    for panel in gauges:
+        assert (_defaults(panel)["min"], _defaults(panel)["max"]) == (0, 100)
+
+
+@pytest.mark.parametrize("technology", TECHNOLOGIES)
+def test_a_percent_panel_plots_0_to_100(technology: str) -> None:
+    template = get_template_or_none(technology)
+    assert template is not None
+    specs = template.get_panel_specs()
+    assert specs
+    for spec in specs:
+        for query in spec.queries:
+            scaled = query.query_template.rstrip().endswith("* 100")
+            assert scaled == (spec.unit == "percent"), spec.title
+
+
+def _query(query: str) -> dict[str, Any]:
+    return {"metricSource": {"type": "Prometheus", "spec": {"query": query}}}
+
+
+def _v2(name: str, indicator: dict[str, Any], **objective: Any) -> dict[str, Any]:
+    """The spec's v2 stream example with one inline OpenSLO SLO of its own."""
+    doc = yaml.safe_load((V2_EXAMPLES / "services" / "stream.yaml").read_text(encoding="utf-8"))
+    doc["spec"]["slo"] = [
+        {
+            "apiVersion": "openslo/v1",
+            "kind": "SLO",
+            "metadata": {"name": name},
+            "spec": {
+                "service": doc["spec"]["service"]["name"],
+                "indicator": {"metadata": {"name": name}, "spec": indicator},
+                "timeWindow": [{"duration": "30d", "isRolling": True}],
+                "objectives": [{"target": 0.99, **objective}],
+            },
+        }
+    ]
+    return doc
+
+
+def test_an_slo_of_good_and_total_queries_plots_a_percentage(tmp_path: Path) -> None:
+    """It is read against "Target: 99.0%", as the recorded SLOs are."""
+    ratio = {"counter": True, "good": _query("sum(up) or vector(0)"), "total": _query("count(up)")}
+    panel = _build(tmp_path, _v2("probes", {"ratioMetric": ratio}))["probes"]
+    assert panel["description"] == "Target: 99.0%"
+    assert panel["targets"][0]["expr"] == "((sum(up) or vector(0)) / (count(up))) * 100"
+    assert _defaults(panel)["unit"] == "percent"
+
+
+def test_a_recorded_slo_is_a_percentage(tmp_path: Path) -> None:
+    """nthlayer-common composes no query for bad and total, so the panel reads
+    the 0-1 series the recording rules write."""
+    ratio = {"counter": True, "bad": _query("sum(up == 0)"), "total": _query("count(up)")}
+    panel = _build(tmp_path, _v2("probes", {"ratioMetric": ratio}))["probes"]
+    assert panel["targets"][0]["expr"].startswith("slo:sli:ratio{")
+    assert panel["targets"][0]["expr"].endswith("} * 100")
+    assert _defaults(panel)["unit"] == "percent"
+
+
+def test_an_slo_of_one_query_is_plotted_as_written(tmp_path: Path) -> None:
+    """The query may be a duration or a rate, and nothing says which."""
+    query = "max(stream_consumer_lag_seconds)"
+    indicator = {"thresholdMetric": _query(query)}
+    doc = _v2("throughput", indicator, op="gte", value=30)
+    panel = _build(tmp_path, doc)["throughput"]
+    assert panel["targets"][0]["expr"] == query
+    assert "unit" not in _defaults(panel)
+
+
+@pytest.mark.parametrize(
+    ("intent", "metric", "title", "unit"),
+    [
+        ("http.request_duration", "rpc_duration_seconds_bucket", "Request Latency (p95)", "s"),
+        # OpenTelemetry's older HTTP metric, in milliseconds.
+        ("http.request_duration", "http_server_duration_bucket", "Request Latency (p95)", "short"),
+        ("http.request_duration", "rpc_milliseconds_bucket", "Request Latency (p95)", "short"),
+        ("redis.memory", "cache_memory_bytes", "Redis Memory Usage", "bytes"),
+        ("redis.memory", "redis_used_memory", "Redis Memory Usage", "short"),
+        ("mongodb.query_duration", "db_seconds_bucket", "MongoDB Query Duration (p95)", "ms"),
+        ("mongodb.query_duration", "db_latency_bucket", "MongoDB Query Duration (p95)", "short"),
+        ("nats.bytes", "nats_in_bytes", "Bytes/sec", "Bps"),
+        ("nats.bytes", "nats_in_traffic", "Bytes/sec", "short"),
+        # A count of messages.
+        ("kafka.consumer_lag", "kafka_consumergroup_lag", "Kafka Consumer Lag", "short"),
+        # A ratio or a rate is one whatever the metric is called.
+        ("http.requests_total", "hits", "Error Rate", "percent"),
+        ("http.requests_total", "hits", "Request Rate", "reqps"),
+    ],
+)
+def test_a_metric_that_does_not_name_its_unit_gets_none(
+    tmp_path: Path, intent: str, metric: str, title: str, unit: str
+) -> None:
+    manifest = _legacy("redis", "kafka", "mongodb", "nats")
+    panel = _build(tmp_path, manifest, custom_metric_overrides={intent: metric})[title]
+    assert metric in panel["targets"][0]["expr"]
+    assert _defaults(panel)["unit"] == unit

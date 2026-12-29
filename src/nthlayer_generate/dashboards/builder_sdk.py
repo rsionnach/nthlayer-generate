@@ -278,6 +278,13 @@ class DashboardBuilderSDK:
             if slo_query:
                 # Use provided query (substitute variables)
                 expr = slo_query.replace("${service}", "$service")
+                # A good/total ratio is 0-1 and its target a percentage. Any
+                # other query may be a duration or a rate, and nothing says
+                # which, so it is plotted as written, with no unit.
+                is_ratio = isinstance(slo_spec, dict) and slo_spec.get("own_queries")
+                if is_ratio:
+                    expr = f"({expr}) * 100"
+                unit = "percent" if is_ratio else None
                 prom_query = self.adapter.create_prometheus_query(expr=expr, legend_format=slo_name)
             elif value_query:
                 # The series the recording rules write for this SLO, as a
@@ -285,6 +292,7 @@ class DashboardBuilderSDK:
                 prom_query = self.adapter.create_prometheus_query(
                     expr=value_query, legend_format=slo_name
                 )
+                unit = "percent"
             else:
                 # No query of its own and no recorded series: nothing plots
                 # this SLO, so it gets no panel. A query guessed from its name
@@ -296,7 +304,7 @@ class DashboardBuilderSDK:
                 title=slo_name,
                 description=f"Target: {objective}%",
                 queries=[prom_query],
-                unit="percent",
+                unit=unit,
             )
 
             panels.append(panel)
@@ -681,12 +689,16 @@ class DashboardBuilderSDK:
                     title=old_panel.title,
                     description=getattr(old_panel, "description", ""),
                     query=queries[0],
+                    unit=getattr(old_panel, "unit", None),
                 )
             elif panel_type == "gauge":
                 return self.adapter.create_gauge_panel(
                     title=old_panel.title,
                     description=getattr(old_panel, "description", ""),
                     query=queries[0],
+                    unit=getattr(old_panel, "unit", None),
+                    minimum=getattr(old_panel, "min", None),
+                    maximum=getattr(old_panel, "max", None),
                 )
             elif panel_type == "text":
                 # Text panel for documentation/guidance
@@ -698,6 +710,7 @@ class DashboardBuilderSDK:
                     title=old_panel.title,
                     description=getattr(old_panel, "description", ""),
                     queries=queries,
+                    unit=getattr(old_panel, "unit", None),
                 )
         except Exception as e:
             logger.warning(f"Failed to convert panel {getattr(old_panel, 'title', 'unknown')}: {e}")

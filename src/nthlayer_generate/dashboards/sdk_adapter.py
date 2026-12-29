@@ -88,7 +88,7 @@ class SDKAdapter:
         title: str,
         description: str = "",
         queries: Optional[List[prometheus.Dataquery]] = None,
-        unit: str = "short",  # noqa: ARG004 - reserved for future axis config
+        unit: Optional[str] = None,
         legend_format: Optional[str] = None,
     ) -> timeseries.Panel:
         """
@@ -98,7 +98,7 @@ class SDKAdapter:
             title: Panel title
             description: Panel description
             queries: List of Prometheus queries
-            unit: Y-axis unit (short, percent, bytes, etc.)
+            unit: Grafana unit id (short, percent, bytes, etc.); None sets no unit
             legend_format: Format for legend labels
 
         Returns:
@@ -117,6 +117,9 @@ class SDKAdapter:
                     query.legend_format(legend_format)
                 panel.with_target(query)
 
+        if unit:
+            panel.unit(unit)
+
         return panel
 
     @staticmethod
@@ -124,7 +127,7 @@ class SDKAdapter:
         title: str,
         description: str = "",
         query: Optional[prometheus.Dataquery] = None,
-        unit: str = "short",  # noqa: ARG004 - reserved for future unit config
+        unit: Optional[str] = None,
     ) -> stat.Panel:
         """
         Create stat panel for single value display.
@@ -133,7 +136,7 @@ class SDKAdapter:
             title: Panel title
             description: Panel description
             query: Prometheus query
-            unit: Display unit
+            unit: Grafana unit id; None sets no unit
 
         Returns:
             Stat panel builder
@@ -147,6 +150,9 @@ class SDKAdapter:
         if query:
             panel.with_target(query)
 
+        if unit:
+            panel.unit(unit)
+
         return panel
 
     @staticmethod
@@ -154,7 +160,9 @@ class SDKAdapter:
         title: str,
         description: str = "",
         query: Optional[prometheus.Dataquery] = None,
-        unit: str = "percent",  # noqa: ARG004 - reserved for future unit config
+        unit: Optional[str] = None,
+        minimum: Optional[float] = None,
+        maximum: Optional[float] = None,
     ) -> gauge.Panel:
         """
         Create gauge panel for percentage/ratio display.
@@ -163,7 +171,9 @@ class SDKAdapter:
             title: Panel title
             description: Panel description
             query: Prometheus query
-            unit: Display unit
+            unit: Grafana unit id; None sets no unit
+            minimum: Value at the start of the gauge
+            maximum: Value at its end; without one Grafana uses the largest value
 
         Returns:
             Gauge panel builder
@@ -176,6 +186,13 @@ class SDKAdapter:
 
         if query:
             panel.with_target(query)
+
+        if unit:
+            panel.unit(unit)
+        if minimum is not None:
+            panel.min(minimum)
+        if maximum is not None:
+            panel.max(maximum)
 
         return panel
 

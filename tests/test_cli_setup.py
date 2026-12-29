@@ -863,11 +863,11 @@ class TestConfigExists:
 class TestDisplayFunctions:
     """Tests for display helper functions."""
 
-    def test_print_welcome_banner(self, capsys):
+    def test_print_welcome_banner(self, capfd):
         """Test welcome banner output."""
         _print_welcome_banner()
 
-        captured = capsys.readouterr()
+        captured = capfd.readouterr()
         assert "NthLayer" in captured.out
 
     def test_print_next_steps(self, capsys):

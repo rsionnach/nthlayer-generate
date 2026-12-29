@@ -238,7 +238,7 @@ class ConftestValidator:
                 )
             )
             return result
-        except (OSError, UnicodeDecodeError) as e:
+        except (OSError, ValueError) as e:  # not UTF-8, or a date such as 2026-13-45
             result.issues.append(
                 ValidationIssue(
                     severity=Severity.ERROR,

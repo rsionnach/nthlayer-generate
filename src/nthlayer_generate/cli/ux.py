@@ -215,12 +215,8 @@ def info(message: str) -> None:
 def header(title: str) -> None:
     """Print a section header."""
     if has_gum():
-        result = subprocess.run(
-            ["gum", "style", "--border", "rounded", "--padding", "0 2", "--bold", title],
-            capture_output=True,
-            encoding="utf-8",
-        )
-        print(result.stdout)
+        _run_gum(["style", "--border", "rounded", "--padding", "0 2", "--bold", title])
+        print(flush=True)
     else:
         console.print()
         console.print(Panel(f"[bold]{literal(title)}[/bold]", border_style="cyan"))

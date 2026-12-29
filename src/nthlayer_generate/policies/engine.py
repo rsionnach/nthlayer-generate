@@ -34,7 +34,7 @@ class PolicyEngine:
         try:
             with open(path, encoding="utf-8") as f:
                 data = yaml.safe_load(f)
-        except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        except (OSError, ValueError, yaml.YAMLError) as e:  # ValueError: not UTF-8, or a bad date
             raise ValueError(f"Cannot read the policies file {path}: {e}") from e
         if not isinstance(data, dict):
             raise ValueError(f"The policies file {path} is not a mapping with a rules: list")

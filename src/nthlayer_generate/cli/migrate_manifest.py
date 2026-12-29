@@ -135,7 +135,7 @@ def _migrate(
     except yaml.YAMLError as exc:
         error(f"Invalid YAML in {manifest_path}: {exc}")
         return 1
-    except (OSError, UnicodeDecodeError) as exc:
+    except (OSError, ValueError) as exc:  # not UTF-8, or a date such as 2026-13-45
         error(f"Cannot read {manifest_path}: {exc}")
         return 1
 

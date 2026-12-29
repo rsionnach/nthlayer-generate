@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from nthlayer_generate import demo
 from nthlayer_generate.cli import ux
@@ -57,7 +58,20 @@ def _directory(path: Path) -> None:
     path.mkdir()
 
 
-@pytest.mark.parametrize("unreadable", [_latin_1, _directory])
+def _impossible_date(path: Path) -> None:
+    """Matches YAML 1.1's timestamp type, so PyYAML builds a date and fails."""
+    path.write_text("since: 2026-13-45\n", encoding="utf-8")
+
+
+# How a file is made unreadable, and what Python says about it.
+UNREADABLE = [
+    (_latin_1, "codec can't decode byte 0xe9"),
+    (_directory, "Is a directory"),
+    (_impossible_date, "month must be in 1..12"),
+]
+
+
+@pytest.mark.parametrize(("unreadable", "reason"), UNREADABLE)
 @pytest.mark.parametrize(
     ("argv", "name", "message"),
     [
@@ -75,6 +89,7 @@ def test_a_command_names_the_file_it_cannot_read(
     workdir: Path,
     capsys: pytest.CaptureFixture[str],
     unreadable: Any,
+    reason: str,
     argv: list[str],
     name: str,
     message: str,
@@ -83,17 +98,17 @@ def test_a_command_names_the_file_it_cannot_read(
     assert _run(argv) == 1
     out = " ".join(capsys.readouterr().out.split())
     assert message in out
-    assert "codec can't decode byte 0xe9" in out or "Is a directory" in out
+    assert reason in out
 
 
 def _reason(path: Path) -> str:
     """What Python says about reading ``path``."""
-    with pytest.raises((OSError, UnicodeDecodeError)) as raised:
-        path.read_text(encoding="utf-8")
+    with pytest.raises((OSError, ValueError)) as raised:
+        yaml.safe_load(path.read_text(encoding="utf-8"))
     return str(raised.value)
 
 
-@pytest.mark.parametrize("unreadable", [_latin_1, _directory])
+@pytest.mark.parametrize("unreadable", [_latin_1, _directory, _impossible_date])
 def test_the_metadata_check_reports_a_file_it_cannot_read(tmp_path: Path, unreadable: Any) -> None:
     path = tmp_path / "rules.yaml"
     unreadable(path)
@@ -104,7 +119,7 @@ def test_the_metadata_check_reports_a_file_it_cannot_read(tmp_path: Path, unread
     ]
 
 
-@pytest.mark.parametrize("unreadable", [_latin_1, _directory])
+@pytest.mark.parametrize("unreadable", [_latin_1, _directory, _impossible_date])
 def test_the_native_spec_check_reports_a_file_it_cannot_read(
     tmp_path: Path, unreadable: Any
 ) -> None:
@@ -157,7 +172,7 @@ def test_any_other_policies_file_error_names_the_file(workdir: Path, text: str) 
         PolicyEngine.from_yaml(Path("policies.yaml"))
 
 
-@pytest.mark.parametrize("unreadable", [_latin_1, _directory])
+@pytest.mark.parametrize("unreadable", [_latin_1, _directory, _impossible_date])
 def test_an_slo_file_that_cannot_be_read_is_a_parser_error(tmp_path: Path, unreadable: Any) -> None:
     path = tmp_path / "slo.yaml"
     unreadable(path)
@@ -216,6 +231,19 @@ def _on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool: str) -> Path
     rules = tmp_path / "rules.yaml"
     rules.write_text("groups: []\n", encoding="utf-8")
     return rules
+
+
+def test_gum_prints_a_header_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfdbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    """Read and printed again, its border fails on a stdout that is not UTF-8."""
+    _on_path(tmp_path, monkeypatch, "gum")
+    (tmp_path / "gum").write_text("#!/bin/sh\nprintf '\\351 '; echo \"$*\"\n", encoding="utf-8")
+    monkeypatch.setattr(ux, "has_gum", lambda: True)
+    ux.header("Validate")
+    assert capfdbinary.readouterr().out == (
+        b"\xe9 style --border rounded --padding 0 2 --bold Validate\n\n"
+    )
 
 
 @pytest.mark.parametrize(

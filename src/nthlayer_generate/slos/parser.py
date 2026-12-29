@@ -39,7 +39,7 @@ def parse_slo_file(file_path: str | Path) -> SLO:
         raise OpenSLOParserError(f"SLO file not found: {file_path}") from exc
     except yaml.YAMLError as exc:
         raise OpenSLOParserError(f"Invalid YAML in {file_path}: {exc}") from exc
-    except (OSError, UnicodeDecodeError) as exc:
+    except (OSError, ValueError) as exc:  # not UTF-8, or a date such as 2026-13-45
         raise OpenSLOParserError(f"Cannot read {file_path}: {exc}") from exc
 
     return parse_slo_dict(data)

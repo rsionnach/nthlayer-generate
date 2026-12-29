@@ -361,7 +361,7 @@ def validate_env_command(
         error(f"Invalid YAML: {e}")
         console.print()
         return 1
-    except (OSError, UnicodeDecodeError) as e:
+    except (OSError, ValueError) as e:  # not UTF-8, or a date such as 2026-13-45
         error(f"Error reading {env_file.name}: {e}")
         console.print()
         return 1

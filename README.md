@@ -154,12 +154,15 @@ Two settings can still hide these alerts, because they last a minute at most:
   `CassandraHintsCount` and `CassandraStorageExceptions(criteo)` count several
   changes in that minute, so they need 10 and 20 seconds.
 - **Alertmanager's grouping**: an alert that is over before its group is next
-  sent is never sent. The `alertmanager.yaml` that `nthlayer apply` writes gives
-  these alerts a `group_wait` of `10s`, whatever the service's tier, and groups
-  them by `instance` too, so that you hear of each instance that restarts
-  (opensrm-um1ie). If the same alert fires again for the same instance within five
-  minutes, it is not notified separately. To get this, run `nthlayer apply` again
-  and reload Alertmanager; if you wrote your own configuration, do the same there.
+  sent is never sent. In your Alertmanager configuration, give these alerts a
+  route with a `group_wait` of `10s` and `instance` in `group_by`, so that you hear
+  of each instance that restarts. They are the ones that still have a `for` of `0m`
+  or `0s` in the generated `alerts.yaml`. If the same alert fires again for the same
+  instance before the next `group_interval`, it is not notified separately.
+
+  Only a legacy flat manifest with a PagerDuty `integration_key` gets an
+  `alertmanager.yaml` from `nthlayer apply`, and that file now has this route
+  (opensrm-um1ie): run `apply` again and reload Alertmanager.
 
 ## ⚠️ Upgrading: the alert templates follow upstream again
 

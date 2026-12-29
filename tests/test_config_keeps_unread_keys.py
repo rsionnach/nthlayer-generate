@@ -113,6 +113,15 @@ def test_a_section_that_is_not_a_mapping_is_replaced(config_file: Path) -> None:
     assert _read(config_file) == IntegrationConfig.default().to_dict()
 
 
+def test_a_file_with_an_impossible_date_is_reported_and_left(
+    config_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config_file.write_text("since: 2026-13-45\n", encoding="utf-8")
+    assert config_set_command("alerting.slack.channel", "#sre") == 1
+    assert f"{config_file} could not be read: month must be in 1..12" in capsys.readouterr().out
+    assert config_file.read_text(encoding="utf-8") == "since: 2026-13-45\n"
+
+
 @pytest.mark.parametrize(
     ("section", "old", "new"),
     [

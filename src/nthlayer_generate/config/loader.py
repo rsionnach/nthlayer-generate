@@ -227,7 +227,8 @@ def read_config_mapping(path: Path) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8") as f:
             data = yaml.load(f, Loader=_LegacyEnumSafeLoader)
-    except (OSError, UnicodeError, yaml.YAMLError, RecursionError) as e:
+    except (OSError, ValueError, yaml.YAMLError, RecursionError) as e:
+        # ValueError: not UTF-8, or a date such as 2026-13-45
         # RecursionError: PyYAML recurses per nesting level, so a file nested
         # a few thousand deep exhausts the stack instead of raising YAMLError
         raise ConfigLoadError(f"{path} could not be read: {e}") from e

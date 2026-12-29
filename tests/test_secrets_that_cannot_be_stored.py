@@ -54,6 +54,18 @@ def test_storing_a_secret_leaves_a_credentials_file_it_cannot_read(
     )
 
 
+def test_a_secret_whose_write_failed_is_not_written_with_the_next(tmp_path: Path) -> None:
+    path = tmp_path / "home" / "credentials.yaml"
+    backend = FileSecretBackend(path)
+    path.parent.write_text("", encoding="utf-8")  # a file where the directory goes
+    with pytest.raises(OSError):
+        backend.set_secret("grafana/api_key", "failed")
+    assert backend.get_secret("grafana/api_key") is None
+    path.parent.unlink()
+    assert backend.set_secret("slack/webhook_url", "new")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"slack": {"webhook_url": "new"}}
+
+
 def test_storing_a_secret_in_an_empty_credentials_file(tmp_path: Path) -> None:
     path = tmp_path / "credentials.yaml"
     path.write_text("# none yet\n", encoding="utf-8")

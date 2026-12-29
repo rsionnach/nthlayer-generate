@@ -15,6 +15,7 @@ Optional backends (loaded on demand):
 
 from __future__ import annotations
 
+import copy
 import os
 import re
 from abc import ABC, abstractmethod
@@ -219,7 +220,8 @@ class FileSecretBackend(BaseSecretBackend):
         return str(current) if current is not None else None
 
     def set_secret(self, path: str, value: str) -> bool:
-        data = self._load_credentials()
+        # A copy: a secret whose write fails must not go out with the next one.
+        data = copy.deepcopy(self._load_credentials())
         if self._unreadable is not None:
             # Writing what was loaded, nothing, would drop every other secret
             # in the file (opensrm-att4).

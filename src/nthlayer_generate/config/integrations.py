@@ -364,6 +364,41 @@ class IntegrationConfig:
         return config
 
 
+# Keys from_dict also reads, under the names they had before the ``_secret``
+# ones; to_dict writes the new name. "*" stands for any profile.
+OLD_KEY_NAMES: dict[tuple[str, ...], frozenset[str]] = {
+    ("prometheus", "profiles", "*"): frozenset({"password"}),
+    ("grafana", "profiles", "*"): frozenset({"api_key"}),
+    ("alerting", "pagerduty"): frozenset({"api_key"}),
+    ("alerting", "slack"): frozenset({"webhook_url"}),
+    ("alerting", "datadog"): frozenset({"api_key", "app_key"}),
+}
+
+
+def with_unread_keys(
+    written: dict[str, Any], existing: Any, path: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    """``written`` (a ``to_dict()``) plus the keys of ``existing`` nothing reads.
+
+    A key the configuration reads is taken from ``written`` alone, so one that
+    was cleared, or a profile that was removed, does not come back. The rest are
+    a user's own, at any level, and are kept (opensrm-att4).
+    """
+    if not isinstance(existing, dict):
+        return written
+    in_profiles = path[-1:] == ("profiles",)
+    merged = {
+        key: with_unread_keys(value, existing.get(key), (*path, "*" if in_profiles else key))
+        if isinstance(value, dict)
+        else value
+        for key, value in written.items()
+    }
+    if in_profiles:
+        return merged  # every name here is read, as a profile
+    read = set(written) | OLD_KEY_NAMES.get(path, frozenset())
+    return merged | {key: value for key, value in existing.items() if key not in read}
+
+
 _integration_config: IntegrationConfig | None = None
 
 

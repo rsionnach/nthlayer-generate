@@ -17,9 +17,14 @@ from golden._corpus import V2_EXAMPLES
 from nthlayer_common.manifest import load_manifest
 
 from nthlayer_generate.dashboards.manifest_builder import ManifestDashboardBuilder
-from nthlayer_generate.dashboards.templates import get_template_or_none
+from nthlayer_generate.dashboards.templates import (
+    TECHNOLOGY_TEMPLATES,
+    IntentBasedTemplate,
+    get_template,
+)
 
-TECHNOLOGIES = ["elasticsearch", "http", "kafka", "mongodb", "mysql", "postgresql", "redis"]
+TEMPLATES = sorted(TECHNOLOGY_TEMPLATES)
+assert TEMPLATES
 
 
 def _panels(dashboard: dict[str, Any]) -> list[dict[str, Any]]:
@@ -74,16 +79,35 @@ def test_a_gauge_runs_over_its_whole_scale(tmp_path: Path) -> None:
         assert (_defaults(panel)["min"], _defaults(panel)["max"]) == (0, 100)
 
 
-@pytest.mark.parametrize("technology", TECHNOLOGIES)
+@pytest.mark.parametrize("technology", TEMPLATES)
 def test_a_percent_panel_plots_0_to_100(technology: str) -> None:
-    template = get_template_or_none(technology)
-    assert template is not None
-    specs = template.get_panel_specs()
-    assert specs
-    for spec in specs:
-        for query in spec.queries:
-            scaled = query.query_template.rstrip().endswith("* 100")
-            assert scaled == (spec.unit == "percent"), spec.title
+    template = get_template(technology)
+    if isinstance(template, IntentBasedTemplate):
+        queries = [(s, q.query_template) for s in template.get_panel_specs() for q in s.queries]
+    else:
+        queries = [(p, target.expr) for p in template.get_panels() for target in p.targets]
+    assert queries
+    for panel, query in queries:
+        assert query.rstrip().endswith("* 100") == (panel.unit == "percent"), panel.title
+
+
+def test_a_ratio_plotted_0_to_1_is_a_percentunit(tmp_path: Path) -> None:
+    """HAProxy's error rate is the one template panel left as a fraction."""
+    options = {"custom_metric_overrides": {"haproxy.http_responses_total": "lb_responses_total"}}
+    panel = _build(tmp_path, _legacy("haproxy"), **options)["Error Rate"]
+    assert "lb_responses_total" in panel["targets"][0]["expr"]
+    assert not panel["targets"][0]["expr"].endswith("* 100")
+    assert _defaults(panel)["unit"] == "percentunit"
+
+
+def test_a_template_with_fixed_metrics_keeps_its_units(tmp_path: Path) -> None:
+    """The Kubernetes template writes its panels itself, without an intent."""
+    panels = _build(tmp_path, _legacy("kubernetes"), full_panels=True)
+    readiness = panels["Pod Readiness"]
+    assert readiness["type"] == "gauge"
+    assert readiness["targets"][0]["expr"].endswith("* 100")
+    assert _defaults(readiness) == {"unit": "percent", "min": 0, "max": 100}
+    assert _defaults(panels["Memory Usage"])["unit"] == "bytes"
 
 
 def _query(query: str) -> dict[str, Any]:

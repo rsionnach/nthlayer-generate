@@ -1216,6 +1216,10 @@ class TestOwnQueryLookupDecidesHttpPanels:
         resource = Resource(kind="SLO", name="outcomes", spec=spec)
         builder = DashboardBuilderSDK(service_context=_ai_gate_context(), resources=[resource])
         assert builder._build_health_panels() == []
+        (panel,) = builder._build_slo_panels()
+        built = panel.build()
+        assert built.targets[0].expr == R5_GATE_OUTCOMES_QUERY
+        assert built.field_config.defaults.unit is None
 
     def test_object_spec_without_query_is_http(self):
         """Non-vacuous: the same object spec with no query is charted over HTTP."""

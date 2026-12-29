@@ -135,7 +135,9 @@
           {
             "description": "Target: 99.95%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -161,7 +163,9 @@
           {
             "description": "Target: 99.0%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -174,7 +178,7 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "(sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[5m]))) / (sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[5m])))",
+                "expr": "((sum(rate(http_request_duration_seconds_bucket{service=\"checkout-api\",le=\"0.3\"}[5m]))) / (sum(rate(http_request_duration_seconds_count{service=\"checkout-api\"}[5m])))) * 100",
                 "legendFormat": "checkout-latency-p99",
                 "refId": "A"
               }
@@ -200,7 +204,9 @@
           {
             "description": "Total requests per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "reqps"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -226,7 +232,9 @@
           {
             "description": "Percentage of requests returning 5xx errors",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -252,7 +260,9 @@
           {
             "description": "95th percentile request duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {

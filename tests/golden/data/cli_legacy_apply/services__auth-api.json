@@ -608,7 +608,9 @@
           {
             "description": "Target: 99.5%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -673,7 +675,9 @@
           {
             "description": "Total requests per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "reqps"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -699,7 +703,9 @@
           {
             "description": "Percentage of requests returning 5xx errors",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -725,7 +731,9 @@
           {
             "description": "95th percentile request duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -764,7 +772,9 @@
           {
             "description": "Active database connections vs max connections limit",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -795,7 +805,9 @@
           {
             "description": "Number of currently executing queries",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -821,7 +833,11 @@
           {
             "description": "Buffer cache hit ratio - should be >99% for good performance",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "max": 100,
+                "min": 0,
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -847,7 +863,9 @@
           {
             "description": "Transaction commits and rollbacks per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -878,7 +896,9 @@
           {
             "description": "Total database size",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "bytes"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -904,7 +924,9 @@
           {
             "description": "Query execution time (95th percentile)",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -930,7 +952,9 @@
           {
             "description": "Deadlocks per second - should be near zero",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -956,7 +980,9 @@
           {
             "description": "Replication lag in seconds",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -982,7 +1008,9 @@
           {
             "description": "Dead tuples indicating table bloat - vacuum if high",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -1008,7 +1036,11 @@
           {
             "description": "Connection pool utilization percentage",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "max": 100,
+                "min": 0,
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {

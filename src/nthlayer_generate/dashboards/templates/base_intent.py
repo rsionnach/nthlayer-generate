@@ -17,6 +17,23 @@ from nthlayer_generate.dashboards.templates.base import TechnologyTemplate
 
 logger = structlog.get_logger()
 
+# What a metric's name has to contain for a panel to show it in one of these
+# units: Prometheus names carry the base unit (rpc_duration_seconds_bucket). A
+# panel in ms reads a metric in seconds too, and multiplies it by 1000.
+_UNIT_IN_NAME = {"s": "_seconds", "ms": "_seconds", "bytes": "_bytes", "Bps": "_bytes"}
+
+
+def _unit_for(unit: str, metric_name: str) -> str:
+    """The panel's unit, or a plain number where its metric may be on another scale.
+
+    An intent can resolve to such a metric: kafka_consumergroup_lag counts
+    messages, and http_server_duration_bucket is in milliseconds. Units outside
+    the table (percent, reqps) come from the query, whatever the metric is.
+    """
+    if unit in _UNIT_IN_NAME and _UNIT_IN_NAME[unit] not in metric_name:
+        return "short"
+    return unit
+
 
 class IntentBasedTemplate(TechnologyTemplate):
     """
@@ -110,6 +127,7 @@ class IntentBasedTemplate(TechnologyTemplate):
         targets = []
         all_resolved = True
         unresolved_intents = []
+        unit = spec.unit
 
         for query_spec in spec.queries:
             result = self._resolve_intent(query_spec.intent)
@@ -124,6 +142,7 @@ class IntentBasedTemplate(TechnologyTemplate):
 
                 # Build target with resolved metric
                 expr = query_spec.build_query(result.metric_name, service_name, extra_metrics)
+                unit = _unit_for(unit, result.metric_name)
                 metric_prefix = result.metric_name.split("_")[0]
                 targets.append(
                     Target(
@@ -154,7 +173,7 @@ class IntentBasedTemplate(TechnologyTemplate):
             panel_type=self._panel_type_to_string(spec.panel_type),
             targets=targets,
             description=spec.description,
-            unit=spec.unit,
+            unit=unit,
             grid_pos={"h": spec.height, "w": spec.width, "x": 0, "y": 0},
         )
 

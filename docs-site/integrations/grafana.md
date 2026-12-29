@@ -96,6 +96,19 @@ spelling declared first, including in their `service` label. This applies
 across environment overlays too (an overlay adding `postgres` to a base that
 declares `postgresql` keeps the base's spelling).
 
+### Panel Units
+
+Each panel sets the Grafana unit of what it plots: percent (0-100), requests per
+second, seconds, bytes. Counts, such as connections, are plain numbers, and so are
+two other kinds of panel:
+
+- **An SLO with a single query of its own.** The query may be a duration or a rate,
+  so it is plotted as written. An SLO of good and total queries is a percentage,
+  read against its target.
+- **A duration or size whose metric does not name its unit.** Seconds and bytes are
+  set only when the metric's name contains `_seconds` or `_bytes`, as
+  [Prometheus's naming rules](https://prometheus.io/docs/practices/naming/) ask.
+
 ## Dashboard Variables
 
 Dashboards include variables for filtering:

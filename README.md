@@ -138,6 +138,16 @@ $ nthlayer validate service.yaml --policies policies.yaml
 
 ---
 
+## ⚠️ Upgrading: a good/total SLO panel now reads 0-100
+
+The dashboard panel of an SLO that gives a good and a total query used to plot a
+fraction, 0.99, beside its target of 99%. It now plots 99, with a percent sign, as
+the other SLO panels do (opensrm-v5t1). **If you copied its query into a Grafana
+alert or set a threshold on the panel, multiply your limit by 100.** The recording
+rules, and the alerts generate writes, are unchanged.
+
+Every panel also shows its unit now, and gauges run from 0 to 100.
+
 ## ⚠️ Upgrading: alerts on a restart or a single event now fire
 
 About 20 template alerts have a condition that lasts a minute or less, such as

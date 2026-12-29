@@ -606,7 +606,9 @@
           {
             "description": "Target: 99.95%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -632,7 +634,9 @@
           {
             "description": "Target: 5000.0%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -658,7 +662,9 @@
           {
             "description": "Target: 0.01%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -697,7 +703,9 @@
           {
             "description": "Events processed per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -723,7 +731,9 @@
           {
             "description": "Percentage of events failing",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -749,7 +759,9 @@
           {
             "description": "95th percentile event processing duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -788,7 +800,9 @@
           {
             "description": "Consumer lag in seconds behind latest messages",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -814,7 +828,9 @@
           {
             "description": "Records consumed/produced per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -840,7 +856,9 @@
           {
             "description": "Message offset progression per partition",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {

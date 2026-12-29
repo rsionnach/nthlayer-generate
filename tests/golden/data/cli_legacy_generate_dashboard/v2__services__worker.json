@@ -25,7 +25,9 @@
           {
             "description": "Target: 99.5%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -38,7 +40,7 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "(sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))) / (sum(rate(reconciliation_jobs_total[5m])))",
+                "expr": "((sum(rate(reconciliation_jobs_total{outcome=\"success\"}[5m]))) / (sum(rate(reconciliation_jobs_total[5m])))) * 100",
                 "legendFormat": "reconciliation-success-rate",
                 "refId": "A"
               }
@@ -51,7 +53,9 @@
           {
             "description": "Target: 95.0%",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -64,7 +68,7 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "(sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m])))",
+                "expr": "((sum(rate(reconciliation_job_duration_seconds_bucket{le=\"900.0\"}[5m]))) / (sum(rate(reconciliation_job_duration_seconds_count[5m])))) * 100",
                 "legendFormat": "reconciliation-processing-time",
                 "refId": "A"
               }
@@ -90,7 +94,9 @@
           {
             "description": "Jobs/notifications processed per second",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "short"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -116,7 +122,9 @@
           {
             "description": "Percentage of jobs/notifications failing",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "percent"
+              },
               "overrides": []
             },
             "gridPos": {
@@ -142,7 +150,9 @@
           {
             "description": "95th percentile processing duration",
             "fieldConfig": {
-              "defaults": {},
+              "defaults": {
+                "unit": "s"
+              },
               "overrides": []
             },
             "gridPos": {

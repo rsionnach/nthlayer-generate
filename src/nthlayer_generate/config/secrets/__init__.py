@@ -181,6 +181,7 @@ class FileSecretBackend(BaseSecretBackend):
     def __init__(self, credentials_file: Path):
         self.credentials_file = credentials_file
         self._cache: dict[str, Any] | None = None
+        self._unreadable: str | None = None  # why the file could not be read
 
     def _load_credentials(self) -> dict[str, Any]:
         if self._cache is not None:
@@ -192,12 +193,14 @@ class FileSecretBackend(BaseSecretBackend):
 
         try:
             with open(self.credentials_file, encoding="utf-8") as f:
-                self._cache = yaml.safe_load(f) or {}
+                data = yaml.safe_load(f) or {}
+            if not isinstance(data, dict):
+                raise TypeError(f"a {type(data).__name__}, not a mapping")
+            self._cache = data
         except Exception as e:
-            logger.warning(
-                "failed_to_load_credentials",
-                error=type(e).__name__,
-            )
+            # The type only: a YAML error quotes the line, which holds a secret.
+            self._unreadable = type(e).__name__
+            logger.warning("failed_to_load_credentials", error=self._unreadable)
             self._cache = {}
 
         return self._cache
@@ -217,6 +220,13 @@ class FileSecretBackend(BaseSecretBackend):
 
     def set_secret(self, path: str, value: str) -> bool:
         data = self._load_credentials()
+        if self._unreadable is not None:
+            # Writing what was loaded, nothing, would drop every other secret
+            # in the file (opensrm-att4).
+            raise OSError(
+                f"{self.credentials_file} could not be read as YAML ({self._unreadable}); "
+                "fix or remove it first"
+            )
         parts = path.split("/")
 
         current = data

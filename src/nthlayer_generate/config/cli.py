@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import getpass
 from pathlib import Path
+from typing import Any
 
 from nthlayer_generate.config.integrations import (
     GrafanaProfile,
@@ -30,8 +31,10 @@ from nthlayer_generate.config.loader import (
     save_failure_reason,
 )
 from nthlayer_generate.config.secrets import (
+    BaseSecretBackend,
     SecretBackend,
     SecretModeError,
+    SecretResolver,
     get_secret_resolver,
 )
 
@@ -335,24 +338,8 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
         return 1
 
     if secret_path is not None:
-        # As setup._store_secret: a secret written whose 0600 mode failed is
-        # stored (warn, go on); any other filesystem failure is reported, and
-        # the configuration is left unchanged.
-        try:
-            stored = get_secret_resolver().set_secret(secret_path, secret_value)
-        except SecretModeError as e:
-            print(
-                f"Stored the secret {secret_path} in {e.filename}, but could not set "
-                f"its mode to 0600 ({e.strerror}). Restrict it yourself: chmod 600 {e.filename}"
-            )
-            stored = True
-        except OSError as e:
-            print(f"Could not store the secret {secret_path}: {e}")
-            return 1
-        if not stored:
-            print(f"Failed to store secret: {secret_path}")
-            print("Ensure the backend supports writing (file, vault)")
-            return 1
+        if not _store_secret(get_secret_resolver(), secret_path, secret_value):
+            return 1  # the configuration is left unchanged
         print(f"Secret stored: {secret_path}")
         value = secret_path
 
@@ -374,6 +361,29 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
         return 1
     print(f"Updated {key}")
     return 0
+
+
+def _store_secret(store: SecretResolver | BaseSecretBackend, path: str, *args: Any) -> bool:
+    """Store one secret; say why, and return False, when it was not stored.
+
+    As setup._store_secret: a secret whose file could not be set to 0600 is
+    stored, with a warning. ``args`` are the rest of ``store.set_secret``'s.
+    """
+    try:
+        stored = store.set_secret(path, *args)
+    except SecretModeError as e:
+        print(
+            f"Stored the secret {path} in {e.filename}, but could not set "
+            f"its mode to 0600 ({e.strerror}). Restrict it yourself: chmod 600 {e.filename}"
+        )
+        return True
+    except OSError as e:
+        print(f"Could not store the secret {path}: {e}")
+        return False
+    if not stored:
+        print(f"Failed to store secret: {path}")
+        print("Ensure the backend supports writing (file, vault)")
+    return stored
 
 
 def config_init_command() -> int:
@@ -458,8 +468,8 @@ def config_init_command() -> int:
 
     if input("Configure API key? [y/N]: ").strip().lower() == "y":
         api_key = getpass.getpass("API Key: ")
-        resolver = get_secret_resolver()
-        resolver.set_secret("grafana/api_key", api_key)
+        if not _store_secret(get_secret_resolver(), "grafana/api_key", api_key):
+            return 1
         profile.api_key_secret = "grafana/api_key"
         print("API key stored")
 
@@ -499,8 +509,8 @@ def config_init_command() -> int:
 
         if input("Configure API key? [y/N]: ").strip().lower() == "y":
             api_key = getpass.getpass("PagerDuty API Key: ")
-            resolver = get_secret_resolver()
-            resolver.set_secret("pagerduty/api_key", api_key)
+            if not _store_secret(get_secret_resolver(), "pagerduty/api_key", api_key):
+                return 1
             config.alerting.pagerduty.api_key_secret = "pagerduty/api_key"
 
     if input("Configure Slack? [y/N]: ").strip().lower() == "y":
@@ -510,8 +520,8 @@ def config_init_command() -> int:
 
         if input("Configure webhook URL? [y/N]: ").strip().lower() == "y":
             webhook = getpass.getpass("Slack Webhook URL: ")
-            resolver = get_secret_resolver()
-            resolver.set_secret("slack/webhook_url", webhook)
+            if not _store_secret(get_secret_resolver(), "slack/webhook_url", webhook):
+                return 1
             config.alerting.slack.webhook_url_secret = "slack/webhook_url"
 
     print()
@@ -609,15 +619,10 @@ def secrets_set_command(path: str, value: str | None = None, backend: str | None
             print(f"Unknown backend: {backend}")
             return 1
 
-    success = resolver.set_secret(path, value, target_backend)
-
-    if success:
-        print(f"Secret stored: {path}")
-        return 0
-    else:
-        print(f"Failed to store secret: {path}")
-        print("Ensure the backend supports writing (file, vault)")
+    if not _store_secret(resolver, path, value, target_backend):
         return 1
+    print(f"Secret stored: {path}")
+    return 0
 
 
 def secrets_get_command(path: str, reveal: bool = False) -> int:
@@ -712,8 +717,7 @@ def secrets_migrate_command(
             print(f"  SKIP {secret_path} (not found in source)")
             continue
 
-        success = target_backend_impl.set_secret(secret_path, value)
-        if success:
+        if _store_secret(target_backend_impl, secret_path, value):
             print(f"  OK   {secret_path}")
             migrated += 1
         else:

@@ -1,0 +1,208 @@
+"""A secret that cannot be stored is reported, and loses no other one (opensrm-att4)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from nthlayer_generate.config import cli as config_cli
+from nthlayer_generate.config.secrets import (
+    FileSecretBackend,
+    SecretBackend,
+    SecretConfig,
+    SecretModeError,
+    SecretResolver,
+)
+
+# "café" in Latin-1: 0xE9 starts a three-byte sequence in UTF-8 and no
+# continuation byte follows (RFC 3629, section 3).
+LATIN_1 = "name: café\n".encode("latin-1")
+
+
+@pytest.fixture
+def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "contents",
+    [b"grafana: {api_key: kept}\n" + LATIN_1, b"grafana: {api_key: kept\n", b"- kept\n"],
+    ids=["latin-1", "not-yaml", "not-a-mapping"],
+)
+def test_storing_a_secret_leaves_a_credentials_file_it_cannot_read(
+    tmp_path: Path, contents: bytes
+) -> None:
+    path = tmp_path / "credentials.yaml"
+    path.write_bytes(contents)
+    backend = FileSecretBackend(path)
+    assert backend.get_secret("grafana/api_key") is None
+    assert backend.list_secrets() == []
+    with pytest.raises(OSError, match="credentials.yaml") as raised:
+        backend.set_secret("slack/webhook_url", "new")
+    assert path.read_bytes() == contents
+    assert "kept" not in str(raised.value)
+
+
+def test_storing_a_secret_in_an_empty_credentials_file(tmp_path: Path) -> None:
+    path = tmp_path / "credentials.yaml"
+    path.write_text("# none yet\n", encoding="utf-8")
+    assert FileSecretBackend(path).set_secret("slack/webhook_url", "new")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"slack": {"webhook_url": "new"}}
+
+
+def test_storing_a_secret_keeps_the_others(tmp_path: Path) -> None:
+    path = tmp_path / "credentials.yaml"
+    path.write_text("grafana: {api_key: kept}\n", encoding="utf-8")
+    assert FileSecretBackend(path).set_secret("slack/webhook_url", "new")
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert saved == {"grafana": {"api_key": "kept"}, "slack": {"webhook_url": "new"}}
+
+
+class _Backend:
+    """A secret backend whose writes fail the way ``raised`` says."""
+
+    def __init__(self, raised: Exception | None) -> None:
+        self.raised = raised
+        self.stored: dict[str, str] = {}
+
+    def supports_write(self) -> bool:
+        return True
+
+    def list_secrets(self) -> list[str]:
+        return ["grafana/api_key"]
+
+    def get_secret(self, path: str) -> str | None:
+        return "value"
+
+    def set_secret(self, path: str, value: str) -> bool:
+        if self.raised is not None and not isinstance(self.raised, SecretModeError):
+            raise self.raised
+        self.stored[path] = value
+        if self.raised is not None:
+            raise self.raised
+        return True
+
+
+def _resolver(backend: _Backend) -> SecretResolver:
+    resolver = SecretResolver(SecretConfig(backend=SecretBackend.FILE))
+    resolver._backends[SecretBackend.FILE] = backend  # type: ignore[assignment]
+    return resolver
+
+
+READ_ONLY = PermissionError(13, "Permission denied", "credentials.yaml")
+MODE = SecretModeError(1, "Operation not permitted", "credentials.yaml")
+
+
+@pytest.fixture
+def backend(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> _Backend:
+    failing = _Backend(request.param)
+    resolver = _resolver(failing)
+    monkeypatch.setattr(config_cli, "get_secret_resolver", lambda: resolver)
+    return failing
+
+
+@pytest.mark.parametrize("backend", [READ_ONLY], indirect=True)
+def test_secrets_set_reports_a_store_that_fails(
+    backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_cli.secrets_set_command("grafana/api_key", "v") == 1
+    out = capsys.readouterr().out
+    assert "Permission denied" in out
+    assert "Secret stored" not in out
+
+
+@pytest.mark.parametrize("backend", [MODE], indirect=True)
+def test_secrets_set_warns_when_only_the_mode_failed(
+    backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_cli.secrets_set_command("grafana/api_key", "v") == 0
+    out = capsys.readouterr().out
+    assert out.splitlines() == [
+        "Stored the secret grafana/api_key in credentials.yaml, but could not set its mode "
+        "to 0600 (Operation not permitted). Restrict it yourself: chmod 600 credentials.yaml",
+        "Secret stored: grafana/api_key",
+    ]
+
+
+@pytest.mark.parametrize("backend", [None], indirect=True)
+def test_secrets_set_says_only_that_the_secret_was_stored(
+    backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_cli.secrets_set_command("grafana/api_key", "v") == 0
+    assert capsys.readouterr().out == "Secret stored: grafana/api_key\n"
+    assert backend.stored == {"grafana/api_key": "v"}
+
+
+@pytest.mark.parametrize(
+    ("backend", "code", "line"),
+    [(READ_ONLY, 1, "FAIL grafana/api_key"), (MODE, 0, "OK   grafana/api_key")],
+    indirect=["backend"],
+)
+def test_a_migration_counts_a_store_that_fails(
+    backend: _Backend, code: int, line: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_cli.secrets_migrate_command("file", "file") == code
+    out = capsys.readouterr().out
+    assert line in out
+    assert f"{1 - code} migrated, {code} failed" in out
+
+
+# One wizard run per secret it can store: which "Configure ...?" questions get a yes.
+WIZARD_SECRETS = {
+    "grafana/api_key": ["Configure API key?"],
+    "pagerduty/api_key": ["Configure PagerDuty?", "Configure API key?"],
+    "slack/webhook_url": ["Configure Slack?", "Configure webhook URL?"],
+}
+
+
+def _answer(monkeypatch: pytest.MonkeyPatch, secret: str) -> None:
+    yes = WIZARD_SECRETS[secret]
+    seen_pagerduty = []
+
+    def answer(prompt: str = "") -> str:
+        if "Configure PagerDuty?" in prompt:
+            seen_pagerduty.append(True)
+        if prompt.startswith("Configure API key?"):
+            # the Grafana question and the PagerDuty one read the same
+            wanted = secret == ("pagerduty/api_key" if seen_pagerduty else "grafana/api_key")
+            return "y" if wanted else ""
+        return "y" if any(prompt.startswith(question) for question in yes) else ""
+
+    monkeypatch.setattr("builtins.input", answer)
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": "s3cr3t")
+
+
+@pytest.mark.parametrize("secret", ["grafana/api_key", "pagerduty/api_key", "slack/webhook_url"])
+@pytest.mark.parametrize("backend", [READ_ONLY], indirect=True)
+def test_the_wizard_stops_when_a_secret_cannot_be_stored(
+    backend: _Backend,
+    secret: str,
+    workdir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _answer(monkeypatch, secret)
+    assert config_cli.config_init_command() == 1
+    assert f"Could not store the secret {secret}" in capsys.readouterr().out
+    assert not (workdir / "home" / ".nthlayer" / "config.yaml").exists()
+
+
+@pytest.mark.parametrize("secret", ["grafana/api_key", "pagerduty/api_key", "slack/webhook_url"])
+@pytest.mark.parametrize("backend", [MODE], indirect=True)
+def test_the_wizard_goes_on_when_only_the_mode_failed(
+    backend: _Backend,
+    secret: str,
+    workdir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _answer(monkeypatch, secret)
+    assert config_cli.config_init_command() == 0
+    assert "chmod 600 credentials.yaml" in capsys.readouterr().out
+    assert backend.stored == {secret: "s3cr3t"}
+    saved = (workdir / "home" / ".nthlayer" / "config.yaml").read_text(encoding="utf-8")
+    assert secret in saved

@@ -29,22 +29,29 @@ def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.parametrize(
-    "contents",
-    [b"grafana: {api_key: kept}\n" + LATIN_1, b"grafana: {api_key: kept\n", b"- kept\n"],
+    ("contents", "reason"),
+    [
+        (b"grafana: {api_key: kept}\n" + LATIN_1, "UnicodeDecodeError"),
+        (b"grafana: {api_key: kept\n", "ParserError"),
+        (b"- kept\n", "TypeError"),
+    ],
     ids=["latin-1", "not-yaml", "not-a-mapping"],
 )
 def test_storing_a_secret_leaves_a_credentials_file_it_cannot_read(
-    tmp_path: Path, contents: bytes
+    tmp_path: Path, contents: bytes, reason: str
 ) -> None:
     path = tmp_path / "credentials.yaml"
     path.write_bytes(contents)
     backend = FileSecretBackend(path)
     assert backend.get_secret("grafana/api_key") is None
     assert backend.list_secrets() == []
-    with pytest.raises(OSError, match="credentials.yaml") as raised:
+    with pytest.raises(OSError) as raised:
         backend.set_secret("slack/webhook_url", "new")
     assert path.read_bytes() == contents
-    assert "kept" not in str(raised.value)
+    # the reason is the error's type: a YAML error quotes the line, and its secret
+    assert str(raised.value) == (
+        f"{path} could not be read as YAML ({reason}); fix or remove it first"
+    )
 
 
 def test_storing_a_secret_in_an_empty_credentials_file(tmp_path: Path) -> None:
@@ -63,9 +70,9 @@ def test_storing_a_secret_keeps_the_others(tmp_path: Path) -> None:
 
 
 class _Backend:
-    """A secret backend whose writes fail the way ``raised`` says."""
+    """A backend whose writes fail as ``raised`` says; False: nothing is stored."""
 
-    def __init__(self, raised: Exception | None) -> None:
+    def __init__(self, raised: Exception | None | bool) -> None:
         self.raised = raised
         self.stored: dict[str, str] = {}
 
@@ -79,6 +86,8 @@ class _Backend:
         return "value"
 
     def set_secret(self, path: str, value: str) -> bool:
+        if self.raised is False:
+            return False
         if self.raised is not None and not isinstance(self.raised, SecretModeError):
             raise self.raised
         self.stored[path] = value
@@ -110,9 +119,27 @@ def test_secrets_set_reports_a_store_that_fails(
     backend: _Backend, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert config_cli.secrets_set_command("grafana/api_key", "v") == 1
+    assert capsys.readouterr().out == f"Could not store the secret grafana/api_key: {READ_ONLY}\n"
+
+
+@pytest.mark.parametrize("backend", [False], indirect=True)
+def test_secrets_set_reports_a_backend_that_stored_nothing(
+    backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_cli.secrets_set_command("grafana/api_key", "v") == 1
+    assert capsys.readouterr().out == (
+        "Failed to store secret: grafana/api_key\n"
+        "Ensure the backend supports writing (file, vault)\n"
+    )
+
+
+@pytest.mark.parametrize("backend", [READ_ONLY], indirect=True)
+def test_config_set_does_not_say_a_secret_was_stored_when_it_was_not(
+    backend: _Backend, workdir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_cli.config_set_command("grafana.profiles.default.api_key", "v", secret=True) == 1
     out = capsys.readouterr().out
-    assert "Permission denied" in out
-    assert "Secret stored" not in out
+    assert out == f"Could not store the secret grafana/default/api_key: {READ_ONLY}\n"
 
 
 @pytest.mark.parametrize("backend", [MODE], indirect=True)

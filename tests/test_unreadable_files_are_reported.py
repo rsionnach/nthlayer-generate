@@ -13,6 +13,7 @@ from nthlayer_generate.cli import ux
 from nthlayer_generate.policies.engine import PolicyEngine
 from nthlayer_generate.slos.parser import OpenSLOParserError, parse_slo_file
 from nthlayer_generate.validation.conftest import ConftestValidator
+from nthlayer_generate.validation.metadata import MetadataValidator, Severity
 from nthlayer_generate.validation.promql import PintLinter
 from nthlayer_generate.validation.promruval import PromruvalLinter
 from nthlayer_generate.validation.promtool import (
@@ -58,62 +59,111 @@ def _directory(path: Path) -> None:
 
 @pytest.mark.parametrize("unreadable", [_latin_1, _directory])
 @pytest.mark.parametrize(
-    ("argv", "name"),
+    ("argv", "name", "message"),
     [
-        (["migrate-manifest", "bad.yaml"], "bad.yaml"),
-        (["validate", "shop.yaml", "--policies", "bad.yaml"], "bad.yaml"),
-        (["validate-env", "prod"], "environments/prod.yaml"),
-        (["list-environments"], "environments/prod.yaml"),
+        (["migrate-manifest", "bad.yaml"], "bad.yaml", " Cannot read bad.yaml: "),
+        (
+            ["validate", "shop.yaml", "--policies", "bad.yaml"],
+            "bad.yaml",
+            " Cannot read the policies file bad.yaml: ",
+        ),
+        (["validate-env", "prod"], "environments/prod.yaml", " Error reading prod.yaml: "),
+        (["list-environments"], "environments/prod.yaml", " Could not parse prod.yaml: "),
     ],
 )
 def test_a_command_names_the_file_it_cannot_read(
-    workdir: Path, capsys: pytest.CaptureFixture[str], unreadable: Any, argv: list[str], name: str
+    workdir: Path,
+    capsys: pytest.CaptureFixture[str],
+    unreadable: Any,
+    argv: list[str],
+    name: str,
+    message: str,
 ) -> None:
     unreadable(workdir / name)
     assert _run(argv) == 1
     out = " ".join(capsys.readouterr().out.split())
-    assert Path(name).name in out
+    assert message in out
     assert "codec can't decode byte 0xe9" in out or "Is a directory" in out
 
 
-def test_validate_metadata_reports_a_rules_file_it_cannot_read(
-    workdir: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _latin_1(workdir / "rules.yaml")
-    assert _run(["validate-metadata", "rules.yaml"]) != 0
-    assert "Cannot read" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize(
-    "text",
-    ["- a\n", "", "rules: 3\n", "rules: [3]\n", "rules: [{type: x}]\n", "a: [\n"],
-    ids=["list", "empty", "rules-not-a-list", "rule-not-a-mapping", "no-name", "not-yaml"],
-)
-def test_a_policies_file_of_the_wrong_shape_is_reported(
-    workdir: Path, capsys: pytest.CaptureFixture[str], text: str
-) -> None:
-    (workdir / "policies.yaml").write_text(text, encoding="utf-8")
-    with pytest.raises(ValueError, match="policies.yaml"):
-        PolicyEngine.from_yaml(workdir / "policies.yaml")
-    assert _run(["validate", "shop.yaml", "--policies", "policies.yaml"]) == 1
-    assert "policies.yaml" in capsys.readouterr().out
+def _reason(path: Path) -> str:
+    """What Python says about reading ``path``."""
+    with pytest.raises((OSError, UnicodeDecodeError)) as raised:
+        path.read_text(encoding="utf-8")
+    return str(raised.value)
 
 
 @pytest.mark.parametrize("unreadable", [_latin_1, _directory])
-def test_an_slo_file_that_cannot_be_read_is_a_parser_error(tmp_path: Path, unreadable: Any) -> None:
-    unreadable(tmp_path / "slo.yaml")
-    with pytest.raises(OpenSLOParserError, match="slo.yaml"):
-        parse_slo_file(tmp_path / "slo.yaml")
+def test_the_metadata_check_reports_a_file_it_cannot_read(tmp_path: Path, unreadable: Any) -> None:
+    path = tmp_path / "rules.yaml"
+    unreadable(path)
+    result = MetadataValidator().validate_file(path)
+    assert not result.passed
+    assert [(i.severity, i.rule_name, i.validator, i.message) for i in result.issues] == [
+        (Severity.ERROR, "", "file", f"Cannot read {path}: {_reason(path)}")
+    ]
 
 
 @pytest.mark.parametrize("unreadable", [_latin_1, _directory])
 def test_the_native_spec_check_reports_a_file_it_cannot_read(
     tmp_path: Path, unreadable: Any
 ) -> None:
-    unreadable(tmp_path / "service.yaml")
-    result = ConftestValidator()._validate_native(tmp_path / "service.yaml")
+    path = tmp_path / "service.yaml"
+    unreadable(path)
+    result = ConftestValidator()._validate_native(path)
     assert not result.passed
-    assert "Cannot read" in result.issues[0].message
+    assert [(i.severity, i.rule_name, i.validator, i.message) for i in result.issues] == [
+        (Severity.ERROR, "file", "native", f"Cannot read {path}: {_reason(path)}")
+    ]
+
+
+def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
+    workdir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _latin_1(workdir / "rules.yaml")
+    assert _run(["validate-metadata", "rules.yaml"]) == 2
+    assert "Cannot read rules.yaml" in " ".join(capsys.readouterr().out.split())
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("- a\n", "The policies file {} is not a mapping with a rules: list"),
+        ("", "The policies file {} is not a mapping with a rules: list"),
+        ("rules: 3\n", "The policies file {} has an invalid rule: 'int' object is not iterable"),
+        ("rules: [{type: x}]\n", "A rule in the policies file {} has no 'name'"),
+        (
+            "rules: [{name: a, type: x}]\n",
+            "The policies file {} has an invalid rule: 'x' is not a valid RuleType",
+        ),
+    ],
+    ids=["list", "empty", "rules-not-a-list", "no-name", "unknown-type"],
+)
+def test_a_policies_file_of_the_wrong_shape_is_reported(
+    workdir: Path, capsys: pytest.CaptureFixture[str], text: str, message: str
+) -> None:
+    (workdir / "policies.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError) as raised:
+        PolicyEngine.from_yaml(Path("policies.yaml"))
+    assert str(raised.value) == message.format("policies.yaml")
+    assert _run(["validate", "shop.yaml", "--policies", "policies.yaml"]) == 1
+    assert message.format("policies.yaml") in " ".join(capsys.readouterr().out.split())
+
+
+@pytest.mark.parametrize("text", ["rules: [3]\n", "a: [\n"], ids=["rule-not-a-mapping", "not-yaml"])
+def test_any_other_policies_file_error_names_the_file(workdir: Path, text: str) -> None:
+    (workdir / "policies.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="the policies file policies.yaml|The policies file"):
+        PolicyEngine.from_yaml(Path("policies.yaml"))
+
+
+@pytest.mark.parametrize("unreadable", [_latin_1, _directory])
+def test_an_slo_file_that_cannot_be_read_is_a_parser_error(tmp_path: Path, unreadable: Any) -> None:
+    path = tmp_path / "slo.yaml"
+    unreadable(path)
+    with pytest.raises(OpenSLOParserError) as raised:
+        parse_slo_file(path)
+    assert str(raised.value) == f"Cannot read {path}: {_reason(path)}"
 
 
 # --- what another program prints is UTF-8, and a stray byte is not a crash ---

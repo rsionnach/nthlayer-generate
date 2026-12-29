@@ -77,6 +77,20 @@ def test_a_change_keeps_an_unread_key_at_every_level(config_file: Path) -> None:
     assert saved["alerting"]["datadog"]["tags"] == ["ours"]
 
 
+def test_kept_keys_follow_the_written_ones_in_the_file_s_order(config_file: Path) -> None:
+    config_file.write_text("prometheus: {zone: 1, area: 2}\nteam: a\nadded: b\n", encoding="utf-8")
+    save_config(IntegrationConfig(), config_file)
+    saved = _read(config_file)
+    assert list(saved) == [*IntegrationConfig().to_dict(), "team", "added"]
+    assert list(saved["prometheus"]) == ["default", "profiles", "zone", "area"]
+
+
+def test_a_known_key_that_held_a_mapping_takes_its_new_value(config_file: Path) -> None:
+    config_file.write_text("alerting: {slack: {default_channel: {a: b}}}\n", encoding="utf-8")
+    assert config_set_command("alerting.slack.channel", "#sre") == 0
+    assert _read(config_file)["alerting"]["slack"]["default_channel"] == "#sre"
+
+
 def test_a_second_save_changes_nothing(config_file: Path) -> None:
     save_config(load_config(config_file), config_file)
     first = config_file.read_text(encoding="utf-8")

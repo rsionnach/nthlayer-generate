@@ -102,12 +102,41 @@ def test_a_ratio_plotted_0_to_1_is_a_percentunit(tmp_path: Path) -> None:
 
 def test_a_template_with_fixed_metrics_keeps_its_units(tmp_path: Path) -> None:
     """The Kubernetes template writes its panels itself, without an intent."""
-    panels = _build(tmp_path, _legacy("kubernetes"), full_panels=True)
+    panels = _build(tmp_path, _legacy("kubernetes"))
     readiness = panels["Pod Readiness"]
     assert readiness["type"] == "gauge"
     assert readiness["targets"][0]["expr"].endswith("* 100")
     assert _defaults(readiness) == {"unit": "percent", "min": 0, "max": 100}
     assert _defaults(panels["Memory Usage"])["unit"] == "bytes"
+
+
+@pytest.mark.parametrize(
+    ("service_type", "units"),
+    [
+        (
+            "api",
+            {"Request Rate": "reqps", "Error Rate": "percent", "Request Latency (p95)": "s"},
+        ),
+        (
+            "stream",
+            {"Event Rate": "short", "Error Rate": "percent", "Processing Latency (p95)": "s"},
+        ),
+        (
+            "worker",
+            {
+                "Notification Rate": "short",
+                "Error Rate": "percent",
+                "Processing Latency (p95)": "s",
+            },
+        ),
+    ],
+)
+def test_the_health_panels_without_intents_carry_their_units(
+    tmp_path: Path, service_type: str, units: dict[str, str]
+) -> None:
+    manifest = _legacy(type=service_type)
+    panels = _build(tmp_path, manifest, use_intent_templates=False)
+    assert {title: _defaults(panel)["unit"] for title, panel in panels.items()} == units
 
 
 def _query(query: str) -> dict[str, Any]:
@@ -192,10 +221,12 @@ def test_a_legacy_query_beside_a_success_ratio_is_plotted_as_written(tmp_path: P
         ("http.request_duration", "http_server_duration_bucket", "Request Latency (p95)", "short"),
         ("http.request_duration", "rpc_milliseconds_bucket", "Request Latency (p95)", "short"),
         ("redis.memory", "cache_memory_bytes", "Redis Memory Usage", "bytes"),
+        ("redis.memory", "cache_memory_megabytes", "Redis Memory Usage", "short"),
         ("redis.memory", "redis_used_memory", "Redis Memory Usage", "short"),
         ("mongodb.query_duration", "db_seconds_bucket", "MongoDB Query Duration (p95)", "ms"),
         ("mongodb.query_duration", "db_latency_bucket", "MongoDB Query Duration (p95)", "short"),
         ("nats.bytes", "nats_in_bytes", "Bytes/sec", "Bps"),
+        ("nats.bytes", "nats_in_megabytes", "Bytes/sec", "short"),
         ("nats.bytes", "nats_in_traffic", "Bytes/sec", "short"),
         # A count of messages.
         ("kafka.consumer_lag", "kafka_consumergroup_lag", "Kafka Consumer Lag", "short"),

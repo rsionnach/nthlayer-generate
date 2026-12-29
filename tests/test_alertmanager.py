@@ -1,5 +1,11 @@
 """Tests for Alertmanager configuration generation."""
 
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
 from nthlayer_generate.alertmanager import (
     AlertmanagerConfig,
     InhibitRule,
@@ -8,6 +14,11 @@ from nthlayer_generate.alertmanager import (
     Route,
     generate_alertmanager_config,
 )
+from nthlayer_generate.alerts.validator import SHORT_LIVED_ALERTS
+
+# An empty list would leave the tests below with nothing to run.
+SHORT_LIVED = sorted(SHORT_LIVED_ALERTS)
+assert SHORT_LIVED
 
 
 class TestPagerDutyReceiver:
@@ -212,3 +223,64 @@ class TestGenerateAlertmanagerConfig:
         rule = config.inhibit_rules[0]
         assert 'severity="critical"' in rule.source_matchers
         assert 'severity="warning"' in rule.target_matchers
+
+
+def _route_for(route: dict, labels: dict[str, str]) -> dict:
+    """The route Alertmanager picks: the first child that matches, all the way
+    down (https://prometheus.io/docs/alerting/latest/configuration/#route)."""
+    for child in route.get("routes", []):
+        if all(_matches(matcher, labels) for matcher in child["matchers"]):
+            return _route_for(child, labels)
+    return route
+
+
+def _matches(matcher: str, labels: dict[str, str]) -> bool:
+    """``name="value"``, or ``name=~"regex"``, which is anchored at both ends."""
+    name, regex, value = re.fullmatch(r'(\w+)=(~?)"(.*)"', matcher).groups()
+    # A backslash would need escaping again inside the quotes.
+    assert "\\" not in value
+    label = labels.get(name, "")
+    return re.fullmatch(value, label) is not None if regex else label == value
+
+
+@pytest.mark.parametrize("alert", SHORT_LIVED)
+@pytest.mark.parametrize("tier", ["critical", "high", "standard", "low"])
+@pytest.mark.parametrize("routing", ["self", "sre"])
+def test_a_short_lived_alert_is_sent_before_it_is_over(alert: str, tier: str, routing: str) -> None:
+    """Alertmanager never sends an alert that is over when its group is next sent:
+    after ``group_wait`` for the group's first alert, ``group_interval`` later for
+    any other. So the wait is short, and each instance has its own group."""
+    config = generate_alertmanager_config("api", "team", "key", tier=tier, sre_integration_key="s")
+    route = config.to_dict()["route"]
+    labels = {"service": "api", "routing": routing, "alertname": alert}
+    chosen = _route_for(route, labels)
+    assert chosen["group_wait"] == "10s"
+    assert chosen["group_by"] == ["alertname", "service", "instance"]
+
+    # Otherwise it is routed as the service's other alerts are. group_interval is
+    # also how long Alertmanager retries a failed notification, so it stays long.
+    assert chosen["group_interval"] == "5m"
+    other = _route_for(route, {**labels, "alertname": "HaproxyDown"})
+    assert chosen["receiver"] == ("sre-pagerduty" if routing == "sre" else "team-pagerduty")
+    for key in ("receiver", "group_interval", "repeat_interval"):
+        assert chosen[key] == other[key]
+
+
+@pytest.mark.parametrize(
+    ("tier", "wait"), [("critical", "10s"), ("high", "30s"), ("standard", "30s"), ("low", "5m")]
+)
+@pytest.mark.parametrize("alert", ["HaproxyDown", "PostgresqlRestartedOften", "XMysqlRestarted"])
+def test_every_other_alert_keeps_its_tiers_wait(alert: str, tier: str, wait: str) -> None:
+    config = generate_alertmanager_config("api", "team", "key", tier=tier)
+    route = _route_for(config.to_dict()["route"], {"service": "api", "alertname": alert})
+    assert route["group_wait"] == wait
+    assert route["group_by"] == ["alertname", "service"]
+
+
+def test_the_written_file_has_no_yaml_anchors(tmp_path: Path) -> None:
+    """A list that two routes share would be written as an anchor and an alias."""
+    config = generate_alertmanager_config("api", "team", "key", sre_integration_key="s")
+    config.write(tmp_path / "alertmanager.yaml")
+    text = (tmp_path / "alertmanager.yaml").read_text(encoding="utf-8")
+    assert not [token for token in yaml.scan(text) if isinstance(token, yaml.AnchorToken)]
+    assert yaml.safe_load(text) == config.to_dict()

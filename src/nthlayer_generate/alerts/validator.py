@@ -19,7 +19,9 @@ if TYPE_CHECKING:
 # less, or an uptime under a minute. One event or restart sets them off for a
 # minute at most, so raised to 'for: 1m' they would miss it; one bad scrape does
 # not set them off. tests/test_shipped_alert_templates.py checks the list: it
-# finds the windows in the templates, and names the restarts.
+# finds the windows in the templates, and names the restarts. The generated
+# Alertmanager config also gives the alerts named here a route of their own
+# (_short_lived_route in alertmanager/config.py).
 SHORT_LIVED_ALERTS = frozenset(
     {
         "ApacheRestart",

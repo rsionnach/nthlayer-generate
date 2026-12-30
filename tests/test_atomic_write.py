@@ -84,6 +84,97 @@ def test_a_step_that_fails_is_reported_by_the_target(
     assert list(tmp_path.glob("*f.yaml*")) == [path]
 
 
+class _Owned:
+    """``path`` belongs to another user and group; ``refused`` ids cannot be given."""
+
+    def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch, *refused: str) -> None:
+        self.owner = {"uid": os.getuid() + 1, "gid": os.getgid() + 1}
+        self.refused = refused
+        self.given: dict[str, int] = {}
+        self.path = path
+        self._stat, self._replace = os.stat, os.replace
+        monkeypatch.setattr("os.stat", self.stat)
+        monkeypatch.setattr("os.chown", self.chown)
+        monkeypatch.setattr("os.replace", self.replace)
+
+    def stat(self, path: object, **kwargs: bool) -> os.stat_result:
+        found = self._stat(path, **kwargs)  # type: ignore[call-overload]
+        if str(path) != str(self.path):
+            return found
+        fields = list(found)
+        fields[stat.ST_UID], fields[stat.ST_GID] = self.owner["uid"], self.owner["gid"]
+        return os.stat_result(fields)
+
+    def chown(self, path: str, uid: int, gid: int) -> None:
+        for name, value in {"uid": uid, "gid": gid}.items():
+            if value == -1:  # chown(2): leave this one as it is
+                continue
+            if name in self.refused:
+                raise PermissionError(errno.EPERM, "Operation not permitted", path)
+            self.given[name] = value
+
+    def replace(self, src: str, dst: str) -> None:
+        self.at_replace = dict(self.given)
+        self._replace(src, dst)
+
+
+@pytest.mark.parametrize("private", [True, False])
+def test_a_file_keeps_the_owner_and_group_it_had(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, private: bool
+) -> None:
+    path = tmp_path / "f.yaml"
+    path.write_text("old\n", encoding="utf-8")
+    owned = _Owned(path, monkeypatch)
+    replace_file(path, "new\n", private=private)
+    assert owned.at_replace == owned.owner
+    assert path.read_text(encoding="utf-8") == "new\n"
+
+
+def test_a_private_file_its_owner_would_lose_is_not_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "f.yaml"
+    path.write_text("old\n", encoding="utf-8")
+    _Owned(path, monkeypatch, "uid", "gid")
+    with pytest.raises(PermissionError) as raised:
+        replace_file(path, "new\n", private=True)
+    assert str(raised.value) == (
+        f"[Errno {errno.EPERM}] Operation not permitted (keeping its owner): '{path}'"
+    )
+    assert path.read_text(encoding="utf-8") == "old\n"
+    assert list(tmp_path.glob("*f.yaml*")) == [path]
+
+
+@pytest.mark.parametrize(
+    ("private", "refused", "kept"),
+    [(True, ["gid"], ["uid"]), (False, ["uid"], ["gid"]), (False, ["uid", "gid"], [])],
+    ids=["private-group", "shared-owner", "shared-both"],
+)
+def test_a_file_its_readers_keep_is_replaced_all_the_same(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    private: bool,
+    refused: list[str],
+    kept: list[str],
+) -> None:
+    """Only the owner reads a private file, so its group is nothing to refuse for."""
+    path = tmp_path / "f.yaml"
+    path.write_text("old\n", encoding="utf-8")
+    owned = _Owned(path, monkeypatch, *refused)
+    replace_file(path, "new\n", private=private)
+    assert owned.at_replace == {name: owned.owner[name] for name in kept}
+    assert path.read_text(encoding="utf-8") == "new\n"
+
+
+def test_ones_own_file_is_given_to_nobody(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "f.yaml"
+    path.write_text("old\n", encoding="utf-8")
+    owned = _Owned(path, monkeypatch, "uid", "gid")
+    owned.owner = {"uid": os.getuid(), "gid": path.parent.stat().st_gid}
+    replace_file(path, "new\n", private=True)
+    assert owned.at_replace == {}
+
+
 def test_an_interrupted_write_leaves_no_temporary_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

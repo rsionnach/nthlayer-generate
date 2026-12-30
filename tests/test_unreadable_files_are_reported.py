@@ -147,6 +147,7 @@ def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
     [
         ("- a\n", "The policies file {} is not a mapping with a rules: list"),
         ("", "The policies file {} is not a mapping with a rules: list"),
+        ("rules:\n", "The policies file {} has rules: that are not a list"),
         ("rules: 3\n", "The policies file {} has rules: that are not a list"),
         ("rules: {name: a}\n", "The policies file {} has rules: that are not a list"),
         (
@@ -162,6 +163,7 @@ def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
     ids=[
         "list",
         "empty",
+        "rules-empty",
         "rules-a-number",
         "rules-a-mapping",
         "rule-a-number",

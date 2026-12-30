@@ -20,7 +20,9 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
     its mode; a new one gets the umask's. ``private`` leaves either readable by
     its owner alone, the mode the temporary file is created with. A read-only
     file is refused as an in-place write was: the rename would succeed where
-    the write did not.
+    the write did not. The file keeps its owner and group where the system
+    allows it; a ``private`` file whose owner cannot be kept is refused, as its
+    owner could no longer read it.
 
     Every failure is an OSError naming ``path``, which the callers' handlers
     report: a symlink loop makes ``resolve()`` raise RuntimeError, and a
@@ -37,8 +39,9 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
         # version. A dangling link is fine: its target is created.
         with contextlib.suppress(FileNotFoundError):
             os.stat(path)
-    if target.exists():
-        mode = stat.S_IMODE(target.stat().st_mode)
+    before = target.stat() if target.exists() else None
+    if before is not None:
+        mode = stat.S_IMODE(before.st_mode)
         if not os.access(target, os.W_OK):
             raise PermissionError(errno.EACCES, "Permission denied", str(path))
     else:
@@ -54,6 +57,8 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        if before is not None:
+            _keep_owner(tmp_name, before, required=private)
         if not private:
             os.chmod(tmp_name, mode)
         os.replace(tmp_name, target)
@@ -63,3 +68,21 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
         if isinstance(e, OSError):  # it names the temporary file, or none
             raise type(e)(e.errno, e.strerror, str(path)) from e
         raise
+
+
+def _keep_owner(tmp_name: str, before: os.stat_result, *, required: bool) -> None:
+    """Give the temporary file the owner and group the target had.
+
+    It belongs to whoever runs the command: to root, say, in a container that
+    has a user's ``~/.nthlayer`` mounted (opensrm-gf7sq).
+    """
+    made = os.stat(tmp_name)
+    if made.st_gid != before.st_gid:
+        with contextlib.suppress(OSError):
+            os.chown(tmp_name, -1, before.st_gid)
+    if made.st_uid != before.st_uid:
+        try:
+            os.chown(tmp_name, before.st_uid, -1)
+        except OSError as e:
+            if required:
+                raise type(e)(e.errno, f"{e.strerror} (keeping its owner)") from e

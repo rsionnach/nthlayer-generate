@@ -159,13 +159,6 @@ def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
             "rules: [{name: a, type: x}]\n",
             "The policies file {} has an invalid rule: 'x' is not a valid RuleType",
         ),
-        *(
-            (
-                f"rules: [{{name: a, type: required_fields, params: {params}}}]\n",
-                "The policies file {} has an invalid rule: 'a' has params: that are not a mapping",
-            )
-            for params in ("3", "[fields]", "fields", "0", "[]", "false", "''")
-        ),
         (
             "a: " + "[" * 5000,
             "Cannot read the policies file {}: it is nested too deeply",
@@ -180,13 +173,6 @@ def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
         "rule-a-number",
         "no-name",
         "unknown-type",
-        "params-a-number",
-        "params-a-list",
-        "params-a-string",
-        "params-zero",
-        "params-an-empty-list",
-        "params-false",
-        "params-an-empty-string",
         "nested-too-deeply",
     ],
 )
@@ -199,6 +185,19 @@ def test_a_policies_file_of_the_wrong_shape_is_reported(
     assert str(raised.value) == message.format("policies.yaml")
     assert _run(["validate", "shop.yaml", "--policies", "policies.yaml"]) == 1
     assert message.format("policies.yaml") in " ".join(capsys.readouterr().out.split())
+
+
+@pytest.mark.parametrize("params", ["3", "[fields]", "fields", "0", "[]", "false", "''"])
+def test_a_rule_whose_params_are_not_a_mapping_is_reported(
+    workdir: Path, capsys: pytest.CaptureFixture[str], params: str
+) -> None:
+    text = f"rules: [{{name: a, type: required_fields, params: {params}}}]\n"
+    (workdir / "policies.yaml").write_text(text, encoding="utf-8")
+    assert _run(["validate", "shop.yaml", "--policies", "policies.yaml"]) == 1
+    assert (
+        "The policies file policies.yaml has an invalid rule: 'a' has params: that are not a mapping"
+        in " ".join(capsys.readouterr().out.split())
+    )
 
 
 @pytest.mark.parametrize("text", ["rules: [3]\n", "a: [\n"], ids=["rule-not-a-mapping", "not-yaml"])

@@ -71,6 +71,7 @@ def test_a_read_only_file_is_not_replaced(tmp_path: Path, monkeypatch: pytest.Mo
         replace_file(path, "new\n")
     assert str(raised.value) == f"[Errno {errno.EACCES}] Permission denied: '{path}'"
     assert path.read_text(encoding="utf-8") == "old\n"
+    assert list(tmp_path.glob("*f.yaml*")) == [path]
 
 
 @pytest.mark.parametrize("damaged", [False, True], ids=["no-file-yet", "unreadable-file"])
@@ -89,3 +90,15 @@ def test_a_save_logs_the_keys_it_could_not_keep(tmp_path: Path, damaged: bool) -
     saved = {"event": "saved_config", "path": str(path), "log_level": "info"}
     assert logs == [not_kept, saved] if damaged else logs == [saved]
     assert path.read_text(encoding="utf-8").startswith("version: 1\nprometheus:\n")
+
+
+def test_a_save_that_fails_is_not_logged_as_saved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*args: object, **kwargs: object) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr("os.fsync", full)
+    with capture_logs() as logs, pytest.raises(OSError, match="No space left"):
+        ConfigLoader(tmp_path / "config.yaml").save(IntegrationConfig())
+    assert logs == []

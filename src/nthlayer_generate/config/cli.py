@@ -372,7 +372,8 @@ def _store_secret(store: Callable[[str, str], bool], path: str, value: str) -> b
     except SecretModeError as e:
         print(
             f"Stored the secret {path} in {e.filename}, but could not set "
-            f"its mode to 0600 ({e.strerror}). Others may be able to read it."
+            f"its mode to 0600 ({e.strerror}). Others may be able to read it: use another "
+            "secrets backend, or a home directory on a filesystem that keeps modes."
         )
         return True
     except OSError as e:

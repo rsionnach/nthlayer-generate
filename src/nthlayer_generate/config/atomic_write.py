@@ -25,8 +25,8 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> int:
     the temporary file is created with. If its owner cannot be kept, the write
     is refused, as they could no longer read it.
 
-    Returns the mode the file has. A filesystem that keeps no modes (vfat) gives
-    a private one its own, and only the caller can say what that means.
+    Returns the mode the file has. Where the filesystem keeps no modes (vfat)
+    that may not be 0600 for a private file: its caller checks, and says so.
 
     Every failure is an OSError naming ``path``, which the callers' handlers
     report: a symlink loop makes ``resolve()`` raise RuntimeError, and a

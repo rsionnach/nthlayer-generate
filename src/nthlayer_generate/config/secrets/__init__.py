@@ -175,9 +175,9 @@ class EnvSecretBackend(BaseSecretBackend):
 class SecretModeError(PermissionError):
     """The secret was written, but its file is open to more than its owner.
 
-    It was made 0600, on a filesystem that keeps no modes. Raised after the
-    write, so the caller can say the secret is stored rather than that it was
-    not (opensrm-820z).
+    The file is created 0600, and its filesystem, which keeps no modes, gave it
+    another one. Raised after the write, so the caller can say the secret is
+    stored rather than that it was not (opensrm-820z).
     """
 
 

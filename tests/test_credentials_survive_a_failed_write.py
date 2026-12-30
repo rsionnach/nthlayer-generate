@@ -68,9 +68,9 @@ def test_the_file_is_private_from_the_moment_it_appears(
 
 @pytest.mark.parametrize("mode", [0o755, 0o640, 0o604, 0o610])
 def test_a_secret_is_stored_where_the_filesystem_keeps_no_modes(
-    path: Path, no_modes: Callable[[int], None], mode: int
+    path: Path, filesystem_gives_mode: Callable[[int], None], mode: int
 ) -> None:
-    no_modes(mode)
+    filesystem_gives_mode(mode)
     with pytest.raises(SecretModeError) as raised:
         FileSecretBackend(path).set_secret("slack/webhook_url", "new")
     assert str(raised.value) == f"[Errno 1] its filesystem made it 0{mode:o}: '{path}'"
@@ -87,12 +87,12 @@ def test_a_secret_is_stored_where_the_filesystem_keeps_no_modes(
 )
 def test_a_mode_that_opens_the_file_to_nobody_is_not_warned_about(
     path: Path,
-    no_modes: Callable[[int], None],
+    filesystem_gives_mode: Callable[[int], None],
     monkeypatch: pytest.MonkeyPatch,
     mode: int,
     platform: str,
 ) -> None:
-    no_modes(mode)
+    filesystem_gives_mode(mode)
     monkeypatch.setattr("nthlayer_generate.config.secrets.sys", SimpleNamespace(platform=platform))
     assert FileSecretBackend(path).set_secret("slack/webhook_url", "new")
 
@@ -319,7 +319,8 @@ NOT_SAVED = (
             _Raises(SecretModeError(1, "Operation not permitted", "c.yaml")),
             True,
             "⚠ Stored the secret grafana/api_key in c.yaml, but could not set its mode to 0600 "
-            "(Operation not permitted). Others may be able to read it.",
+            "(Operation not permitted). Others may be able to read it: use another secrets backend, "
+            "or a home directory on a filesystem that keeps modes.",
         ),
     ],
     ids=["stored-nothing", "failed", "mode-only"],

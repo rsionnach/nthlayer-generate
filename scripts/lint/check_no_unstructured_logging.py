@@ -94,7 +94,7 @@ def violations(root: Path, paths: list[str]) -> list[str]:
         f"ERROR: {rel} is in COMMAND_OUTPUT and prints nothing\n"
         "  Fix: remove it from scripts/lint/check_no_unstructured_logging.py"
         for rel in COMMAND_OUTPUT
-        if rel in paths and rel not in printing
+        if rel in paths and rel not in printing and (root / rel).exists()
     ]
     return found
 

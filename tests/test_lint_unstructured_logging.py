@@ -1,10 +1,12 @@
 """scripts/lint/check-no-unstructured-logging.sh enforces golden principle 3
 (opensrm-60xj): a library module logs with structlog, and only the modules that
-write a command's own output call ``print()``.
+write a command's own output call ``print()``. Also here: the exception check's
+path filter, which had the same fault, and every lint on this repository.
 """
 
 from __future__ import annotations
 
+import importlib
 import os
 import subprocess
 from pathlib import Path
@@ -120,8 +122,10 @@ def test_a_file_that_cannot_be_parsed_exits_2(tmp_path: Path, source: bytes) -> 
 
 
 def test_a_tracked_file_deleted_from_the_tree_is_skipped(tmp_path: Path) -> None:
-    assert _run(tmp_path, {LIBRARY: "print('x')\n"})[0] == 1
-    (tmp_path / LIBRARY).unlink()
+    files = {LIBRARY: "print('x')\n", PRINTS_OUTPUT: "print('x')\n"}
+    assert _run(tmp_path, files)[0] == 1
+    for rel in files:
+        (tmp_path / rel).unlink()
     assert _check(tmp_path) == (0, [])
 
 
@@ -163,6 +167,15 @@ def test_a_root_git_cannot_list_exits_2(tmp_path: Path) -> None:
     assert errors[0].startswith(
         f"ERROR: could not list the files git tracks in {tmp_path / 'absent'}: Command '['git'"
     )
+
+
+def test_every_module_the_check_names_exists(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A renamed or removed module would leave its entry behind."""
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    check = importlib.import_module("check_no_unstructured_logging")
+    names = [*check.ENTRY_POINTS, *check.COMMAND_OUTPUT]
+    assert PRINTS_OUTPUT in names
+    assert [name for name in names if not (ROOT / name).exists()] == []
 
 
 def test_this_repository_passes_every_lint() -> None:

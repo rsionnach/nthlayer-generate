@@ -51,7 +51,7 @@ def _never_write_the_real_home(monkeypatch, tmp_path):
 
 
 @pytest.fixture
-def no_modes(monkeypatch):
+def filesystem_gives_mode(monkeypatch):
     """Call it with a mode: the temporary files get that one, not 0600.
 
     What mounting vfat does, where the mount options give every file its mode.

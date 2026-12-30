@@ -139,7 +139,7 @@ def _run_gum(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
         try:
             kwargs.setdefault("stdout", sys.stdout.fileno())
         except (AttributeError, OSError, ValueError):
-            pass  # intentionally ignored: a StringIO has no descriptor; gum gets the process's
+            pass  # intentionally ignored: no descriptor (a StringIO), so gum uses the process's stdout
     return subprocess.run(["gum", *args], **kwargs)
 
 

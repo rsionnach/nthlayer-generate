@@ -377,11 +377,11 @@ class TestQuickSetupReportsAnUnusableConfigDirectory:
 
     @pytest.mark.parametrize(("answers", "stored"), SECRET_PROMPTS)
     def test_a_secret_whose_mode_does_not_hold_is_kept_and_setup_goes_on(
-        self, answers, stored, home, no_modes
+        self, answers, stored, home, filesystem_gives_mode
     ):
         """On a filesystem that keeps no modes the secret is on disk, readable by
         others; setup says so instead of 'could not store' (opensrm-820z)."""
-        no_modes(0o755)
+        filesystem_gives_mode(0o755)
         with patch("nthlayer_generate.cli.setup.warning") as warned:
             rc, reported, succeeded, _ = self._run(home, answers)
 

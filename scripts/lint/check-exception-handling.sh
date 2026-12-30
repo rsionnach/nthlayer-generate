@@ -4,7 +4,8 @@ set -uo pipefail
 # Golden Principle #4: Exception handling with context
 # Detects bare except:pass and overly broad exception swallowing in Python.
 
-# From inside the repository: a path above it is not one of the names left out.
+# Paths are read relative to the repository, so a checkout that itself sits in a
+# directory named build/ or test/ is not left out.
 cd "${1:-.}" || exit 2
 VIOLATIONS=0
 # Whole directory names: "build" alone also left out dashboards/builder_sdk.py.

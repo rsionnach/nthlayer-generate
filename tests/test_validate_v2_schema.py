@@ -8,6 +8,7 @@ repo; the corpus path fails loudly, never skips, when it is missing.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -60,6 +61,26 @@ SCHEMA_ONLY = (
 
 def test_the_bundled_schema_is_the_spec_s() -> None:
     assert BUNDLED.read_bytes() == (SPEC_V2 / "schema.json").read_bytes()
+
+
+def _subschemas(node: object) -> list[dict]:
+    """Every object in the schema, itself first."""
+    if isinstance(node, list):
+        return [found for item in node for found in _subschemas(item)]
+    if not isinstance(node, dict):
+        return []
+    return [node, *(found for value in node.values() for found in _subschemas(value))]
+
+
+def test_the_schema_says_why_it_refuses_a_key() -> None:
+    """validate prints the description. A property set to ``false`` has none, and
+    jsonschema leaves its key out of the error's path (opensrm-6ic1l)."""
+    subschemas = _subschemas(json.loads(BUNDLED.read_text(encoding="utf-8")))
+    properties = [p for s in subschemas if isinstance(p := s.get("properties"), dict)]
+    assert [key for p in properties for key, value in p.items() if value is False] == []
+    refused = [s for s in subschemas if s.get("not") == {}]
+    assert len(refused) >= 17  # as many as opensrm@3df2687 refuses
+    assert [s for s in refused if not s.get("description", "").strip()] == []
 
 
 @pytest.mark.parametrize("name", EXAMPLES)
@@ -131,10 +152,8 @@ def test_an_entry_s_error_comes_before_its_key_s() -> None:
     assert validator.v2_schema_errors(doc) == [
         "Schema: spec/judgment_threshold/0: Additional properties are not allowed "
         "('service' was unexpected)",
-        "Schema: spec/judgment_threshold/0/service: 'service' is not allowed here. Thresholds "
-        "are inline; the enclosing manifest's service is implied (opensrm-l33e). Rejected so an "
-        "entry carried over from judgment_slo, or copied from another manifest, fails instead of "
-        "silently attaching here.",
+        "Schema: spec/judgment_threshold/0/service: 'service' is not allowed here. A judgment "
+        "threshold always applies to the manifest's own service, so it does not name one.",
     ]
 
 

@@ -153,6 +153,13 @@ See `docs/golden-principles.md` for the full list with rationale.
     refresh fails [opensrm-3c32g; decision:
     `nthlayer/docs/superpowers/decisions/consumer-lock-refresh.md`].
 
+    An action from outside GitHub is pinned to a commit, with its version in a
+    comment, in every workflow; GitHub's own `actions/*` stay on a major tag.
+    Dependabot proposes updates on Mondays and nothing merges them by itself.
+    Before merging one, read the action's changes and check that its new commit
+    is what the version's tag names (`gh api repos/<owner>/<repo>/commits/<tag>
+    --jq .sha`): no test can [opensrm-r7pu5].
+
     A commit that only raises the floor (and relocks) is typed `chore(deps):`,
     not `fix:`. `chore` is hidden in `release-please-config.json`, so the bump
     alone cuts no release and ships with this repo's next real change; a

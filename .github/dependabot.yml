@@ -1,5 +1,7 @@
-# Dependabot: updates for the GitHub Actions the workflows use. Which of them
-# merge by themselves: .github/workflows/dependabot-automerge.yml.
+# Dependabot: updates for the GitHub Actions the workflows use. An action from
+# outside GitHub is pinned to a commit, with its version in a comment, and
+# Dependabot moves both. Nothing merges by itself: a pin that moves unread is
+# no better than a tag [opensrm-r7pu5].
 #
 # No Python entry: Dependabot reads only this repo's files, and nthlayer-common
 # is a path source outside them, so its run fails. lock-refresh.yml keeps

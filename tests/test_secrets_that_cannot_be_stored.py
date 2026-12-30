@@ -191,6 +191,27 @@ def test_secrets_set_reports_a_store_that_fails(
     assert capsys.readouterr().out == f"Could not store the secret grafana/api_key: {READ_ONLY}\n"
 
 
+@pytest.mark.parametrize(("named", "stored_in"), [("vault", "vault"), (None, "file")])
+def test_secrets_set_stores_in_the_backend_it_is_given(
+    monkeypatch: pytest.MonkeyPatch, named: str | None, stored_in: str
+) -> None:
+    backends = {"file": _Backend(None), "vault": _Backend(None)}
+    resolver = _resolver(backends["file"])
+    resolver._backends[SecretBackend.VAULT] = backends["vault"]  # type: ignore[assignment]
+    monkeypatch.setattr(config_cli, "get_secret_resolver", lambda: resolver)
+    assert config_cli.secrets_set_command("grafana/api_key", "v", backend=named) == 0
+    assert {name for name, backend in backends.items() if backend.stored} == {stored_in}
+
+
+@pytest.mark.parametrize("backend", [None], indirect=True)
+def test_secrets_set_refuses_a_backend_it_does_not_know(
+    backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_cli.secrets_set_command("grafana/api_key", "v", backend="safe") == 1
+    assert capsys.readouterr().out == "Unknown backend: safe\n"
+    assert backend.stored == {}
+
+
 @pytest.mark.parametrize("backend", [False], indirect=True)
 def test_secrets_set_reports_a_backend_that_stored_nothing(
     backend: _Backend, capsys: pytest.CaptureFixture[str]

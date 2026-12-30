@@ -5,6 +5,7 @@ write a command's own output call ``print()``.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -124,10 +125,44 @@ def test_a_tracked_file_deleted_from_the_tree_is_skipped(tmp_path: Path) -> None
     assert _check(tmp_path) == (0, [])
 
 
+def test_a_tracked_file_that_cannot_be_opened_exits_2(tmp_path: Path) -> None:
+    linked = tmp_path / "src" / "linked.py"
+    linked.parent.mkdir()
+    linked.symlink_to(tmp_path, target_is_directory=True)  # reading it is an OSError
+    code, errors = _run(tmp_path, {})
+    assert code == 2
+    assert errors[0].startswith("ERROR: could not check src/linked.py: ")
+
+
+def test_a_file_whose_name_is_not_utf8_is_reported(tmp_path: Path) -> None:
+    with open(os.fsencode(tmp_path) + b"/caf\xe9.py", "wb") as f:
+        f.write(b"print('x')\n")
+    assert _run(tmp_path, {}) == (1, ["ERROR: Unstructured logging at caf\\udce9.py:1"])
+
+
+def test_the_report_from_the_current_directory(tmp_path: Path) -> None:
+    assert _run(tmp_path, {LIBRARY: "print('x')\nprint('y')\n"})[0] == 1
+    ran = subprocess.run(["bash", str(SCRIPT)], cwd=tmp_path, capture_output=True, text=True)
+    advice = (
+        "  Found: print()\n"
+        "  Fix: use structlog, or return the text for the command to print.\n"
+        "       See docs/golden-principles.md#3-structured-logging-only\n"
+        "\n"
+    )
+    assert (ran.returncode, ran.stdout) == (
+        1,
+        f"ERROR: Unstructured logging at {LIBRARY}:1\n{advice}"
+        f"ERROR: Unstructured logging at {LIBRARY}:2\n{advice}"
+        "Found 2 unstructured logging violation(s).\n",
+    )
+
+
 def test_a_root_git_cannot_list_exits_2(tmp_path: Path) -> None:
     code, errors = _check(tmp_path / "absent")
     assert code == 2
-    assert errors[0].startswith("ERROR: could not list the files git tracks")
+    assert errors[0].startswith(
+        f"ERROR: could not list the files git tracks in {tmp_path / 'absent'}: Command '['git'"
+    )
 
 
 def test_this_repository_passes_every_lint() -> None:

@@ -28,9 +28,11 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from golden._corpus import V2_EXAMPLES
 
 from nthlayer_generate.cli.alerts import alerts_evaluate_command
+from nthlayer_generate.cli.simulate import _load_manifests_from_dir
 from nthlayer_generate.cli.validate import validate_command
 from nthlayer_generate.specs.contracts import ContractRegistry, unloaded_registry_file_warnings
 from nthlayer_generate.specs.scan import could_not_tell_line, split_manifests
@@ -221,3 +223,36 @@ def test_alerts_evaluate_says_nothing_when_every_file_is_classified(
     _consumer(registry_dir)
     alerts_evaluate_command("", output_format="json", path=str(registry_dir))
     assert capsys.readouterr().err == ""
+
+
+# --- all three scans ----------------------------------------------------------
+
+
+def test_each_scan_reads_both_suffixes_in_its_own_order(registry_dir: Path, capsys) -> None:
+    """The registry and alerts read *.yaml, then *.yml; simulate goes by name."""
+    manifest = yaml.safe_load(V2_EXAMPLE.read_text(encoding="utf-8"))
+    for name in ("d.yml", "a.yml", "e.yaml", "b.yaml", "c.yaml"):
+        manifest["spec"]["service"]["name"] = f"svc-{name[0]}"
+        (registry_dir / name).write_text(yaml.dump(manifest), encoding="utf-8")
+        (registry_dir / f"x{name}").write_text(MARKER + BROKEN_YAML, encoding="utf-8")
+    (registry_dir / "f.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    by_suffix = ["b.yaml", "c.yaml", "e.yaml", "a.yml", "d.yml"]
+    by_name = ["a.yml", "b.yaml", "c.yaml", "d.yml", "e.yaml"]
+    unclassified = [registry_dir / f"x{name}" for name in by_suffix]
+
+    registry = ContractRegistry.from_directory(registry_dir)
+    assert registry.unclassified == unclassified
+    assert registry.services == [f"svc-{letter}" for letter in "abcde"]
+
+    alerts_evaluate_command("", output_format="json", path=str(registry_dir))
+    out, err = capsys.readouterr()
+    assert [r["service"] for r in json.loads(out)] == [f"svc-{name[0]}" for name in by_suffix]
+    assert err == f"Warning: {could_not_tell_line(unclassified)}\n"
+
+    for exclude in ("", "c.yaml", str(registry_dir / "c.yaml")):
+        loaded = _load_manifests_from_dir(str(registry_dir), exclude=exclude)
+        kept = [name for name in by_name if not exclude.endswith(name)]
+        assert [m.name for m in loaded] == [f"svc-{name[0]}" for name in kept]
+        line = could_not_tell_line([registry_dir / f"x{name}" for name in by_name])
+        assert capsys.readouterr().err == f"Warning: {line}\n"

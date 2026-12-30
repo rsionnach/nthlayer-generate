@@ -45,7 +45,8 @@ Centralising utilities keeps invariants in one place.
 All log output must use the project's structured logger (e.g., `structlog` or
 the configured `logging` setup). No bare `print()` statements, `sys.stdout.write()`,
 or unconfigured `logging.info()` calls in any module except CLI entrypoints
-(where logging is initialised).
+(where logging is initialised) and the few library modules that print a
+command's own output.
 
 Field naming conventions:
 - `err` or `error` for errors (not `e`, `failure`, `exc`)
@@ -55,7 +56,7 @@ Field naming conventions:
 **Why:** Inconsistent logging makes observability impossible. This is an
 SRE project — our own observability must be exemplary.
 
-**Enforcement:** [LINT] — see `scripts/lint/check-no-unstructured-logging.sh`
+**Enforcement:** [LINT] — see `scripts/lint/check-no-unstructured-logging.sh` (`print` and `sys.std*.write` calls; the modules that may print are listed in `check_no_unstructured_logging.py`)
 
 ### 4. Exception handling with context at layer boundaries
 

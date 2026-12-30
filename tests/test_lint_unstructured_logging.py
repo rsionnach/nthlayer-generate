@@ -1,0 +1,154 @@
+"""scripts/lint/check-no-unstructured-logging.sh enforces golden principle 3
+(opensrm-60xj): a library module logs with structlog, and only the modules that
+write a command's own output call ``print()``.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "lint" / "check-no-unstructured-logging.sh"
+LIBRARY = "src/nthlayer_generate/dashboards/builder_sdk.py"
+PRINTS_OUTPUT = "src/nthlayer_generate/orchestration/engine.py"
+
+
+@pytest.fixture(autouse=True)
+def _own_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _run(root: Path, files: dict[str, str | bytes]) -> tuple[int, list[str]]:
+    """The script's exit code and its ERROR lines, on a repository of *files*."""
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode() if isinstance(text, str) else text)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    return _check(root)
+
+
+def _check(root: Path) -> tuple[int, list[str]]:
+    ran = subprocess.run(["bash", str(SCRIPT), str(root)], capture_output=True, text=True)
+    assert ran.stderr == ""
+    return ran.returncode, [line for line in ran.stdout.splitlines() if line.startswith("ERROR")]
+
+
+@pytest.mark.parametrize(
+    "call", ["print('x')", "print()", "sys.stdout.write('x')", "sys.stderr.write('x')"]
+)
+def test_a_library_module_that_prints_is_reported(tmp_path: Path, call: str) -> None:
+    source = f"import sys\n\n\ndef f() -> None:\n    if sys.argv:\n        {call}\n    {call}\n"
+    assert _run(tmp_path, {LIBRARY: source}) == (
+        1,
+        [
+            f"ERROR: Unstructured logging at {LIBRARY}:6",
+            f"ERROR: Unstructured logging at {LIBRARY}:7",
+        ],
+    )
+
+
+def test_what_only_looks_like_a_print_is_not_reported(tmp_path: Path) -> None:
+    source = (
+        '"""Example:\n\nprint(result)\n"""\n'
+        "# print('x')\n"
+        "import sys\n"
+        "console.print('x')\n"
+        "pprint('x')\n"
+        "text = 'print(1)'\n"
+        "handler = sys.stdout\n"
+    )
+    assert _run(tmp_path, {LIBRARY: source}) == (0, [])
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "src/nthlayer_generate/cli/slo.py",
+        "src/nthlayer_generate/config/cli.py",
+        "src/nthlayer_generate/demo.py",
+        "src/nthlayer_generate/providers/cli.py",
+        "scripts/lint/tool.py",
+        "examples/mock.py",
+        "tests/test_x.py",
+        PRINTS_OUTPUT,
+    ],
+)
+def test_a_module_that_writes_a_commands_output_may_print(tmp_path: Path, rel: str) -> None:
+    assert _run(tmp_path, {rel: "print('x')\n"}) == (0, [])
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "src/nthlayer_generate/slos/cli.py",
+        "src/nthlayer_generate/demo.py.py",
+        "src/nthlayer_generate/scripts/x.py",
+        "src/nthlayer_generate/testing.py",
+    ],
+)
+def test_a_name_like_an_exempt_one_is_not_exempt(tmp_path: Path, rel: str) -> None:
+    assert _run(tmp_path, {rel: "print('x')\n"}) == (
+        1,
+        [f"ERROR: Unstructured logging at {rel}:1"],
+    )
+
+
+def test_an_exempt_module_that_no_longer_prints_is_reported(tmp_path: Path) -> None:
+    assert _run(tmp_path, {PRINTS_OUTPUT: "x = 1\n", LIBRARY: "print('x')\n"}) == (
+        1,
+        [
+            f"ERROR: Unstructured logging at {LIBRARY}:1",
+            f"ERROR: {PRINTS_OUTPUT} is in COMMAND_OUTPUT and prints nothing",
+        ],
+    )
+
+
+@pytest.mark.parametrize("source", [b"print('x'\n", b"x = '\xe9'\n", b"x = 1\x00\n"])
+def test_a_file_that_cannot_be_parsed_exits_2(tmp_path: Path, source: bytes) -> None:
+    code, errors = _run(tmp_path, {LIBRARY: source})
+    assert code == 2
+    assert [error.partition(".py: ")[0] for error in errors] == [
+        f"ERROR: could not check {LIBRARY.removesuffix('.py')}"
+    ]
+
+
+def test_a_tracked_file_deleted_from_the_tree_is_skipped(tmp_path: Path) -> None:
+    assert _run(tmp_path, {LIBRARY: "print('x')\n"})[0] == 1
+    (tmp_path / LIBRARY).unlink()
+    assert _check(tmp_path) == (0, [])
+
+
+def test_a_root_git_cannot_list_exits_2(tmp_path: Path) -> None:
+    code, errors = _check(tmp_path / "absent")
+    assert code == 2
+    assert errors[0].startswith("ERROR: could not list the files git tracks")
+
+
+def test_this_repository_passes_every_lint() -> None:
+    ran = subprocess.run(
+        ["bash", str(SCRIPT.with_name("run-all.sh"))], cwd=ROOT, capture_output=True, text=True
+    )
+    assert (ran.returncode, ran.stdout) == (0, "")
+
+
+def test_the_exception_check_reads_a_module_named_like_a_build_directory(tmp_path: Path) -> None:
+    """pytest's own directory has "test" in its path, as a checkout's may."""
+    for rel in ("dashboards/builder_sdk.py", "build/made.py", "dist/made.py", "tests/test_x.py"):
+        path = tmp_path / rel
+        path.parent.mkdir()
+        path.write_text("try:\n    f()\nexcept OSError:\n    pass\n", encoding="utf-8")
+    ran = subprocess.run(
+        ["bash", str(SCRIPT.with_name("check-exception-handling.sh")), str(tmp_path)],
+        capture_output=True,
+        text=True,
+    )
+    assert ran.returncode == 1
+    assert [line for line in ran.stdout.splitlines() if line.startswith("WARNING")] == [
+        "WARNING: Silently swallowed exception at ./dashboards/builder_sdk.py:3"
+    ]

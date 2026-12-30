@@ -4,9 +4,11 @@ set -uo pipefail
 # Golden Principle #4: Exception handling with context
 # Detects bare except:pass and overly broad exception swallowing in Python.
 
-REPO_ROOT="${1:-.}"
+# From inside the repository: a path above it is not one of the names left out.
+cd "${1:-.}" || exit 2
 VIOLATIONS=0
-EXCLUDE_DIRS="venv|\.venv|__pycache__|\.beads|node_modules|dist|build"
+# Whole directory names: "build" alone also left out dashboards/builder_sdk.py.
+EXCLUDE_DIRS="/(venv|\.venv|__pycache__|\.beads|node_modules|dist|build)/"
 
 while IFS= read -r file; do
   [ -z "$file" ] && continue
@@ -41,7 +43,7 @@ while IFS= read -r file; do
     fi
   done < <(grep -n -E '^\s*except\s' "$file" 2>/dev/null || true)
 
-done < <(find "$REPO_ROOT" -name "*.py" -not -path "*test*" 2>/dev/null | grep -v -E "$EXCLUDE_DIRS" || true)
+done < <(find . -name "*.py" -not -path "*test*" 2>/dev/null | grep -v -E "$EXCLUDE_DIRS" || true)
 
 if [ $VIOLATIONS -gt 0 ]; then
   echo "Found $VIOLATIONS exception handling violation(s)."

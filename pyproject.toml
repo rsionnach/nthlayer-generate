@@ -191,6 +191,19 @@ aws = [
 [tool.uv.sources]
 nthlayer-common = { path = "../nthlayer-common", editable = true }
 
+# What the packages published without a wheel depend on. uv would run their build
+# code to find out; lock-refresh.yml must not run any (opensrm-3c32g). A name
+# there and here go together. etcd3's list is its 0.12.0 sdist's requires.txt.
+[[tool.uv.dependency-metadata]]
+name = "etcd3"
+requires-dist = ["grpcio>=1.27.1", "protobuf>=3.6.1", "six>=1.12.0", "tenacity>=6.1.0"]
+
+[[tool.uv.dependency-metadata]]
+name = "jsmin"
+
+[[tool.uv.dependency-metadata]]
+name = "csscompressor"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

@@ -140,7 +140,14 @@ See `docs/golden-principles.md` for the full list with rationale.
     `common-main-canary.yml` runs the suite against common's main, and a red
     canary is a bead or a floor bump, not a red `main` (decisions:
     `nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md`,
-    `canary-alerting-and-floor-script.md`).
+    `canary-alerting-and-floor-script.md`). A change to `ci.yml`'s test job
+    belongs in the canary too; `tests/test_ci_common_floor.py` compares them.
+
+    `uv.lock` is upgraded each week by `lock-refresh.yml`, as one pull request
+    (branch `lock-refresh`); Dependabot cannot read `../nthlayer-common`. A new
+    dependency with no wheel needs a `[[tool.uv.dependency-metadata]]` entry and
+    a name in that workflow, or the refresh fails [opensrm-3c32g; decision:
+    `nthlayer/docs/superpowers/decisions/consumer-lock-refresh.md`].
 
     A commit that only raises the floor (and relocks) is typed `chore(deps):`,
     not `fix:`. `chore` is hidden in `release-please-config.json`, so the bump

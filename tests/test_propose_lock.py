@@ -617,10 +617,11 @@ def test_an_action_from_outside_github_is_pinned_to_a_commit():
         assert len(ref) == 40 and set(ref) <= set("0123456789abcdef"), uses
 
 
-def _published_without_a_wheel() -> set[str]:
+def _published_without_a_wheel() -> dict[str, str]:
+    """Each such package in the lock, with its version."""
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     return {
-        package["name"]
+        package["name"]: package["version"]
         for package in lock["package"]
         if "registry" in package["source"] and not package.get("wheels")
     }
@@ -637,7 +638,6 @@ def test_the_upgrade_runs_no_package_s_build_code():
     assert set(options) == {"--no-binary-package"}
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     described = project["tool"]["uv"]["dependency-metadata"]
-    assert _published_without_a_wheel() == {"etcd3", "jsmin", "csscompressor"}
     assert (
         sorted(let_through)
         == sorted(package["name"] for package in described)
@@ -648,8 +648,15 @@ def test_the_upgrade_runs_no_package_s_build_code():
 
 
 def test_what_a_package_without_a_wheel_depends_on():
-    """etcd3-0.12.0.tar.gz, etcd3.egg-info/requires.txt; the other two sdists
-    declare nothing. A wrong list here would leave the etcd extra short."""
+    """Read from the sdists of these versions: etcd3.egg-info/requires.txt, and the
+    other two declare nothing. A wrong list would leave the etcd extra short."""
+    # A refresh that moves one applies the old list to it, unasked. Read the new
+    # sdist, correct pyproject.toml, then change the version here.
+    assert _published_without_a_wheel() == {
+        "etcd3": "0.12.0",
+        "jsmin": "3.0.1",
+        "csscompressor": "0.9.5",
+    }
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     described = project["tool"]["uv"]["dependency-metadata"]
     assert {package["name"]: package.get("requires-dist", []) for package in described} == {

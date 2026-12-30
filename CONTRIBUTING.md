@@ -74,7 +74,7 @@ ecosystem repo:
 
 ### Code Style
 
-- Python 3.11+, type hints required (mypy, `python_version = "3.11"`).
+- Python 3.11+, type hints required (mypy checks for the Python it runs on; CI runs it on 3.11 and 3.12).
 - Ruff config here is `select = ["E","F","I","B"]` with `E402`/`E501` ignored
   (distinct from the ecosystem floor — this repo predates it).
 - Enforced golden principles (custom linters): structured logging only (no

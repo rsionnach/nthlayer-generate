@@ -145,7 +145,7 @@ See `docs/golden-principles.md` for the full list with rationale.
 
     `uv.lock` is upgraded each week by `lock-refresh.yml`, as one pull request
     (branch `lock-refresh`); Dependabot cannot read `../nthlayer-common`. A new
-    dependency with no wheel needs a `[[tool.uv.dependency-metadata]]` entry and
+    dependency with no wheel at all needs a `[[tool.uv.dependency-metadata]]` entry and
     a name in that workflow, or the refresh fails [opensrm-3c32g; decision:
     `nthlayer/docs/superpowers/decisions/consumer-lock-refresh.md`].
 

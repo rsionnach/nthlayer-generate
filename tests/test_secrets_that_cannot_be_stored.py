@@ -315,7 +315,9 @@ def test_the_wizard_goes_on_when_only_the_mode_failed(
 ) -> None:
     _answer(monkeypatch, secret)
     assert config_cli.config_init_command() == 0
-    assert "chmod 600 credentials.yaml" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "chmod 600 credentials.yaml" in out
+    assert "was not saved" not in out
     assert backend.stored == {secret: "s3cr3t"}
     saved = (workdir / "home" / ".nthlayer" / "config.yaml").read_text(encoding="utf-8")
     assert secret in saved

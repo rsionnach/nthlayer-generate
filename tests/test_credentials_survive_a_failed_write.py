@@ -93,9 +93,10 @@ def test_a_linked_credentials_file_stays_a_link(path: Path, tmp_path: Path) -> N
     [
         ("grafana: s3cr3t\n", "grafana/api_key", "grafana"),
         ("grafana: {api_key: s3cr3t}\n", "grafana/api_key/old", "grafana/api_key"),
+        ("grafana: s3cr3t\n", "grafana/api_key/old", "grafana"),
         ("grafana: [s3cr3t]\n", "grafana/api_key", "grafana"),
     ],
-    ids=["a-value", "a-value-further-down", "a-list"],
+    ids=["a-value", "a-value-further-down", "a-value-further-up", "a-list"],
 )
 def test_a_secret_below_a_value_is_refused(
     path: Path, contents: str, secret: str, holder: str
@@ -107,11 +108,20 @@ def test_a_secret_below_a_value_is_refused(
     assert path.read_text(encoding="utf-8") == contents
 
 
-def test_a_secret_does_not_replace_a_section(path: Path) -> None:
+@pytest.mark.parametrize("section", ["grafana", "slack/old"])
+def test_a_secret_does_not_replace_a_section(path: Path, section: str) -> None:
+    before = BEFORE + "slack: {old: {webhook_url: kept}}\n"
+    path.write_text(before, encoding="utf-8")
     with pytest.raises(OSError) as raised:
-        FileSecretBackend(path).set_secret("grafana", "new")
-    assert str(raised.value) == f"{path} holds a section at grafana, not a value"
-    assert path.read_text(encoding="utf-8") == BEFORE
+        FileSecretBackend(path).set_secret(section, "new")
+    assert str(raised.value) == f"{path} holds a section at {section}, not a value"
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_the_file_and_its_directories_are_created_one_secret_to_a_line(tmp_path: Path) -> None:
+    path = tmp_path / "home" / ".nthlayer" / "credentials.yaml"
+    assert FileSecretBackend(path).set_secret("slack/webhook_url", "new")
+    assert path.read_text(encoding="utf-8") == "slack:\n  webhook_url: new\n"
 
 
 @pytest.mark.parametrize("secret", ["grafana/api_key", "grafana/a/b"])
@@ -177,17 +187,75 @@ def test_an_interrupted_load_does_not_pass_for_an_empty_file(
     assert FileSecretBackend(path).get_secret("grafana/api_key") == "kept"
 
 
+def test_a_read_error_without_a_reason_is_still_one(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failed(*args: object, **kwargs: object) -> None:
+        raise OSError("no errno, so no strerror")
+
+    backend = FileSecretBackend(path)
+    with monkeypatch.context() as patch:
+        patch.setattr("builtins.open", failed)
+        assert backend.get_secret("grafana/api_key") is None
+    with pytest.raises(OSError) as raised:
+        backend.set_secret("slack/webhook_url", "new")
+    assert str(raised.value) == f"{path} could not be read (OSError); fix or remove it first"
+    assert path.read_text(encoding="utf-8") == BEFORE
+
+
 class _Refuses:
     def set_secret(self, *args: object) -> bool:
         return False
 
 
-def test_setup_reports_a_backend_that_stored_nothing(capfd: pytest.CaptureFixture[str]) -> None:
-    assert setup._store_secret(_Refuses(), "grafana/api_key", "v") is False  # type: ignore[arg-type]
-    captured = capfd.readouterr()
-    out = " ".join((captured.err + captured.out).split())
-    assert "Could not store the secret grafana/api_key: the backend did not store it" in out
-    assert "The configuration was not saved" in out
+class _Raises:
+    def __init__(self, error: OSError) -> None:
+        self.error = error
+
+    def set_secret(self, *args: object) -> bool:
+        raise self.error
+
+
+NOT_SAVED = (
+    "The configuration was not saved; a secret entered before this one may have been stored. "
+    "Fix the cause named above and re-run `nthlayer setup`."
+)
+
+
+@pytest.mark.parametrize(
+    ("backend", "stored", "said"),
+    [
+        (
+            _Refuses(),
+            False,
+            "✗ Could not store the secret grafana/api_key: the backend did not store it; "
+            f"check that it is set up and can write {NOT_SAVED}",
+        ),
+        (
+            _Raises(OSError(28, "No space left on device")),
+            False,
+            "✗ Could not store the secret grafana/api_key: [Errno 28] No space left on device "
+            f"{NOT_SAVED}",
+        ),
+        (
+            _Raises(SecretModeError(1, "Operation not permitted", "c.yaml")),
+            True,
+            "⚠ Stored the secret grafana/api_key in c.yaml, but could not set its mode to 0600 "
+            "(Operation not permitted). Restrict it yourself: chmod 600 c.yaml",
+        ),
+    ],
+    ids=["stored-nothing", "failed", "mode-only"],
+)
+def test_setup_says_what_became_of_a_secret(
+    backend: _Refuses | _Raises,
+    stored: bool,
+    said: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("nthlayer_generate.cli.ux.has_gum", lambda: False)
+    assert setup._store_secret(backend, "grafana/api_key", "v") is stored  # type: ignore[arg-type]
+    assert " ".join(capsys.readouterr().out.split()) == said
 
 
 def test_config_init_says_the_configuration_was_not_saved(

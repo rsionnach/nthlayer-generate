@@ -1,5 +1,22 @@
 # Changelog
 
+## [7.2.10](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.9...v7.2.10) (2026-12-30)
+
+
+### Bug Fixes
+
+* validate says what to do about a refused key (opensrm-6ic1l) ([6c1c184](https://github.com/rsionnach/nthlayer-generate/commit/6c1c184e5b722db68ae2ae58c9c0647536c758a2))
+
+
+### Code Refactoring
+
+* drop the rewrite of false properties (opensrm-6ic1l) ([57187de](https://github.com/rsionnach/nthlayer-generate/commit/57187dee8cee813a1a0c5dac1e356cf50433713e))
+
+
+### Documentation
+
+* say why a refused key has a description · opensrm-6ic1l ([4bfcfe0](https://github.com/rsionnach/nthlayer-generate/commit/4bfcfe0c8a12c361bbc0e582ae9366c85bdb827c))
+
 ## [7.2.9](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.8...v7.2.9) (2026-12-30)
 
 

@@ -12,8 +12,8 @@ canary-alerting-and-floor-script.md.
 - Sources stay on. This repo used to set UV_NO_SOURCES and take common from
   PyPI; with it, the checked-out tag would be ignored and the lock's version
   installed instead.
-- The canary keeps sources on too, and runs mypy, promtool and the opensrm
-  sibling as the required test job does.
+- The canary is ci.yml's test job with common at main, and nothing else changed
+  (opensrm-f02ju).
 """
 
 from __future__ import annotations
@@ -57,34 +57,67 @@ def test_ci_keeps_uv_sources_on() -> None:
     assert _no_sources_anywhere(_workflow(CI)) == []
 
 
-def test_the_canary_keeps_sources_on_and_checks_what_ci_checks() -> None:
-    canary = _workflow(CANARY)
-    assert _no_sources_anywhere(canary) == []
-    (job,) = canary["jobs"].values()
-    runs = [_runs(s) for s in job["steps"]]
-    place = next(i for i, r in enumerate(runs) if "mv nthlayer-common ../nthlayer-common" in r)
-    assert "mv opensrm-spec ../opensrm" in runs[place]
-    sync = next(i for i, r in enumerate(runs) if "uv sync" in r)
-    assert place < sync  # [tool.uv.sources] must resolve when uv syncs
-    assert any("mypy src/" in r for r in runs)
-    assert any("install_promtool.py" in r for r in runs)
+# The canary is CI's test job with common at main, and nothing else changed: a
+# -k, an env, a shell or a continue-on-error that CI does not have would leave
+# it green on less than the suite [opensrm-f02ju].
+
+
+def _canary_and_ci_jobs() -> tuple[dict, dict]:
+    (canary,) = _workflow(CANARY)["jobs"].values()
+    return canary, _workflow(CI)["jobs"]["test"]
+
+
+def _argv(step: dict) -> list[str]:
+    """A step's one command, as bash reads it: a backslash joins two lines."""
+    return shlex.split(_runs(step).replace("\\\n", " "))
+
+
+def _unnamed(step: dict) -> dict:
+    return {key: value for key, value in step.items() if key != "name"}
+
+
+def test_the_canary_runs_daily_or_by_hand_and_never_gates_a_pr() -> None:
+    canary, ci = _workflow(CANARY), _workflow(CI)
+    assert canary[True] == {"schedule": [{"cron": "17 6 * * *"}], "workflow_dispatch": None}
+    assert canary["permissions"] == {"contents": "read"}
+    # What either sets for all its jobs (env, defaults) the other must set too.
+    assert canary.keys() - {"permissions"} == ci.keys() == {"name", True, "jobs"}
+
+
+def test_the_canary_is_set_up_as_ci_is_with_common_at_main() -> None:
+    canary, ci = _canary_and_ci_jobs()
+    # Both Pythons report, where CI stops at the first to fail.
+    assert canary == ci | {
+        "strategy": ci["strategy"] | {"fail-fast": False},
+        "steps": canary["steps"],
+    }
+    expected = []
+    for step in ci["steps"][:-1]:
+        if step.get("id") == "floor" or _runs(step) == "uv run ruff check src/ tests/":
+            continue
+        if step.get("with", {}).get("repository") == COMMON:
+            # The one difference that matters: main, not the floor's tag.
+            step = step | {"with": step["with"] | {"ref": "main"}}
+        if step.get("uses", "").startswith("astral-sh/setup-uv"):
+            # Without CI's cache settings, which only save time.
+            step = {key: value for key, value in step.items() if key != "with"}
+        expected.append(_unnamed(step))
+    assert len(expected) == len(ci["steps"]) - 3
+    assert [_unnamed(step) for step in canary["steps"][:-1]] == expected
 
 
 def test_the_canary_runs_the_whole_suite_but_the_floor_guard() -> None:
     """The canary says "the suite passes on common main": it must run all of it.
 
-    The same selection as ci.yml's test job (tests/, integration excluded),
-    less the one guard that fails by design against main.
+    CI's own selection, less the one guard that fails by design against main.
     """
-    (job,) = _workflow(CANARY)["jobs"].values()
-    (run,) = [_runs(s) for s in job["steps"] if "pytest" in _runs(s)]
-    argv = shlex.split(run)
-    args = argv[argv.index("pytest") + 1 :]
-    targets = [a for a in args if not a.startswith("-")]
-    options = [a for a in args if a.startswith("-")]
-    assert targets == ["tests/", FLOOR_GUARD]
-    assert args[args.index(FLOOR_GUARD) - 1] == "--deselect"
-    assert sorted(options) == ["--deselect", "--ignore=tests/integration/", "--tb=short"]
+    canary, ci = _canary_and_ci_jobs()
+    suite, ci_suite = canary["steps"][-1], ci["steps"][-1]
+    assert suite.keys() == ci_suite.keys() == {"name", "run"}
+    # -v and -x change what a run prints and where it stops, not what it covers.
+    covered = [arg for arg in _argv(ci_suite) if arg not in {"-v", "-x"}]
+    assert covered == ["uv", "run", "pytest", "tests/", "--ignore=tests/integration/", "--tb=short"]
+    assert _argv(suite) == [*covered, "--deselect", FLOOR_GUARD]
 
 
 def test_the_floor_guard_still_exists_under_the_id_the_canary_deselects() -> None:

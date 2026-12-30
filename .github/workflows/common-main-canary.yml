@@ -29,8 +29,20 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
+    # ci.yml's test job, step for step, with common at main: no floor to read,
+    # and no lint, which common cannot change. tests/test_ci_common_floor.py
+    # holds it to that, so a change to one belongs in the other.
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check out the opensrm spec repo as a sibling
+        uses: actions/checkout@v7
+        with:
+          repository: rsionnach/opensrm
+          path: opensrm-spec
+
+      - name: Place opensrm beside this repo
+        run: mv opensrm-spec ../opensrm
 
       - name: Checkout nthlayer-common (sibling, main)
         uses: actions/checkout@v7
@@ -39,18 +51,8 @@ jobs:
           path: nthlayer-common
           ref: main
 
-      - name: Check out the opensrm spec
-        uses: actions/checkout@v7
-        with:
-          repository: rsionnach/opensrm
-          path: opensrm-spec
-
-      # [tool.uv.sources] points at ../nthlayer-common, and the tests find
-      # ../opensrm from the repository's own location.
-      - name: Place the siblings beside this repo
-        run: |
-          mv nthlayer-common ../nthlayer-common
-          mv opensrm-spec ../opensrm
+      - name: Place nthlayer-common beside this repo
+        run: mv nthlayer-common ../nthlayer-common
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -59,7 +61,7 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --extra dev --python ${{ matrix.python-version }}
+        run: uv sync --extra dev
 
       # A signature or type change in common may not reach a test.
       - name: Type-check against common main

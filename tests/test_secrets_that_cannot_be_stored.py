@@ -32,9 +32,9 @@ def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.mark.parametrize(
     ("contents", "reason"),
     [
-        (b"grafana: {api_key: kept}\n" + LATIN_1, "UnicodeDecodeError"),
-        (b"grafana: {api_key: kept\n", "ParserError"),
-        (b"- kept\n", "TypeError"),
+        (b"grafana: {api_key: kept}\n" + LATIN_1, "not UTF-8"),
+        (b"grafana: {api_key: kept\n", "not valid YAML at line 2"),
+        (b"- kept\n", "not a mapping"),
     ],
     ids=["latin-1", "not-yaml", "not-a-mapping"],
 )
@@ -46,10 +46,8 @@ def test_storing_a_secret_leaves_a_credentials_file_it_cannot_read(
     with capture_logs() as logs, pytest.raises(OSError) as raised:
         FileSecretBackend(path).set_secret("slack/webhook_url", "new")  # not read before
     assert path.read_bytes() == contents
-    # the reason is the error's type: a YAML error quotes the line, and its secret
-    assert str(raised.value) == (
-        f"{path} could not be read as YAML ({reason}); fix or remove it first"
-    )
+    # the reason quotes nothing: a YAML error's own message shows the line, and its secret
+    assert str(raised.value) == (f"{path} could not be read ({reason}); fix or remove it first")
     assert logs == [
         {"event": "failed_to_load_credentials", "error": reason, "log_level": "warning"}
     ]
@@ -265,10 +263,11 @@ def test_a_migration_counts_a_store_that_fails(
     assert f"{1 - code} migrated, {code} failed" in out
 
 
-# One wizard run per secret it can store: which "Configure ...?" questions get a yes.
+# One wizard run per secret it can store: which "Configure ...?" questions get a yes,
+# besides "Configure API key?", which _answer decides.
 WIZARD_SECRETS = {
-    "grafana/api_key": ["Configure API key?"],
-    "pagerduty/api_key": ["Configure PagerDuty?", "Configure API key?"],
+    "grafana/api_key": [],
+    "pagerduty/api_key": ["Configure PagerDuty?"],
     "slack/webhook_url": ["Configure Slack?", "Configure webhook URL?"],
 }
 

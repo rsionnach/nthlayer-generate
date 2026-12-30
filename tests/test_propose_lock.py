@@ -587,22 +587,34 @@ def _steps() -> list[dict]:
 
 def test_the_refresh_is_set_up_as_ci_is():
     """CI passes with these steps, so what the refresh locks is what CI installs."""
-    generate, *setup = _steps()[:5]
+    generate, floor, common, place, uv, *_ = _steps()
     # CI's test job, less the opensrm checkout: only its tests read that.
-    ci_generate, _, _, *ci_setup = _workflow("ci.yml")["jobs"]["test"]["steps"][:7]
+    ci = _workflow("ci.yml")["jobs"]["test"]["steps"]
+    ci_generate, _, _, ci_floor, ci_common, ci_place, ci_uv, *_ = ci
     # The whole of main, not the pull request CI is on: the script compares them.
     assert generate == ci_generate | {
         "with": {"ref": "main", "fetch-depth": 0, "persist-credentials": False}
     }
-    floor, common, place, uv = ci_setup
-    assert common["with"]["repository"] == "rsionnach/nthlayer-common"
-    assert setup == [
-        floor,
-        common | {"with": common["with"] | {"persist-credentials": False}},
-        place,
-        # Without CI's cache settings, which only save time.
-        {key: value for key, value in uv.items() if key != "with"},
+    assert ci_common["with"]["repository"] == "rsionnach/nthlayer-common"
+    assert common == ci_common | {"with": ci_common["with"] | {"persist-credentials": False}}
+    assert (floor, place) == (ci_floor, ci_place)
+    assert uv["uses"].partition("@")[0] == ci_uv["uses"].partition("@")[0]
+    # Off by name: setup-uv caches by default on GitHub's runners, and a job
+    # that is given a token must not resolve from what other jobs wrote.
+    assert uv == {"name": ci_uv["name"], "uses": uv["uses"], "with": {"enable-cache": False}}
+
+
+def test_an_action_from_outside_github_is_pinned_to_a_commit():
+    """The job is given the release App's key, and a tag or a branch can be moved."""
+    others = [
+        step["uses"]
+        for step in _steps()
+        if "uses" in step and not step["uses"].startswith("actions/")
     ]
+    assert len(others) == 1
+    for uses in others:
+        ref = uses.partition("@")[2]
+        assert len(ref) == 40 and set(ref) <= set("0123456789abcdef"), uses
 
 
 def _published_without_a_wheel() -> set[str]:

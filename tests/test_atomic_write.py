@@ -64,11 +64,19 @@ def test_a_directory_that_takes_no_file_is_reported_by_the_target(
 
 # EBUSY: what rename(2) answers when the target is a mount point.
 @pytest.mark.parametrize(
-    ("step", "code"),
-    [("os.fsync", errno.ENOSPC), ("os.fchmod", errno.EPERM), ("os.replace", errno.EBUSY)],
+    ("step", "code", "advice"),
+    [
+        ("os.fsync", errno.ENOSPC, ""),
+        ("os.fchmod", errno.EPERM, ""),
+        (
+            "os.replace",
+            errno.EBUSY,
+            " (if it is mounted by itself, mount its directory instead)",
+        ),
+    ],
 )
 def test_a_step_that_fails_is_reported_by_the_target(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str, code: int
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str, code: int, advice: str
 ) -> None:
     def failed(*args: object, **kwargs: object) -> None:
         raise OSError(code, os.strerror(code), ".f.yaml.x.tmp", None, "f.yaml")
@@ -79,7 +87,7 @@ def test_a_step_that_fails_is_reported_by_the_target(
     with pytest.raises(OSError) as raised:
         replace_file(path, "new\n")
     assert type(raised.value) is type(OSError(code, ""))
-    assert str(raised.value) == f"[Errno {code}] {os.strerror(code)}: '{path}'"
+    assert str(raised.value) == f"[Errno {code}] {os.strerror(code)}{advice}: '{path}'"
     assert path.read_text(encoding="utf-8") == "old\n"
     assert list(tmp_path.glob("*f.yaml*")) == [path]
 

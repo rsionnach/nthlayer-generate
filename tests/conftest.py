@@ -3,6 +3,8 @@ import pytest
 """Root test configuration."""
 
 import logging
+import os
+import tempfile
 
 import structlog
 
@@ -46,3 +48,22 @@ def _never_write_the_real_home(monkeypatch, tmp_path):
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     return home
+
+
+@pytest.fixture
+def no_modes(monkeypatch):
+    """Call it with a mode: the temporary files get that one, not 0600.
+
+    What mounting vfat does, where the mount options give every file its mode.
+    """
+    mkstemp = tempfile.mkstemp
+
+    def mount(mode: int) -> None:
+        def made(*args, **kwargs):
+            fd, name = mkstemp(*args, **kwargs)
+            os.chmod(name, mode)
+            return fd, name
+
+        monkeypatch.setattr("tempfile.mkstemp", made)
+
+    return mount

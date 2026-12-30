@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -107,15 +108,11 @@ def test_secrets_stored_one_after_another_are_all_kept(tmp_path: Path) -> None:
 
 
 def test_a_secret_whose_mode_could_not_be_set_is_kept_by_the_next(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, no_modes: Callable[[int], None]
 ) -> None:
     path = tmp_path / "credentials.yaml"
     backend = FileSecretBackend(path)
-
-    def refused(*args: object, **kwargs: object) -> None:
-        raise PermissionError(1, "Operation not permitted")
-
-    monkeypatch.setattr("nthlayer_generate.config.secrets.os.chmod", refused)
+    no_modes(0o755)
     for secret, value in {"grafana/api_key": "1", "slack/webhook_url": "2"}.items():
         with pytest.raises(SecretModeError):  # stored, but not as 0600
             backend.set_secret(secret, value)
@@ -235,7 +232,7 @@ def test_secrets_set_warns_when_only_the_mode_failed(
     out = capsys.readouterr().out
     assert out.splitlines() == [
         "Stored the secret grafana/api_key in credentials.yaml, but could not set its mode "
-        "to 0600 (Operation not permitted). Restrict it yourself: chmod 600 credentials.yaml",
+        "to 0600 (Operation not permitted). Others may be able to read it.",
         "Secret stored: grafana/api_key",
     ]
 
@@ -320,7 +317,7 @@ def test_the_wizard_goes_on_when_only_the_mode_failed(
     _answer(monkeypatch, secret)
     assert config_cli.config_init_command() == 0
     out = capsys.readouterr().out
-    assert "chmod 600 credentials.yaml" in out
+    assert "Others may be able to read it." in out
     assert "was not saved" not in out
     assert backend.stored == {secret: "s3cr3t"}
     saved = (workdir / "home" / ".nthlayer" / "config.yaml").read_text(encoding="utf-8")

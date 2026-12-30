@@ -13,8 +13,8 @@ Commands:
 from __future__ import annotations
 
 import getpass
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 from nthlayer_generate.config.integrations import (
     GrafanaProfile,
@@ -31,10 +31,8 @@ from nthlayer_generate.config.loader import (
     save_failure_reason,
 )
 from nthlayer_generate.config.secrets import (
-    BaseSecretBackend,
     SecretBackend,
     SecretModeError,
-    SecretResolver,
     get_secret_resolver,
 )
 
@@ -338,7 +336,7 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
         return 1
 
     if secret_path is not None:
-        if not _store_secret(get_secret_resolver(), secret_path, secret_value):
+        if not _store_secret(get_secret_resolver().set_secret, secret_path, secret_value):
             return 1  # the configuration is left unchanged
         print(f"Secret stored: {secret_path}")
         value = secret_path
@@ -362,20 +360,19 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
     return 0
 
 
-def _store_secret(
-    store: SecretResolver | BaseSecretBackend, path: str, value: str, *backend: Any
-) -> bool:
+def _store_secret(store: Callable[[str, str], bool], path: str, value: str) -> bool:
     """Store one secret; say why, and return False, when it was not stored.
 
-    As setup._store_secret: a secret whose file could not be set to 0600 is
-    stored, with a warning. ``backend`` is the one a resolver is to use.
+    ``store`` is the ``set_secret`` of a resolver or a backend. As
+    setup._store_secret: a secret whose file could not be set to 0600 is
+    stored, with a warning.
     """
     try:
-        stored = store.set_secret(path, value, *backend)
+        stored = store(path, value)
     except SecretModeError as e:
         print(
             f"Stored the secret {path} in {e.filename}, but could not set "
-            f"its mode to 0600 ({e.strerror}). Restrict it yourself: chmod 600 {e.filename}"
+            f"its mode to 0600 ({e.strerror}). Others may be able to read it."
         )
         return True
     except OSError as e:
@@ -389,7 +386,7 @@ def _store_secret(
 
 def _store_init_secret(path: str, value: str) -> bool:
     """Store one of the wizard's secrets; say what a failure leaves behind."""
-    if _store_secret(get_secret_resolver(), path, value):
+    if _store_secret(get_secret_resolver().set_secret, path, value):
         return True
     print("The configuration was not saved; a secret entered before this one may have been stored.")
     return False
@@ -628,7 +625,10 @@ def secrets_set_command(path: str, value: str | None = None, backend: str | None
             print(f"Unknown backend: {backend}")
             return 1
 
-    if not _store_secret(resolver, path, value, target_backend):
+    def store(path: str, value: str) -> bool:
+        return resolver.set_secret(path, value, target_backend)
+
+    if not _store_secret(store, path, value):
         return 1
     print(f"Secret stored: {path}")
     return 0
@@ -726,7 +726,7 @@ def secrets_migrate_command(
             print(f"  SKIP {secret_path} (not found in source)")
             continue
 
-        if _store_secret(target_backend_impl, secret_path, value):
+        if _store_secret(target_backend_impl.set_secret, secret_path, value):
             print(f"  OK   {secret_path}")
             migrated += 1
         else:

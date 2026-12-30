@@ -78,12 +78,15 @@ def _parse_rules(raw_rules: list[dict[str, Any]]) -> list[PolicyRule]:
     """Parse raw YAML rule dicts into PolicyRule objects."""
     rules = []
     for raw in raw_rules:
+        name, params = raw["name"], raw.get("params")
+        if params is not None and not isinstance(params, dict):
+            raise ValueError(f"{name!r} has params: that are not a mapping")
         rules.append(
             PolicyRule(
-                name=raw["name"],
+                name=name,
                 type=RuleType(raw["type"]),
                 severity=PolicySeverity(raw.get("severity", "error")),
-                params=raw.get("params") or {},
+                params=params or {},
                 description=raw.get("description"),
             )
         )

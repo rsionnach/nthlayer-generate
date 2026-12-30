@@ -159,6 +159,17 @@ def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
             "rules: [{name: a, type: x}]\n",
             "The policies file {} has an invalid rule: 'x' is not a valid RuleType",
         ),
+        *(
+            (
+                f"rules: [{{name: a, type: required_fields, params: {params}}}]\n",
+                "The policies file {} has an invalid rule: 'a' has params: that are not a mapping",
+            )
+            for params in ("3", "[fields]", "fields", "0", "[]", "false", "''")
+        ),
+        (
+            "a: " + "[" * 5000,
+            "Cannot read the policies file {}: it is nested too deeply",
+        ),
     ],
     ids=[
         "list",
@@ -169,6 +180,14 @@ def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
         "rule-a-number",
         "no-name",
         "unknown-type",
+        "params-a-number",
+        "params-a-list",
+        "params-a-string",
+        "params-zero",
+        "params-an-empty-list",
+        "params-false",
+        "params-an-empty-string",
+        "nested-too-deeply",
     ],
 )
 def test_a_policies_file_of_the_wrong_shape_is_reported(

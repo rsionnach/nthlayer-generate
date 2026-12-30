@@ -271,7 +271,7 @@ def _store_secret(resolver: SecretResolver, name: str, value: str) -> bool:
         # Stored; only the 0600 mode failed (opensrm-820z).
         warning(
             f"Stored the secret {name} in {e.filename}, but could not set its mode "
-            f"to 0600 ({e.strerror}). Restrict it yourself: chmod 600 {e.filename}"
+            f"to 0600 ({e.strerror}). Others may be able to read it."
         )
     except OSError as e:
         error(f"Could not store the secret {name}: {e}")

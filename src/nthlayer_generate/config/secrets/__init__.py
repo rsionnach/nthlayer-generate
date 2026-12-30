@@ -16,8 +16,10 @@ Optional backends (loaded on demand):
 from __future__ import annotations
 
 import copy
+import errno
 import os
 import re
+import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -171,10 +173,11 @@ class EnvSecretBackend(BaseSecretBackend):
 
 
 class SecretModeError(PermissionError):
-    """The secret was written, but its file's mode could not be set to 0600.
+    """The secret was written, but its file is open to more than its owner.
 
-    Raised after the write, so the caller can say the secret is stored rather
-    than that it was not (opensrm-820z).
+    It was made 0600, on a filesystem that keeps no modes. Raised after the
+    write, so the caller can say the secret is stored rather than that it was
+    not (opensrm-820z).
     """
 
 
@@ -187,6 +190,8 @@ def _unreadable_reason(e: Exception) -> str:
     if isinstance(e, yaml.YAMLError):
         mark = getattr(e, "problem_mark", None)
         return f"not valid YAML at line {mark.line + 1}" if mark else "not valid YAML"
+    if isinstance(e, RecursionError):  # PyYAML recurses once per nesting level
+        return "nested too deeply"
     if isinstance(e, UnicodeError):
         return "not UTF-8"
     if isinstance(e, OSError) and e.strerror:
@@ -237,8 +242,7 @@ class FileSecretBackend(BaseSecretBackend):
         return str(current) if current is not None else None
 
     def set_secret(self, path: str, value: str) -> bool:
-        # A copy: a secret whose write fails must not go out with the next one.
-        data = copy.deepcopy(self._load_credentials())
+        loaded = self._load_credentials()
         if self._unreadable is not None:
             # Writing what was loaded, nothing, would drop every other secret
             # in the file (opensrm-att4).
@@ -246,6 +250,32 @@ class FileSecretBackend(BaseSecretBackend):
                 f"{self.credentials_file} could not be read ({self._unreadable}); "
                 "fix or remove it first"
             )
+        try:
+            # A copy: a secret whose write fails must not go out with the next one.
+            data = copy.deepcopy(loaded)
+            self._put(data, path, value)
+            text = yaml.dump(data, default_flow_style=False)
+        except RecursionError as e:  # copying and dumping go deeper than loading did
+            raise OSError(
+                f"{self.credentials_file} would be nested too deeply to write; "
+                "keep its secrets under fewer sections"
+            ) from e
+
+        self.credentials_file.parent.mkdir(parents=True, exist_ok=True)
+        mode = replace_file(self.credentials_file, text, private=True)
+        self._cache = data
+
+        # Read from the file that was written, never set by name: a link put in
+        # its place would have another file's mode changed. Windows has no such
+        # modes, and reports every file as open to all.
+        if sys.platform != "win32" and mode & 0o077:
+            raise SecretModeError(
+                errno.EPERM, f"its filesystem made it {mode:04o}", str(self.credentials_file)
+            )
+        return True
+
+    def _put(self, data: dict[str, Any], path: str, value: str) -> None:
+        """Set the secret at ``path`` in ``data``, or say why the file has no place for it."""
         *sections, name = path.split("/")
 
         current = data
@@ -255,24 +285,17 @@ class FileSecretBackend(BaseSecretBackend):
             current = current[section]
             if not isinstance(current, dict):
                 holder = "/".join(sections[:depth])
-                raise OSError(f"{self.credentials_file} holds a value at {holder}, not a section")
+                raise OSError(
+                    f"{self.credentials_file} holds a value at {holder}, not a section; "
+                    "use another path, or remove the value first"
+                )
         if isinstance(current.get(name), dict):
             # Writing here would drop every secret in the section.
-            raise OSError(f"{self.credentials_file} holds a section at {path}, not a value")
-
+            raise OSError(
+                f"{self.credentials_file} holds a section at {path}, not a value; "
+                "use another path, or remove the section first"
+            )
         current[name] = value
-
-        self.credentials_file.parent.mkdir(parents=True, exist_ok=True)
-        replace_file(self.credentials_file, yaml.dump(data, default_flow_style=False), private=True)
-        self._cache = data
-
-        # replace_file made it 0600. A filesystem that keeps no modes (vfat)
-        # may not hold to that; it refuses this, and the user is told.
-        try:
-            os.chmod(self.credentials_file, 0o600)
-        except OSError as e:
-            raise SecretModeError(e.errno, e.strerror, str(self.credentials_file)) from e
-        return True
 
     def list_secrets(self) -> list[str]:
         data = self._load_credentials()

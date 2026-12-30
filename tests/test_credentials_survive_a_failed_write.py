@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -12,7 +15,6 @@ import yaml
 from nthlayer_generate.cli import setup
 from nthlayer_generate.config import cli as config_cli
 from nthlayer_generate.config.secrets import FileSecretBackend, SecretModeError
-from nthlayer_generate.policies.engine import PolicyEngine
 
 BEFORE = "# mine\ngrafana: {api_key: kept}\n"
 
@@ -64,20 +66,89 @@ def test_the_file_is_private_from_the_moment_it_appears(
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
-def test_a_secret_is_stored_where_no_mode_can_be_set(
-    path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("mode", [0o755, 0o640, 0o604, 0o610])
+def test_a_secret_is_stored_where_the_filesystem_keeps_no_modes(
+    path: Path, no_modes: Callable[[int], None], mode: int
 ) -> None:
-    def refused(*args: object, **kwargs: object) -> None:
-        raise PermissionError(1, "Operation not permitted")
-
-    monkeypatch.setattr("os.chmod", refused)
+    no_modes(mode)
     with pytest.raises(SecretModeError) as raised:
         FileSecretBackend(path).set_secret("slack/webhook_url", "new")
-    assert raised.value.filename == str(path)
+    assert str(raised.value) == f"[Errno 1] its filesystem made it 0{mode:o}: '{path}'"
     assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
         "grafana": {"api_key": "kept"},
         "slack": {"webhook_url": "new"},
     }
+
+
+@pytest.mark.parametrize(
+    ("mode", "platform"),
+    [(0o700, "linux"), (0o666, "win32")],
+    ids=["only-the-owner-reads-it", "windows-has-no-such-modes"],
+)
+def test_a_mode_that_opens_the_file_to_nobody_is_not_warned_about(
+    path: Path,
+    no_modes: Callable[[int], None],
+    monkeypatch: pytest.MonkeyPatch,
+    mode: int,
+    platform: str,
+) -> None:
+    no_modes(mode)
+    monkeypatch.setattr("nthlayer_generate.config.secrets.sys", SimpleNamespace(platform=platform))
+    assert FileSecretBackend(path).set_secret("slack/webhook_url", "new")
+
+
+def test_a_link_put_in_the_files_place_changes_no_other_files_mode(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = path.with_name("other")
+    other.write_text("", encoding="utf-8")
+    other.chmod(0o644)
+    replace = os.replace
+
+    def swapped(src: str, dst: str) -> None:
+        replace(src, dst)
+        os.unlink(dst)
+        os.symlink(other, dst)
+
+    monkeypatch.setattr("os.replace", swapped)
+    assert FileSecretBackend(path).set_secret("slack/webhook_url", "new")
+    assert stat.S_IMODE(other.stat().st_mode) == 0o644
+
+
+def _nested(levels: int) -> str:
+    return "a: " + "{a: " * levels + "1" + "}" * levels + "\n"
+
+
+def test_a_file_that_loads_but_is_too_deep_to_copy_is_left_alone(path: Path) -> None:
+    """Loading takes fewer stack frames a level than copying; the raised limit
+    makes that so for this depth on every Python."""
+    path.write_text(_nested(1000), encoding="utf-8")
+    backend = FileSecretBackend(path)
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(20_000)
+    try:
+        assert backend.get_secret("/".join("a" * 1001)) == "1"
+    finally:
+        sys.setrecursionlimit(limit)
+    _is_too_deep(backend, "slack/webhook_url")
+    assert path.read_text(encoding="utf-8") == _nested(1000)
+
+
+def test_a_secret_too_deep_to_write_leaves_the_file_alone(path: Path) -> None:
+    backend = FileSecretBackend(path)
+    _is_too_deep(backend, "/".join("a" * 2000))
+    assert path.read_text(encoding="utf-8") == BEFORE
+    assert backend.set_secret("slack/webhook_url", "new")
+    assert "a" not in yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _is_too_deep(backend: FileSecretBackend, secret: str) -> None:
+    with pytest.raises(OSError) as raised:
+        backend.set_secret(secret, "new")
+    assert str(raised.value) == (
+        f"{backend.credentials_file} would be nested too deeply to write; "
+        "keep its secrets under fewer sections"
+    )
 
 
 def test_a_linked_credentials_file_stays_a_link(path: Path, tmp_path: Path) -> None:
@@ -104,7 +175,10 @@ def test_a_secret_below_a_value_is_refused(
     path.write_text(contents, encoding="utf-8")
     with pytest.raises(OSError) as raised:
         FileSecretBackend(path).set_secret(secret, "new")
-    assert str(raised.value) == f"{path} holds a value at {holder}, not a section"
+    assert str(raised.value) == (
+        f"{path} holds a value at {holder}, not a section; "
+        "use another path, or remove the value first"
+    )
     assert path.read_text(encoding="utf-8") == contents
 
 
@@ -114,7 +188,10 @@ def test_a_secret_does_not_replace_a_section(path: Path, section: str) -> None:
     path.write_text(before, encoding="utf-8")
     with pytest.raises(OSError) as raised:
         FileSecretBackend(path).set_secret(section, "new")
-    assert str(raised.value) == f"{path} holds a section at {section}, not a value"
+    assert str(raised.value) == (
+        f"{path} holds a section at {section}, not a value; "
+        "use another path, or remove the section first"
+    )
     assert path.read_text(encoding="utf-8") == before
 
 
@@ -141,8 +218,9 @@ def test_an_empty_section_is_filled(path: Path, secret: str) -> None:
         ("grafana: s3cr3t-é\n".encode("latin-1"), "not UTF-8"),
         (b"- s3cr3t\n", "not a mapping"),
         (b"a: 2026-13-45\n", "ValueError"),
+        (b"a: " + b"[" * 5000, "nested too deeply"),
     ],
-    ids=["yaml", "yaml-without-a-line", "latin-1", "list", "bad-date"],
+    ids=["yaml", "yaml-without-a-line", "latin-1", "list", "bad-date", "nested"],
 )
 def test_why_the_file_cannot_be_read_is_said_without_its_secrets(
     path: Path, contents: bytes, reason: str
@@ -241,7 +319,7 @@ NOT_SAVED = (
             _Raises(SecretModeError(1, "Operation not permitted", "c.yaml")),
             True,
             "⚠ Stored the secret grafana/api_key in c.yaml, but could not set its mode to 0600 "
-            "(Operation not permitted). Restrict it yourself: chmod 600 c.yaml",
+            "(Operation not permitted). Others may be able to read it.",
         ),
     ],
     ids=["stored-nothing", "failed", "mode-only"],
@@ -273,20 +351,3 @@ def test_config_init_says_the_configuration_was_not_saved(
         "The configuration was not saved; a secret entered before this one may have been stored."
         in capsys.readouterr().out.splitlines()
     )
-
-
-RULE = "{name: r, type: required_fields, params: }"
-
-
-def test_a_rule_with_empty_params_has_none(tmp_path: Path) -> None:
-    path = tmp_path / "policies.yaml"
-    path.write_text(f"rules: [{RULE}]\n", encoding="utf-8")
-    assert [rule.params for rule in PolicyEngine.from_yaml(path)._rules] == [{}]
-
-
-def test_a_policies_file_nested_too_deeply_is_reported(tmp_path: Path) -> None:
-    path = tmp_path / "policies.yaml"
-    path.write_text("a: " + "[" * 5000, encoding="utf-8")
-    with pytest.raises(ValueError) as raised:
-        PolicyEngine.from_yaml(path)
-    assert str(raised.value) == f"Cannot read the policies file {path}: it is nested too deeply"

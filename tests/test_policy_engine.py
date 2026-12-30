@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 from nthlayer_common.manifest import ReliabilityManifest, SLODefinition
 
@@ -62,6 +63,12 @@ class TestPolicyEngineFromYaml:
         policy_file.write_text(yaml.dump({"version": "1"}))
         engine = PolicyEngine.from_yaml(policy_file)
         assert len(engine._rules) == 0
+
+    @pytest.mark.parametrize("params", [", params: ", ", params: {}", ""])
+    def test_a_rule_without_params_has_none(self, tmp_path: Path, params: str):
+        policy_file = tmp_path / "policies.yaml"
+        policy_file.write_text(f"rules: [{{name: r, type: required_fields{params}}}]\n")
+        assert [rule.params for rule in PolicyEngine.from_yaml(policy_file)._rules] == [{}]
 
 
 class TestPolicyEngineFromDict:

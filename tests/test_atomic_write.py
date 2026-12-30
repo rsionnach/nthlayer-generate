@@ -65,7 +65,7 @@ def test_a_directory_that_takes_no_file_is_reported_by_the_target(
 # EBUSY: what rename(2) answers when the target is a mount point.
 @pytest.mark.parametrize(
     ("step", "code"),
-    [("os.fsync", errno.ENOSPC), ("os.chmod", errno.EPERM), ("os.replace", errno.EBUSY)],
+    [("os.fsync", errno.ENOSPC), ("os.fchmod", errno.EPERM), ("os.replace", errno.EBUSY)],
 )
 def test_a_step_that_fails_is_reported_by_the_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str, code: int
@@ -94,7 +94,7 @@ class _Owned:
         self.path = path
         self._stat, self._replace = os.stat, os.replace
         monkeypatch.setattr("os.stat", self.stat)
-        monkeypatch.setattr("os.chown", self.chown)
+        monkeypatch.setattr("os.fchown", self.fchown)
         monkeypatch.setattr("os.replace", self.replace)
 
     def stat(self, path: object, **kwargs: bool) -> os.stat_result:
@@ -105,13 +105,14 @@ class _Owned:
         fields[stat.ST_UID], fields[stat.ST_GID] = self.owner["uid"], self.owner["gid"]
         return os.stat_result(fields)
 
-    def chown(self, path: str, uid: int, gid: int) -> None:
+    def fchown(self, fd: int, uid: int, gid: int) -> None:
         for name, value in {"uid": uid, "gid": gid}.items():
             if value == -1:  # chown(2): leave this one as it is
                 continue
             if name in self.refused:
-                raise PermissionError(errno.EPERM, "Operation not permitted", path)
+                raise PermissionError(errno.EPERM, "Operation not permitted")
             self.given[name] = value
+            self.inode = os.fstat(fd).st_ino
 
     def replace(self, src: str, dst: str) -> None:
         self.at_replace = dict(self.given)
@@ -128,6 +129,43 @@ def test_a_file_keeps_the_owner_and_group_it_had(
     replace_file(path, "new\n", private=private)
     assert owned.at_replace == owned.owner
     assert path.read_text(encoding="utf-8") == "new\n"
+
+
+def test_the_mode_is_set_before_the_file_is_given_away(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """chmod(2) needs the owner or CAP_FOWNER, which one who may chown can lack."""
+    path = tmp_path / "f.yaml"
+    path.write_text("old\n", encoding="utf-8")
+    owned = _Owned(path, monkeypatch)
+    fchmod = os.fchmod
+
+    def chmod_of_ones_own(fd: int, mode: int) -> None:
+        if "uid" in owned.given:
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+        fchmod(fd, mode)
+
+    monkeypatch.setattr("os.fchmod", chmod_of_ones_own)
+    replace_file(path, "new\n")
+    assert owned.at_replace == owned.owner
+    assert path.read_text(encoding="utf-8") == "new\n"
+
+
+def test_a_temporary_file_that_cannot_be_removed_does_not_hide_the_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(path: str) -> None:
+        raise PermissionError(errno.EPERM, "Operation not permitted", path)
+
+    def full(fd: int) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    path = tmp_path / "f.yaml"
+    monkeypatch.setattr("os.unlink", refused)
+    monkeypatch.setattr("os.fsync", full)
+    with pytest.raises(OSError) as raised:
+        replace_file(path, "new\n")
+    assert str(raised.value) == f"[Errno {errno.ENOSPC}] No space left on device: '{path}'"
 
 
 def test_a_private_file_its_owner_would_lose_is_not_replaced(
@@ -164,6 +202,35 @@ def test_a_file_its_readers_keep_is_replaced_all_the_same(
     replace_file(path, "new\n", private=private)
     assert owned.at_replace == {name: owned.owner[name] for name in kept}
     assert path.read_text(encoding="utf-8") == "new\n"
+
+
+def test_a_link_put_in_the_temporary_files_place_changes_no_other_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Root saving where another user can write: the link must not win them a file."""
+    path, other = tmp_path / "f.yaml", tmp_path / "other"
+    for file, mode in ((path, 0o666), (other, 0o600)):
+        file.write_text("old\n", encoding="utf-8")
+        file.chmod(mode)
+
+    def swap(fd: int) -> None:
+        (beside,) = tmp_path.glob(".f.yaml.*.tmp")
+        beside.unlink()
+        beside.symlink_to(other)
+
+    owned = _Owned(path, monkeypatch)
+    monkeypatch.setattr("os.fsync", swap)
+    replace_file(path, "new\n")
+    assert owned.given == owned.owner
+    assert owned.inode != other.stat().st_ino
+    assert stat.S_IMODE(other.stat().st_mode) == 0o600
+    assert other.read_text(encoding="utf-8") == "old\n"
+
+
+def test_a_save_needs_no_fchmod(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delattr("os.fchmod")  # as on Windows before Python 3.13
+    replace_file(tmp_path / "f.yaml", "new\n")
+    assert (tmp_path / "f.yaml").read_text(encoding="utf-8") == "new\n"
 
 
 def test_ones_own_file_is_given_to_nobody(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

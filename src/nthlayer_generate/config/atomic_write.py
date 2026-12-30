@@ -57,32 +57,36 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        if before is not None:
-            _keep_owner(tmp_name, before, required=private)
-        if not private:
-            os.chmod(tmp_name, mode)
+            # Through the open file, never by name: where another user can write
+            # to the directory, a link put in the temporary file's place would
+            # give them whatever file it points to. The mode first: once given
+            # away, the file may no longer be ours to change.
+            if not private and hasattr(os, "fchmod"):  # not on Windows before 3.13
+                os.fchmod(f.fileno(), mode)
+            if before is not None:
+                _keep_owner(f.fileno(), before, required=private)
         os.replace(tmp_name, target)
     except BaseException as e:
-        with contextlib.suppress(FileNotFoundError):
+        with contextlib.suppress(OSError):  # ``e`` is the one to report
             os.unlink(tmp_name)
         if isinstance(e, OSError):  # it names the temporary file, or none
             raise type(e)(e.errno, e.strerror, str(path)) from e
         raise
 
 
-def _keep_owner(tmp_name: str, before: os.stat_result, *, required: bool) -> None:
-    """Give the temporary file the owner and group the target had.
+def _keep_owner(fd: int, before: os.stat_result, *, required: bool) -> None:
+    """Give the open temporary file the owner and group the target had.
 
     It belongs to whoever runs the command: to root, say, in a container that
     has a user's ``~/.nthlayer`` mounted (opensrm-gf7sq).
     """
-    made = os.stat(tmp_name)
+    made = os.fstat(fd)
     if made.st_gid != before.st_gid:
         with contextlib.suppress(OSError):
-            os.chown(tmp_name, -1, before.st_gid)
+            os.fchown(fd, -1, before.st_gid)
     if made.st_uid != before.st_uid:
         try:
-            os.chown(tmp_name, before.st_uid, -1)
+            os.fchown(fd, before.st_uid, -1)
         except OSError as e:
             if required:
                 raise type(e)(e.errno, f"{e.strerror} (keeping its owner)") from e

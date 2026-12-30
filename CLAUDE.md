@@ -141,12 +141,16 @@ See `docs/golden-principles.md` for the full list with rationale.
     canary is a bead or a floor bump, not a red `main` (decisions:
     `nthlayer/docs/superpowers/decisions/dependency-pinning-and-release-cadence.md`,
     `canary-alerting-and-floor-script.md`). A change to `ci.yml`'s test job
-    belongs in the canary too; `tests/test_ci_common_floor.py` compares them.
+    belongs in the canary too; `tests/test_ci_common_floor.py` compares them, and
+    `tests/test_propose_lock.py` pins that job's steps up to mypy.
 
     `uv.lock` is upgraded each week by `lock-refresh.yml`, as one pull request
-    (branch `lock-refresh`); Dependabot cannot read `../nthlayer-common`. A new
-    dependency with no wheel at all needs a `[[tool.uv.dependency-metadata]]` entry and
-    a name in that workflow, or the refresh fails [opensrm-3c32g; decision:
+    (branch `lock-refresh`); Dependabot cannot read `../nthlayer-common`. Nothing
+    merges it by itself: read what it upgrades, then merge on green CI. If CI is
+    red, push the fix to its branch, which then needs a gate. A new dependency
+    with no wheel at all needs a `[[tool.uv.dependency-metadata]]` entry, a name
+    in that workflow and its version in `tests/test_propose_lock.py`, or the
+    refresh fails [opensrm-3c32g; decision:
     `nthlayer/docs/superpowers/decisions/consumer-lock-refresh.md`].
 
     A commit that only raises the floor (and relocks) is typed `chore(deps):`,

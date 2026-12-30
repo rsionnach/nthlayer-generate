@@ -12,8 +12,9 @@ canary-alerting-and-floor-script.md.
 - Sources stay on. This repo used to set UV_NO_SOURCES and take common from
   PyPI; with it, the checked-out tag would be ignored and the lock's version
   installed instead.
-- The canary is ci.yml's test job with common at main, and nothing else changed
-  (opensrm-f02ju).
+- The canary is ci.yml's test job with common at main (opensrm-f02ju). What else
+  may differ: no floor step, no ruff step (common cannot change either), no uv
+  cache settings, no fail-fast, no -v or -x, the floor guard deselected.
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ def test_ci_keeps_uv_sources_on() -> None:
     assert _no_sources_anywhere(_workflow(CI)) == []
 
 
-# The canary is CI's test job with common at main, and nothing else changed: a
+# The canary is CI's test job with common at main, less what the docstring lists: a
 # -k, an env, a shell or a continue-on-error that CI does not have would leave
 # it green on less than the suite [opensrm-f02ju].
 
@@ -102,6 +103,7 @@ def test_the_canary_is_set_up_as_ci_is_with_common_at_main() -> None:
             # Without CI's cache settings, which only save time.
             step = {key: value for key, value in step.items() if key != "with"}
         expected.append(_unnamed(step))
+    # Less the floor, ruff, and the suite, which the next test compares.
     assert len(expected) == len(ci["steps"]) - 3
     assert [_unnamed(step) for step in canary["steps"][:-1]] == expected
 

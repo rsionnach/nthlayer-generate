@@ -74,8 +74,9 @@ def test_a_secret_whose_write_failed_is_not_written_with_the_next(tmp_path: Path
     assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"slack": {"webhook_url": "new"}}
 
 
+@pytest.mark.parametrize("step", ["pathlib.Path.mkdir", "yaml.dump"])
 def test_a_failed_secret_in_an_existing_section_is_not_written_with_the_next(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str
 ) -> None:
     path = tmp_path / "credentials.yaml"
     path.write_text("grafana: {api_key: kept}\n", encoding="utf-8")
@@ -85,7 +86,7 @@ def test_a_failed_secret_in_an_existing_section_is_not_written_with_the_next(
         raise OSError(28, "No space left on device")
 
     with monkeypatch.context() as patch:
-        patch.setattr(Path, "mkdir", full)
+        patch.setattr(step, full)
         with pytest.raises(OSError, match="No space left"):
             backend.set_secret("grafana/other", "failed")
     assert backend.set_secret("slack/webhook_url", "new")
@@ -103,6 +104,26 @@ def test_secrets_stored_one_after_another_are_all_kept(tmp_path: Path) -> None:
     assert {secret: backend.get_secret(secret) for secret in secrets} == secrets
     assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
         "grafana": {"api_key": "1", "other": "3"},
+        "slack": {"webhook_url": "2"},
+    }
+
+
+def test_a_secret_whose_mode_could_not_be_set_is_kept_by_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "credentials.yaml"
+    backend = FileSecretBackend(path)
+
+    def refused(*args: object, **kwargs: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr("nthlayer_generate.config.secrets.os.chmod", refused)
+    for secret, value in {"grafana/api_key": "1", "slack/webhook_url": "2"}.items():
+        with pytest.raises(SecretModeError):  # stored, but not as 0600
+            backend.set_secret(secret, value)
+        assert backend.get_secret(secret) == value
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "grafana": {"api_key": "1"},
         "slack": {"webhook_url": "2"},
     }
 
@@ -193,6 +214,19 @@ def test_config_set_does_not_say_a_secret_was_stored_when_it_was_not(
     assert config_cli.config_set_command("grafana.profiles.default.api_key", "v", secret=True) == 1
     out = capsys.readouterr().out
     assert out == f"Could not store the secret grafana/default/api_key: {READ_ONLY}\n"
+
+
+@pytest.mark.parametrize("backend", [None], indirect=True)
+def test_config_set_stores_no_secret_when_the_config_cannot_be_read(
+    backend: _Backend, workdir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config_file = workdir / "home" / ".nthlayer" / "config.yaml"
+    config_file.parent.mkdir(parents=True)
+    config_file.write_bytes(LATIN_1)
+    assert config_cli.config_set_command("grafana.profiles.default.api_key", "v", secret=True) == 1
+    assert f"Cannot update the configuration: {config_file}" in capsys.readouterr().out
+    assert backend.stored == {}
+    assert config_file.read_bytes() == LATIN_1
 
 
 @pytest.mark.parametrize("backend", [MODE], indirect=True)

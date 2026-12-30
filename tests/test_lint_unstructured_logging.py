@@ -1,7 +1,8 @@
 """scripts/lint/check-no-unstructured-logging.sh enforces golden principle 3
 (opensrm-60xj): a library module logs with structlog, and only the modules that
-write a command's own output call ``print()``. Also here: the exception check's
-path filter, which had the same fault, and every lint on this repository.
+write a command's own output call ``print()``. Also here: which files the
+exception check reads, which had the same fault, and every lint on this
+repository.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ import importlib
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -121,6 +123,27 @@ def test_a_file_that_cannot_be_parsed_exits_2(tmp_path: Path, source: bytes) -> 
     ]
 
 
+def test_a_file_nested_too_deeply_to_read_exits_2(tmp_path: Path) -> None:
+    code, errors = _run(tmp_path, {LIBRARY: "a" + ".b" * 100_000 + "()\n"})
+    assert code == 2
+    assert [error.partition(".py: ")[0] for error in errors] == [
+        f"ERROR: could not check {LIBRARY.removesuffix('.py')}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [b"\xef\xbb\xbfprint('x')\n", b"# coding: latin-1\nx = '\xe9'; print('x')\n"],
+    ids=["byte-order-mark", "encoding-line"],
+)
+def test_a_file_is_read_in_the_encoding_python_reads_it_in(tmp_path: Path, source: bytes) -> None:
+    line = source.count(b"\n")
+    assert _run(tmp_path, {LIBRARY: source}) == (
+        1,
+        [f"ERROR: Unstructured logging at {LIBRARY}:{line}"],
+    )
+
+
 def test_a_tracked_file_deleted_from_the_tree_is_skipped(tmp_path: Path) -> None:
     files = {LIBRARY: "print('x')\n", PRINTS_OUTPUT: "print('x')\n"}
     assert _run(tmp_path, files)[0] == 1
@@ -185,18 +208,43 @@ def test_this_repository_passes_every_lint() -> None:
     assert (ran.returncode, ran.stdout) == (0, "")
 
 
-def test_the_exception_check_reads_a_module_named_like_a_build_directory(tmp_path: Path) -> None:
-    """pytest's own directory has "test" in its path, as a checkout's may."""
-    for rel in ("dashboards/builder_sdk.py", "build/made.py", "dist/made.py", "tests/test_x.py"):
-        path = tmp_path / rel
-        path.parent.mkdir()
-        path.write_text("try:\n    f()\nexcept OSError:\n    pass\n", encoding="utf-8")
+SWALLOWS = "try:\n    f()\nexcept OSError:\n    pass\n"
+
+
+def _exception_check(root: str, **kwargs: Any) -> tuple[int, list[str]]:
     ran = subprocess.run(
-        ["bash", str(SCRIPT.with_name("check-exception-handling.sh")), str(tmp_path)],
+        ["bash", str(SCRIPT.with_name("check-exception-handling.sh")), root],
         capture_output=True,
         text=True,
+        **kwargs,
     )
-    assert ran.returncode == 1
-    assert [line for line in ran.stdout.splitlines() if line.startswith("WARNING")] == [
-        "WARNING: Silently swallowed exception at ./dashboards/builder_sdk.py:3"
-    ]
+    return ran.returncode, [line for line in ran.stdout.splitlines() if "WARNING" in line]
+
+
+def test_the_exception_check_reads_the_modules_git_tracks(tmp_path: Path) -> None:
+    """pytest's own directory has "test" in its path, as a checkout's may."""
+    _run(tmp_path, {LIBRARY: SWALLOWS, "caf\xe9.py": SWALLOWS, "tests/test_x.py": SWALLOWS})
+    for rel in (".venv312/made.py", "build/made.py"):  # not added
+        (tmp_path / rel).parent.mkdir()
+        (tmp_path / rel).write_text(SWALLOWS, encoding="utf-8")
+    assert _exception_check(str(tmp_path)) == (
+        1,
+        [
+            "WARNING: Silently swallowed exception at caf\xe9.py:3",
+            f"WARNING: Silently swallowed exception at {LIBRARY}:3",
+        ],
+    )
+
+
+def test_the_exception_check_reads_the_directory_it_is_given(tmp_path: Path) -> None:
+    """Not one of that name in CDPATH."""
+    _run(tmp_path / "here" / "repo", {LIBRARY: SWALLOWS})
+    _run(tmp_path / "elsewhere" / "repo", {LIBRARY: "x = 1\n"})
+    env = {**os.environ, "CDPATH": str(tmp_path / "elsewhere")}
+    assert _exception_check("repo", cwd=tmp_path / "here", env=env)[0] == 1
+
+
+def test_the_exception_check_exits_2_where_git_lists_nothing(tmp_path: Path) -> None:
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+    assert _exception_check(str(tmp_path), env=env) == (2, [])
+    assert _exception_check(str(tmp_path / "absent")) == (2, [])

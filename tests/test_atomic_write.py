@@ -5,8 +5,10 @@ from __future__ import annotations
 import errno
 import os
 import stat
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from structlog.testing import capture_logs
@@ -235,10 +237,43 @@ def test_a_link_put_in_the_temporary_files_place_changes_no_other_file(
     assert other.read_text(encoding="utf-8") == "old\n"
 
 
-def test_a_save_needs_no_fchmod(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("private", [False, True])
+def test_a_save_needs_no_fchmod(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, private: bool
+) -> None:
     monkeypatch.delattr("os.fchmod")  # as on Windows before Python 3.13
-    replace_file(tmp_path / "f.yaml", "new\n")
+    replace_file(tmp_path / "f.yaml", "new\n", private=private)
     assert (tmp_path / "f.yaml").read_text(encoding="utf-8") == "new\n"
+
+
+@pytest.mark.parametrize("takes_a_mode", [True, False])
+def test_a_private_file_the_filesystem_gives_a_wider_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, takes_a_mode: bool
+) -> None:
+    """It is made private before the text is in it, or the mode it kept is returned."""
+    mkstemp = tempfile.mkstemp
+    fchmod = os.fchmod
+    sizes = []
+
+    def wider(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        fd, name = mkstemp(*args, **kwargs)
+        os.chmod(name, 0o644)
+        return fd, name
+
+    def chmod(fd: int, mode: int) -> None:
+        sizes.append(os.fstat(fd).st_size)
+        if not takes_a_mode:
+            raise PermissionError(errno.EPERM, os.strerror(errno.EPERM))
+        fchmod(fd, mode)
+
+    monkeypatch.setattr("tempfile.mkstemp", wider)
+    monkeypatch.setattr("os.fchmod", chmod)
+    path = tmp_path / "f.yaml"
+    mode = 0o600 if takes_a_mode else 0o644
+    assert replace_file(path, "new\n", private=True) == mode
+    assert stat.S_IMODE(path.stat().st_mode) == mode
+    assert path.read_text(encoding="utf-8") == "new\n"
+    assert sizes == [0]
 
 
 def test_ones_own_file_is_given_to_nobody(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

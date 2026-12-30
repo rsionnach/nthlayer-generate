@@ -21,8 +21,8 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> int:
     the write did not. The file keeps its mode, and its owner and group where
     the system allows it; a new one gets the umask's mode.
 
-    A ``private`` file is readable by its owner alone, new or not: the mode
-    the temporary file is created with. If its owner cannot be kept, the write
+    A ``private`` file is readable by its owner alone, new or not, from before
+    the text is in it. If its owner cannot be kept, the write
     is refused, as they could no longer read it.
 
     Returns the mode the file has. Where the filesystem keeps no modes (vfat)
@@ -58,6 +58,11 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> int:
         raise type(e)(e.errno, f"{e.strerror} (writing beside it)", str(path)) from e
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
+            if private and hasattr(os, "fchmod"):
+                # Some filesystems give a new file their own mode, and still
+                # take this one. One that refuses is the caller's to report.
+                with contextlib.suppress(OSError):
+                    os.fchmod(f.fileno(), 0o600)
             f.write(text)
             f.flush()
             os.fsync(f.fileno())

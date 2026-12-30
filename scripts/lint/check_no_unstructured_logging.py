@@ -53,7 +53,7 @@ def _is_entry_point(rel: str) -> bool:
     return any(rel == e or (e.endswith("/") and rel.startswith(e)) for e in ENTRY_POINTS)
 
 
-def print_calls(source: str) -> list[tuple[int, str]]:
+def print_calls(source: bytes) -> list[tuple[int, str]]:
     """Each call of one of WRITERS in a Python source: its line, and its name."""
     return sorted(
         (node.lineno, name)
@@ -67,8 +67,8 @@ def _calls(root: Path, rel: str) -> list[tuple[int, str]]:
     if not path.exists():
         return []
     try:
-        return print_calls(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, SyntaxError) as error:  # ValueError: not UTF-8, or a NUL
+        return print_calls(path.read_bytes())  # bytes: Python reads the encoding line
+    except (OSError, ValueError, SyntaxError, RecursionError) as error:  # ValueError: a NUL
         raise UnreadableFileError(rel, error) from error
 
 

@@ -54,7 +54,8 @@ def _never_write_the_real_home(monkeypatch, tmp_path):
 def filesystem_gives_mode(monkeypatch):
     """Call it with a mode: the temporary files get that one, not 0600.
 
-    What mounting vfat does, where the mount options give every file its mode.
+    What mounting vfat does, where the mount options give every file its mode
+    and a chmod to another is ignored without an error.
     """
     mkstemp = tempfile.mkstemp
 
@@ -65,5 +66,6 @@ def filesystem_gives_mode(monkeypatch):
             return fd, name
 
         monkeypatch.setattr("tempfile.mkstemp", made)
+        monkeypatch.setattr("os.fchmod", lambda fd, mode: None)
 
     return mount

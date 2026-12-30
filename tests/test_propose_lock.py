@@ -703,3 +703,15 @@ def test_the_lint_rules_are_named():
     """Ruff's default set changes between versions; a refresh must not change ours."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["tool"]["ruff"]["lint"]["select"] == ["E", "F", "I", "B"]
+
+
+def test_types_are_checked_for_the_python_that_runs_them():
+    """The refreshed lock may hold a package twice, the newer for 3.12 only. mypy told
+    to check for 3.11 there refuses that one's stubs, and the pull request is red."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "python_version" not in project["tool"]["mypy"]
+    # So each Python supported needs a run of its own.
+    job = _workflow("ci.yml")["jobs"]["test"]
+    assert job["strategy"]["matrix"] == {"python-version": ["3.11", "3.12"]}
+    assert "uv run mypy src/" in [step.get("run") for step in job["steps"]]
+    assert project["project"]["requires-python"] == ">=3.11"

@@ -230,7 +230,9 @@ markers = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+# No python_version: mypy checks for the Python it runs on, and CI runs it on
+# each one supported. Told 3.11 while on 3.12, it refuses the stubs of a package
+# whose newer version needs 3.12 (rpds-py), as the lock then holds both.
 warn_unused_configs = true
 
 # Optional dependencies — not installed in dev/CI unless extras are used

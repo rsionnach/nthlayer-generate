@@ -1,6 +1,7 @@
 """The actions the workflows run, and what may change them [opensrm-r7pu5].
 
-As nthlayer-core's, but for this repo's own workflows (opensrm-sut3q).
+Copied from nthlayer-core (opensrm-sut3q). The lists of jobs, the permissions test
+and the wider cache test are this repo's.
 
 A tag or a branch can be moved to other code, and some of these jobs publish to
 PyPI or are given the release App's key. So an action from outside GitHub is

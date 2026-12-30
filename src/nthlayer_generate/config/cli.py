@@ -351,9 +351,8 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
 
     # RecursionError: a section this command keeps but does not manage is
     # nested too deeply for the YAML writer; it is raised before the file is
-    # opened. OSError: usually the file or its directory is not writable, and
-    # the file is untouched; a write that fails part-way (a full disk) can
-    # still leave it truncated.
+    # opened. OSError: the file or its directory is not writable, or the disk
+    # is full; the file is untouched.
     try:
         save_config(config)
     except (OSError, RecursionError) as e:
@@ -363,14 +362,16 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
     return 0
 
 
-def _store_secret(store: SecretResolver | BaseSecretBackend, path: str, *args: Any) -> bool:
+def _store_secret(
+    store: SecretResolver | BaseSecretBackend, path: str, value: str, *backend: Any
+) -> bool:
     """Store one secret; say why, and return False, when it was not stored.
 
     As setup._store_secret: a secret whose file could not be set to 0600 is
-    stored, with a warning. ``args`` are the rest of ``store.set_secret``'s.
+    stored, with a warning. ``backend`` is the one a resolver is to use.
     """
     try:
-        stored = store.set_secret(path, *args)
+        stored = store.set_secret(path, value, *backend)
     except SecretModeError as e:
         print(
             f"Stored the secret {path} in {e.filename}, but could not set "
@@ -384,6 +385,14 @@ def _store_secret(store: SecretResolver | BaseSecretBackend, path: str, *args: A
         print(f"Failed to store secret: {path}")
         print("Ensure the backend supports writing (file, vault)")
     return stored
+
+
+def _store_init_secret(path: str, value: str) -> bool:
+    """Store one of the wizard's secrets; say what a failure leaves behind."""
+    if _store_secret(get_secret_resolver(), path, value):
+        return True
+    print("The configuration was not saved; a secret entered before this one may have been stored.")
+    return False
 
 
 def config_init_command() -> int:
@@ -468,7 +477,7 @@ def config_init_command() -> int:
 
     if input("Configure API key? [y/N]: ").strip().lower() == "y":
         api_key = getpass.getpass("API Key: ")
-        if not _store_secret(get_secret_resolver(), "grafana/api_key", api_key):
+        if not _store_init_secret("grafana/api_key", api_key):
             return 1
         profile.api_key_secret = "grafana/api_key"
         print("API key stored")
@@ -509,7 +518,7 @@ def config_init_command() -> int:
 
         if input("Configure API key? [y/N]: ").strip().lower() == "y":
             api_key = getpass.getpass("PagerDuty API Key: ")
-            if not _store_secret(get_secret_resolver(), "pagerduty/api_key", api_key):
+            if not _store_init_secret("pagerduty/api_key", api_key):
                 return 1
             config.alerting.pagerduty.api_key_secret = "pagerduty/api_key"
 
@@ -520,7 +529,7 @@ def config_init_command() -> int:
 
         if input("Configure webhook URL? [y/N]: ").strip().lower() == "y":
             webhook = getpass.getpass("Slack Webhook URL: ")
-            if not _store_secret(get_secret_resolver(), "slack/webhook_url", webhook):
+            if not _store_init_secret("slack/webhook_url", webhook):
                 return 1
             config.alerting.slack.webhook_url_secret = "slack/webhook_url"
 

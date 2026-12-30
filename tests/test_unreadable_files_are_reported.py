@@ -147,14 +147,29 @@ def test_validate_metadata_exits_with_an_error_on_a_file_it_cannot_read(
     [
         ("- a\n", "The policies file {} is not a mapping with a rules: list"),
         ("", "The policies file {} is not a mapping with a rules: list"),
-        ("rules: 3\n", "The policies file {} has an invalid rule: 'int' object is not iterable"),
+        ("rules:\n", "The policies file {} has rules: that are not a list"),
+        ("rules: 3\n", "The policies file {} has rules: that are not a list"),
+        ("rules: {name: a}\n", "The policies file {} has rules: that are not a list"),
+        (
+            "rules: [3]\n",
+            "The policies file {} has an invalid rule: 'int' object is not subscriptable",
+        ),
         ("rules: [{type: x}]\n", "A rule in the policies file {} has no 'name'"),
         (
             "rules: [{name: a, type: x}]\n",
             "The policies file {} has an invalid rule: 'x' is not a valid RuleType",
         ),
     ],
-    ids=["list", "empty", "rules-not-a-list", "no-name", "unknown-type"],
+    ids=[
+        "list",
+        "empty",
+        "rules-empty",
+        "rules-a-number",
+        "rules-a-mapping",
+        "rule-a-number",
+        "no-name",
+        "unknown-type",
+    ],
 )
 def test_a_policies_file_of_the_wrong_shape_is_reported(
     workdir: Path, capsys: pytest.CaptureFixture[str], text: str, message: str

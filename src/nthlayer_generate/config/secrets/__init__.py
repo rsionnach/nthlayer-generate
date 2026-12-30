@@ -27,6 +27,8 @@ from typing import Any
 import structlog
 import yaml
 
+from nthlayer_generate.config.atomic_write import replace_file
+
 logger = structlog.get_logger()
 
 SECRET_REF_PATTERN = re.compile(r"\$\{(\w+):([^}|]+)(?:\|(\w+):([^}]+))?\}")
@@ -171,9 +173,25 @@ class EnvSecretBackend(BaseSecretBackend):
 class SecretModeError(PermissionError):
     """The secret was written, but its file's mode could not be set to 0600.
 
-    Raised after the write, so the caller can say the secret is stored (at
-    the umask's permissions) rather than that it was not (opensrm-820z).
+    Raised after the write, so the caller can say the secret is stored rather
+    than that it was not (opensrm-820z).
     """
+
+
+def _unreadable_reason(e: Exception) -> str:
+    """Why credentials.yaml could not be read, in words that quote none of it.
+
+    A YAML error's own message shows the line it is about, which holds a secret.
+    An error with no words of its own here is named by its class.
+    """
+    if isinstance(e, yaml.YAMLError):
+        mark = getattr(e, "problem_mark", None)
+        return f"not valid YAML at line {mark.line + 1}" if mark else "not valid YAML"
+    if isinstance(e, UnicodeError):
+        return "not UTF-8"
+    if isinstance(e, OSError) and e.strerror:
+        return e.strerror
+    return type(e).__name__
 
 
 class FileSecretBackend(BaseSecretBackend):
@@ -188,23 +206,22 @@ class FileSecretBackend(BaseSecretBackend):
         if self._cache is not None:
             return self._cache
 
-        if not self.credentials_file.exists():
-            self._cache = {}
-            return self._cache
-
+        data: Any = {}
         try:
-            with open(self.credentials_file, encoding="utf-8") as f:
-                data = yaml.safe_load(f) or {}
+            if self.credentials_file.exists():
+                with open(self.credentials_file, encoding="utf-8") as f:
+                    data = yaml.safe_load(f) or {}
             if not isinstance(data, dict):
-                raise TypeError  # not a mapping
-            self._cache = data
+                self._unreadable = "not a mapping"
         except Exception as e:
-            # The type only: a YAML error quotes the line, which holds a secret.
-            self._unreadable = type(e).__name__
+            self._unreadable = _unreadable_reason(e)
+        if self._unreadable is not None:
             logger.warning("failed_to_load_credentials", error=self._unreadable)
-            self._cache = {}
-
-        return self._cache
+            data = {}
+        # Last: a load that was interrupted must not pass for an empty file,
+        # which the next store would write over the real one.
+        self._cache = data
+        return data
 
     def get_secret(self, path: str) -> str | None:
         data = self._load_credentials()
@@ -226,24 +243,31 @@ class FileSecretBackend(BaseSecretBackend):
             # Writing what was loaded, nothing, would drop every other secret
             # in the file (opensrm-att4).
             raise OSError(
-                f"{self.credentials_file} could not be read as YAML ({self._unreadable}); "
+                f"{self.credentials_file} could not be read ({self._unreadable}); "
                 "fix or remove it first"
             )
-        parts = path.split("/")
+        *sections, name = path.split("/")
 
         current = data
-        for part in parts[:-1]:
-            if part not in current:
-                current[part] = {}
-            current = current[part]
+        for depth, section in enumerate(sections, start=1):
+            if current.get(section) is None:  # absent, or a section left empty
+                current[section] = {}
+            current = current[section]
+            if not isinstance(current, dict):
+                holder = "/".join(sections[:depth])
+                raise OSError(f"{self.credentials_file} holds a value at {holder}, not a section")
+        if isinstance(current.get(name), dict):
+            # Writing here would drop every secret in the section.
+            raise OSError(f"{self.credentials_file} holds a section at {path}, not a value")
 
-        current[parts[-1]] = value
+        current[name] = value
 
         self.credentials_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.credentials_file, "w", encoding="utf-8") as f:
-            yaml.dump(data, f, default_flow_style=False)
+        replace_file(self.credentials_file, yaml.dump(data, default_flow_style=False), private=True)
         self._cache = data
 
+        # replace_file made it 0600. A filesystem that keeps no modes (vfat)
+        # may not hold to that; it refuses this, and the user is told.
         try:
             os.chmod(self.credentials_file, 0o600)
         except OSError as e:

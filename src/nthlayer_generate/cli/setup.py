@@ -256,7 +256,7 @@ def _print_config_dir_hint(config_dir: Path, config_path: Path) -> None:
 
 
 def _store_secret(resolver: SecretResolver, name: str, value: str) -> bool:
-    """Store one secret; report a filesystem failure instead of raising it.
+    """Store one secret; report a failure, raised or returned as False.
 
     A secret that was written but whose file could not be set to 0600
     (SecretModeError) is stored: setup warns and goes on (opensrm-820z).
@@ -265,7 +265,8 @@ def _store_secret(resolver: SecretResolver, name: str, value: str) -> bool:
     an unwritable config directory fails here first (opensrm-mnzi).
     """
     try:
-        resolver.set_secret(name, value)
+        if not resolver.set_secret(name, value):
+            raise OSError("the backend did not store it; check that it is set up and can write")
     except SecretModeError as e:
         # Stored; only the 0600 mode failed (opensrm-820z).
         warning(
@@ -276,7 +277,7 @@ def _store_secret(resolver: SecretResolver, name: str, value: str) -> bool:
         error(f"Could not store the secret {name}: {e}")
         console.print(
             "   [muted]The configuration was not saved; a secret entered before "
-            "this one may have been stored. Fix the path named above and re-run "
+            "this one may have been stored. Fix the cause named above and re-run "
             "`nthlayer setup`.[/muted]"
         )
         return False

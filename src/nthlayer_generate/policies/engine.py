@@ -36,8 +36,14 @@ class PolicyEngine:
                 data = yaml.safe_load(f)
         except (OSError, ValueError, yaml.YAMLError) as e:  # ValueError: not UTF-8, or a bad date
             raise ValueError(f"Cannot read the policies file {path}: {e}") from e
+        except RecursionError as e:  # PyYAML recurses once per nesting level
+            raise ValueError(
+                f"Cannot read the policies file {path}: it is nested too deeply"
+            ) from e
         if not isinstance(data, dict):
             raise ValueError(f"The policies file {path} is not a mapping with a rules: list")
+        if not isinstance(data.get("rules", []), list):
+            raise ValueError(f"The policies file {path} has rules: that are not a list")
         try:
             return cls.from_dict(data)
         except KeyError as e:
@@ -77,7 +83,7 @@ def _parse_rules(raw_rules: list[dict[str, Any]]) -> list[PolicyRule]:
                 name=raw["name"],
                 type=RuleType(raw["type"]),
                 severity=PolicySeverity(raw.get("severity", "error")),
-                params=raw.get("params", {}),
+                params=raw.get("params") or {},
                 description=raw.get("description"),
             )
         )

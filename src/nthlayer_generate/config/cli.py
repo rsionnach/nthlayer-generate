@@ -351,9 +351,8 @@ def config_set_command(key: str, value: str | None = None, secret: bool = False)
 
     # RecursionError: a section this command keeps but does not manage is
     # nested too deeply for the YAML writer; it is raised before the file is
-    # opened. OSError: usually the file or its directory is not writable, and
-    # the file is untouched; a write that fails part-way (a full disk) can
-    # still leave it truncated.
+    # opened. OSError: the file or its directory is not writable, or the disk
+    # is full; the file is untouched.
     try:
         save_config(config)
     except (OSError, RecursionError) as e:

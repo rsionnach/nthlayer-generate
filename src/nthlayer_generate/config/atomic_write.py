@@ -16,13 +16,14 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
     Opening the file for writing truncated it first, so a write that failed
     part-way (a full disk) left it cut short. The text goes to a temporary
     file beside the target, which then replaces it in one rename. A symlink
-    is followed, so the link stays and its target is replaced. The file keeps
-    its mode; a new one gets the umask's. ``private`` leaves either readable by
-    its owner alone, the mode the temporary file is created with. A read-only
+    is followed, so the link stays and its target is replaced. A read-only
     file is refused as an in-place write was: the rename would succeed where
-    the write did not. The file keeps its owner and group where the system
-    allows it; a ``private`` file whose owner cannot be kept is refused, as its
-    owner could no longer read it.
+    the write did not. The file keeps its mode, and its owner and group where
+    the system allows it; a new one gets the umask's mode.
+
+    A ``private`` file is readable by its owner alone, new or not: the mode
+    the temporary file is created with. If its owner cannot be kept, the write
+    is refused, as they could no longer read it.
 
     Every failure is an OSError naming ``path``, which the callers' handlers
     report: a symlink loop makes ``resolve()`` raise RuntimeError, and a
@@ -78,7 +79,8 @@ def _keep_owner(fd: int, before: os.stat_result, *, required: bool) -> None:
     """Give the open temporary file the owner and group the target had.
 
     It belongs to whoever runs the command: to root, say, in a container that
-    has a user's ``~/.nthlayer`` mounted (opensrm-gf7sq).
+    has a user's ``~/.nthlayer`` mounted (opensrm-gf7sq). An owner that cannot
+    be given is an error only if ``required``; a group never is.
     """
     made = os.fstat(fd)
     if made.st_gid != before.st_gid:

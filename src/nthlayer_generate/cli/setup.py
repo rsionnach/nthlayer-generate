@@ -256,7 +256,7 @@ def _print_config_dir_hint(config_dir: Path, config_path: Path) -> None:
 
 
 def _store_secret(resolver: SecretResolver, name: str, value: str) -> bool:
-    """Store one secret; report a filesystem failure instead of raising it.
+    """Store one secret; report a failure, raised or returned as False.
 
     A secret that was written but whose file could not be set to 0600
     (SecretModeError) is stored: setup warns and goes on (opensrm-820z).

@@ -173,8 +173,8 @@ class EnvSecretBackend(BaseSecretBackend):
 class SecretModeError(PermissionError):
     """The secret was written, but its file's mode could not be set to 0600.
 
-    Raised after the write, so the caller can say the secret is stored (at
-    the umask's permissions) rather than that it was not (opensrm-820z).
+    Raised after the write, so the caller can say the secret is stored rather
+    than that it was not (opensrm-820z).
     """
 
 
@@ -182,6 +182,7 @@ def _unreadable_reason(e: Exception) -> str:
     """Why credentials.yaml could not be read, in words that quote none of it.
 
     A YAML error's own message shows the line it is about, which holds a secret.
+    An error with no words of its own here is named by its class.
     """
     if isinstance(e, yaml.YAMLError):
         mark = getattr(e, "problem_mark", None)
@@ -265,6 +266,8 @@ class FileSecretBackend(BaseSecretBackend):
         replace_file(self.credentials_file, yaml.dump(data, default_flow_style=False), private=True)
         self._cache = data
 
+        # replace_file made it 0600. A filesystem that keeps no modes (vfat)
+        # may not hold to that; it refuses this, and the user is told.
         try:
             os.chmod(self.credentials_file, 0o600)
         except OSError as e:

@@ -77,7 +77,15 @@ nthlayer config set prometheus.profiles.default.url http://prometheus:9090
 nthlayer config set grafana.profiles.default.api_key --secret
 ```
 
-Without `--secret`, the value of a secret key is the secret's path, for a secret already stored with `nthlayer secrets set`. With `--secret`, the value (prompted for if not given) is stored in the secret backend at `<section>/<profile>/<field>` (`pagerduty/api_key` and `slack/webhook_url` for the alerting keys), and the key is set to that path. `--secret` on a key that holds no secret is refused. With the file backend, if `~/.nthlayer/credentials.yaml` exists and cannot be read, no secret is stored and the file is left as it is: fix or remove it first. The same holds for `config init`, `secrets set` and `secrets migrate`. A write that fails part-way leaves the file as it was. The file is replaced, not written in place, so one mounted by itself into a container cannot be stored to: mount its directory. The file keeps its owner; if a different user stores a secret and the system does not let them keep it, the store is refused. A secret path is refused if part of it already holds a value (`grafana/api_key` where `grafana` is one) or if it names a whole section.
+Without `--secret`, the value of a secret key is the secret's path, for a secret already stored with `nthlayer secrets set`. With `--secret`, the value (prompted for if not given) is stored in the secret backend at `<section>/<profile>/<field>` (`pagerduty/api_key` and `slack/webhook_url` for the alerting keys), and the key is set to that path. `--secret` on a key that holds no secret is refused.
+
+The file backend keeps secrets in `~/.nthlayer/credentials.yaml`. These rules hold for `config init`, `secrets set` and `secrets migrate` too:
+
+- If the file exists and cannot be read, no secret is stored and the file is left as it is: fix or remove it first.
+- A write that fails part-way leaves the file as it was.
+- The file is replaced, not written in place, so one mounted by itself into a container cannot be stored to: mount its directory.
+- The file keeps its owner. If a different user stores a secret and the system does not let the file keep its owner, the store is refused.
+- A secret path is refused if part of it already holds a value (`grafana/api_key` where `grafana` is one) or if it names a whole section.
 
 Settable keys (`<name>` is a profile name; a profile that does not exist yet is created):
 

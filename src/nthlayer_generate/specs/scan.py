@@ -1,6 +1,7 @@
 """What the directory scans share.
 
-``could_not_tell_line`` is what a scan says about files it could not classify
+``split_manifests`` tells the manifests among the files a scan found from those
+it could not classify (opensrm-m8q8); ``could_not_tell_line`` is what a scan says about files it could not classify
 (opensrm-3435); ``scan_ref_root`` is the load root it gives each file
 (opensrm-8znm); ``unused_root_line`` is what it says of a root that holds none
 of them (opensrm-e2rd).
@@ -14,8 +15,28 @@ of them is easier to act on than one per file.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
+
+from nthlayer_common.manifest import ManifestFileKind, classify_manifest_file
+
+
+def split_manifests(paths: Iterable[Path]) -> tuple[list[Path], list[Path]]:
+    """The manifests among *paths*, and the files that may be ones, each in order.
+
+    Any other file is left out. So is a directory named like YAML, which is no
+    file at all; one named like a manifest is a manifest by its name, and the
+    caller reports its load error.
+    """
+    manifests: list[Path] = []
+    unclassified: list[Path] = []
+    for path in paths:
+        kind = classify_manifest_file(path)
+        if kind is ManifestFileKind.MANIFEST:
+            manifests.append(path)
+        elif kind is ManifestFileKind.UNREADABLE and not path.is_dir():
+            unclassified.append(path)
+    return manifests, unclassified
 
 
 def could_not_tell_line(paths: Sequence[Path]) -> str | None:

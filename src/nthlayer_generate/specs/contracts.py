@@ -24,7 +24,7 @@ from nthlayer_common.manifest import (
     SourceFormat,
 )
 
-from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root
+from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root, split_manifests
 
 logger = structlog.get_logger()
 
@@ -128,17 +128,13 @@ class ContractRegistry:
         """
         Build registry by scanning a directory for manifest files.
 
-        Classifies each file with classify_manifest_file(): a manifest is
+        Classifies each file with split_manifests(): a manifest is
         loaded and its contracts registered, any other YAML is skipped, and
         a file it cannot tell about is recorded in ``unclassified``
         (opensrm-3435). ``ref_root`` is the load root for the v2 ``$ref``
         paths of the manifests inside that root (see scan_ref_root).
         """
-        from nthlayer_common.manifest import (
-            ManifestFileKind,
-            ManifestLoadError,
-            classify_manifest_file,
-        )
+        from nthlayer_common.manifest import ManifestLoadError
         from nthlayer_common.manifest.target_validation import TargetConventionWarning
 
         from nthlayer_generate.specs.loading import load_manifest
@@ -151,17 +147,9 @@ class ContractRegistry:
             return registry
 
         for pattern in ("*.yaml", "*.yml"):
-            for file_path in sorted(path.rglob(pattern)):
-                kind = classify_manifest_file(file_path)
-                if kind is ManifestFileKind.UNREADABLE:
-                    # A directory named like YAML is not a file at all. (One
-                    # named like a manifest is MANIFEST by name, and its load
-                    # error is reported below, as before.)
-                    if not file_path.is_dir():
-                        registry._unclassified.append(file_path)
-                    continue
-                if kind is not ManifestFileKind.MANIFEST:
-                    continue
+            manifests, unclassified = split_manifests(sorted(path.rglob(pattern)))
+            registry._unclassified += unclassified
+            for file_path in manifests:
                 try:
                     # The registry only reads contracts; a target-convention
                     # warning about a registry file is not about the file the

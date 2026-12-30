@@ -33,7 +33,7 @@ from golden._corpus import V2_EXAMPLES
 from nthlayer_generate.cli.alerts import alerts_evaluate_command
 from nthlayer_generate.cli.validate import validate_command
 from nthlayer_generate.specs.contracts import ContractRegistry, unloaded_registry_file_warnings
-from nthlayer_generate.specs.scan import could_not_tell_line
+from nthlayer_generate.specs.scan import could_not_tell_line, split_manifests
 
 V2_EXAMPLE = V2_EXAMPLES / "migration" / "api-full-v2.yaml"
 assert V2_EXAMPLE.is_file(), V2_EXAMPLE
@@ -155,6 +155,19 @@ def test_control_strict_passes_without_one(registry_dir: Path) -> None:
 
 
 # --- the line itself ------------------------------------------------------------
+
+
+def test_the_scans_split_what_they_found_in_order(tmp_path: Path) -> None:
+    second = _consumer(tmp_path)
+    broken, latin_1 = _does_not_parse(tmp_path), _not_utf8(tmp_path)
+    other = tmp_path / "values.yaml"
+    other.write_text("replicas: 3\n", encoding="utf-8")
+    directory, named_like_one = tmp_path / "charts.yaml", tmp_path / "x.reliability.yaml"
+    directory.mkdir()
+    named_like_one.mkdir()  # a manifest by its name: its load error is the caller's to report
+    found = [latin_1, named_like_one, directory, other, broken, second]
+    assert split_manifests(iter(found)) == ([named_like_one, second], [latin_1, broken])
+    assert split_manifests([]) == ([], [])
 
 
 def test_no_files_is_no_line() -> None:

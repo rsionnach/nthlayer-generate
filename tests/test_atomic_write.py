@@ -62,6 +62,40 @@ def test_a_directory_that_takes_no_file_is_reported_by_the_target(
     )
 
 
+# EBUSY: what rename(2) answers when the target is a mount point.
+@pytest.mark.parametrize(
+    ("step", "code"),
+    [("os.fsync", errno.ENOSPC), ("os.chmod", errno.EPERM), ("os.replace", errno.EBUSY)],
+)
+def test_a_step_that_fails_is_reported_by_the_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str, code: int
+) -> None:
+    def failed(*args: object, **kwargs: object) -> None:
+        raise OSError(code, os.strerror(code), ".f.yaml.x.tmp", None, "f.yaml")
+
+    path = tmp_path / "f.yaml"
+    path.write_text("old\n", encoding="utf-8")
+    monkeypatch.setattr(step, failed)
+    with pytest.raises(OSError) as raised:
+        replace_file(path, "new\n")
+    assert type(raised.value) is type(OSError(code, ""))
+    assert str(raised.value) == f"[Errno {code}] {os.strerror(code)}: '{path}'"
+    assert path.read_text(encoding="utf-8") == "old\n"
+    assert list(tmp_path.glob("*f.yaml*")) == [path]
+
+
+def test_an_interrupted_write_leaves_no_temporary_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupted(*args: object, **kwargs: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("os.fsync", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        replace_file(tmp_path / "f.yaml", "new\n")
+    assert list(tmp_path.glob("*f.yaml*")) == []
+
+
 def test_a_read_only_file_is_not_replaced(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "f.yaml"
     path.write_text("old\n", encoding="utf-8")

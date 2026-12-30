@@ -24,8 +24,9 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
 
     Every failure is an OSError naming ``path``, which the callers' handlers
     report: a symlink loop makes ``resolve()`` raise RuntimeError, and a
-    directory that refuses the temporary file would otherwise be named by the
-    temporary file's path.
+    failure of the temporary file would otherwise name that file. One is a
+    ``path`` that is itself a mount point, as a single file mounted into a
+    container is: it cannot be replaced (EBUSY).
     """
     try:
         target = path.resolve()
@@ -56,7 +57,9 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
         if not private:
             os.chmod(tmp_name, mode)
         os.replace(tmp_name, target)
-    except BaseException:
+    except BaseException as e:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tmp_name)
+        if isinstance(e, OSError):  # it names the temporary file, or none
+            raise type(e)(e.errno, e.strerror, str(path)) from e
         raise

@@ -80,9 +80,9 @@ def _unnamed(step: dict) -> dict:
 def test_the_canary_runs_daily_or_by_hand_and_never_gates_a_pr() -> None:
     canary, ci = _workflow(CANARY), _workflow(CI)
     assert canary[True] == {"schedule": [{"cron": "17 6 * * *"}], "workflow_dispatch": None}
-    assert canary["permissions"] == {"contents": "read"}
+    assert canary["permissions"] == ci["permissions"] == {"contents": "read"}
     # What either sets for all its jobs (env, defaults) the other must set too.
-    assert canary.keys() - {"permissions"} == ci.keys() == {"name", True, "jobs"}
+    assert canary.keys() == ci.keys() == {"name", True, "permissions", "jobs"}
 
 
 def test_the_canary_is_set_up_as_ci_is_with_common_at_main() -> None:

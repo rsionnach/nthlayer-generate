@@ -158,6 +158,16 @@ See `docs/golden-principles.md` for the full list with rationale.
     alone cuts no release and ships with this repo's next real change; a
     `fix:` bump cuts a release that changes nothing for anyone [opensrm-nkve].
 
+11. **An action from outside GitHub is pinned to a commit, in every workflow.**
+    Its version goes in a comment beside it; GitHub's own `actions/*` stay on a
+    major tag. Dependabot proposes updates on Mondays and nothing merges them by
+    itself. Before merging one, read the action's changes and check that its new
+    commit is what the version's tag names (`gh api
+    repos/<owner>/<repo>/commits/<tag> --jq .sha`): no test can.
+    `tests/test_workflow_actions.py` holds the rest, and lists the steps and
+    permissions of each job that can write or is given a secret: a new one is
+    added there [opensrm-r7pu5].
+
 ## Beads (quick reference)
 
 ```bash

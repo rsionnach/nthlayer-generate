@@ -93,6 +93,20 @@ def test_a_failed_secret_in_an_existing_section_is_not_written_with_the_next(
     assert saved == {"grafana": {"api_key": "kept"}, "slack": {"webhook_url": "new"}}
 
 
+def test_secrets_stored_one_after_another_are_all_kept(tmp_path: Path) -> None:
+    """As `config init` does: one backend stores each secret in turn."""
+    path = tmp_path / "credentials.yaml"
+    backend = FileSecretBackend(path)
+    secrets = {"grafana/api_key": "1", "slack/webhook_url": "2", "grafana/other": "3"}
+    for secret, value in secrets.items():
+        assert backend.set_secret(secret, value)
+    assert {secret: backend.get_secret(secret) for secret in secrets} == secrets
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "grafana": {"api_key": "1", "other": "3"},
+        "slack": {"webhook_url": "2"},
+    }
+
+
 def test_storing_a_secret_in_an_empty_credentials_file(tmp_path: Path) -> None:
     path = tmp_path / "credentials.yaml"
     path.write_text("# none yet\n", encoding="utf-8")

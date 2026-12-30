@@ -77,7 +77,7 @@ nthlayer config set prometheus.profiles.default.url http://prometheus:9090
 nthlayer config set grafana.profiles.default.api_key --secret
 ```
 
-Without `--secret`, the value of a secret key is the secret's path, for a secret already stored with `nthlayer secrets set`. With `--secret`, the value (prompted for if not given) is stored in the secret backend at `<section>/<profile>/<field>` (`pagerduty/api_key` and `slack/webhook_url` for the alerting keys), and the key is set to that path. `--secret` on a key that holds no secret is refused. If `~/.nthlayer/credentials.yaml` exists and cannot be read, no secret is stored and the file is left as it is: fix or remove it first.
+Without `--secret`, the value of a secret key is the secret's path, for a secret already stored with `nthlayer secrets set`. With `--secret`, the value (prompted for if not given) is stored in the secret backend at `<section>/<profile>/<field>` (`pagerduty/api_key` and `slack/webhook_url` for the alerting keys), and the key is set to that path. `--secret` on a key that holds no secret is refused. With the file backend, if `~/.nthlayer/credentials.yaml` exists and cannot be read, no secret is stored and the file is left as it is: fix or remove it first. The same holds for `config init`, `secrets set` and `secrets migrate`.
 
 Settable keys (`<name>` is a profile name; a profile that does not exist yet is created):
 
@@ -100,7 +100,7 @@ Settable keys (`<name>` is a profile name; a profile that does not exist yet is 
 
 Any other key, or a value the key does not take, is reported and the command exits 1 without changing the file. The same happens if the existing configuration file cannot be read: fix or remove it first.
 
-`config set` rewrites the file. Anything in it that NthLayer does not read is kept, whether a whole section or one setting inside `prometheus`, `grafana` or `alerting`; to remove one, edit the file. Comments are not kept.
+`config set` rewrites the file. The `secrets:` section is kept, and so is anything NthLayer does not read, whether a whole section or one setting inside `prometheus`, `grafana` or `alerting`; to remove one, edit the file. Comments are not kept.
 
 Two things earlier versions accepted are now errors. An `enabled` value other than `true`, `1`, `yes`, `false`, `0` or `no` used to be read as false. A profile key with no field, such as `prometheus.profiles.staging`, used to create an empty profile; name a field to create one, for example `prometheus.profiles.staging.url`.
 

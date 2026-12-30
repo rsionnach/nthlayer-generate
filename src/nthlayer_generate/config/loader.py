@@ -360,8 +360,8 @@ class ConfigLoader:
 
         The integration config is not the only thing in the file:
         ``load_secrets_config`` reads its ``secrets:`` section, and a user may
-        keep others. Rewriting the file from ``to_dict()`` alone dropped them
-        (opensrm-bkgi). A file that is missing or unreadable has nothing to
+        keep others, or keys of their own inside ours. Rewriting the file from
+        ``to_dict()`` alone dropped them (opensrm-bkgi, opensrm-att4). A file that is missing or unreadable has nothing to
         keep; ``config set`` refuses an unreadable file before it gets here.
         """
         if not target_path.exists():

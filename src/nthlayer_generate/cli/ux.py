@@ -215,6 +215,8 @@ def info(message: str) -> None:
 def header(title: str) -> None:
     """Print a section header."""
     if has_gum():
+        # gum writes its border itself: printing it here fails where stdout's
+        # encoding has no box characters. Flushed, to stay ahead of the next gum.
         _run_gum(["style", "--border", "rounded", "--padding", "0 2", "--bold", title])
         print(flush=True)
     else:

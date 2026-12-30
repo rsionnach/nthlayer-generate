@@ -30,6 +30,9 @@ See `docs/golden-principles.md` for mechanical enforcement of key rules.
 
 Every text read and write names its encoding: `open(path, encoding="utf-8")`,
 `path.read_text(encoding="utf-8")`, `path.write_text(text, encoding="utf-8")`.
+So does captured subprocess output: `subprocess.run(..., encoding="utf-8")`, not
+`text=True`, with `errors="replace"` for another tool's output, where one stray
+byte should not hide the rest.
 Without it Python uses the locale's encoding, which is not UTF-8 on every
 system. Binary modes are exempt. Enforced by `tests/test_text_io_encoding.py`
 for every module under `src/nthlayer_generate`.

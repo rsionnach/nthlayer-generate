@@ -378,11 +378,12 @@ OLD_KEY_NAMES: dict[tuple[str, ...], frozenset[str]] = {
 def with_unread_keys(
     written: dict[str, Any], existing: Any, path: tuple[str, ...] = ()
 ) -> dict[str, Any]:
-    """``written`` (a ``to_dict()``) plus the keys of ``existing`` nothing reads.
+    """``written`` (a ``to_dict()``) plus the keys of ``existing`` from_dict ignores.
 
-    A key the configuration reads is taken from ``written`` alone, so one that
-    was cleared, or a profile that was removed, does not come back. The rest are
-    a user's own, at any level, and are kept (opensrm-att4).
+    A key from_dict reads is taken from ``written`` alone, so one that was
+    cleared, or a profile that was removed, does not come back. The rest are
+    kept, at any level: ``secrets:``, which load_secrets_config reads, and a
+    user's own (opensrm-att4).
     """
     if not isinstance(existing, dict):
         return written

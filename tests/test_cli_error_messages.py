@@ -203,11 +203,11 @@ def test_a_key_refused_by_name_says_what_replaces_it(fixture: str, where: str, k
     )
 
 
-def test_a_key_the_schema_sets_to_false_is_named() -> None:
-    """n118: a template may not declare service.name. ``false`` carries no
-    description, so the key and place are all there is to say."""
+def test_a_key_a_template_may_not_declare_says_who_sets_it() -> None:
+    """n118: a template may not declare service.name."""
     assert v2_schema_errors(_invalid("n118")) == [
-        "Schema: spec/service/name: 'name' is not allowed here."
+        "Schema: spec/service/name: 'name' is not allowed here. A template cannot name the "
+        "service: each manifest that extends it sets its own `spec.service.name`."
     ]
 
 
@@ -221,7 +221,7 @@ def test_a_key_refused_inside_an_inline_judgment_slo_is_named() -> None:
     (error,) = v2_schema_errors(manifest)
     assert "matches no allowed form: " in error
     key = "audit_backlog_maximum_age"
-    assert f"target/{key}: {key!r} is not allowed here." in error
+    assert f"target/{key}: {key!r} is not allowed here. Declare it in the manifest's " in error
     assert "under {}" not in error
 
 

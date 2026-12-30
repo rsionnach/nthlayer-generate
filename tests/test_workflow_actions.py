@@ -211,17 +211,19 @@ def test_the_privileged_jobs_are_granted_no_more_than_this():
     }
 
 
-def test_the_privileged_jobs_keep_no_uv_cache():
-    """setup-uv caches by default on GitHub's runners, and other jobs write it."""
-    uv_inputs = [
-        (key, step.get("with"))
+def test_the_privileged_jobs_keep_no_cache():
+    """setup-uv caches by default on GitHub's runners, and other jobs write it.
+    setup-python does when asked; a step that is all cache is a new step above."""
+    asked = [
+        (*key, step["uses"].partition("@")[0], name, value)
         for key, job in _privileged_jobs().items()
         for step in job.get("steps", [])
-        if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        if "uses" in step
+        for name, value in step.get("with", {}).items()
+        if "cache" in name
     ]
-    assert dict(uv_inputs) == {
-        ("lock-refresh.yml", "refresh"): {"enable-cache": False},
-        ("release.yml", "publish"): {"enable-cache": False},
-        ("deployment-gate.yml", "gate"): {"enable-cache": False},
-    }
-    assert len(uv_inputs) == 3
+    assert sorted(asked) == [
+        ("deployment-gate.yml", "gate", "astral-sh/setup-uv", "enable-cache", False),
+        ("lock-refresh.yml", "refresh", "astral-sh/setup-uv", "enable-cache", False),
+        ("release.yml", "publish", "astral-sh/setup-uv", "enable-cache", False),
+    ]

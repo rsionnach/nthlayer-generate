@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.2.8](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.7...v7.2.8) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep credentials when their file is unreadable (opensrm-att4) ([77dc191](https://github.com/rsionnach/nthlayer-generate/commit/77dc1918649bc7f85f9c348adec8586054dc5e58))
+* keep settings NthLayer does not read on save (opensrm-att4) ([58113d8](https://github.com/rsionnach/nthlayer-generate/commit/58113d824c29bd9bd9ce411e4af020376d5ebc6b))
+* report files that are not UTF-8 or cannot be read (opensrm-att4) ([ed2152f](https://github.com/rsionnach/nthlayer-generate/commit/ed2152f3e3be8c8098d6d78326a68e5a85ba1af1))
+
+
+### Documentation
+
+* say which config keys a save keeps (opensrm-att4) ([046569d](https://github.com/rsionnach/nthlayer-generate/commit/046569d57e129d5d52545fa5f1521a86823f7488))
+
 ## [7.2.7](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.6...v7.2.7) (2026-12-29)
 
 

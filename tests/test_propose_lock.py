@@ -717,11 +717,23 @@ def test_types_are_checked_for_the_python_that_runs_them():
     to check for 3.11 there refuses that one's stubs, and the pull request is red."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert "python_version" not in project["tool"]["mypy"]
-    # So each Python supported needs a run of its own.
-    job = _workflow("ci.yml")["jobs"]["test"]
-    assert job["strategy"]["matrix"] == {"python-version": ["3.11", "3.12"]}
-    (mypy,) = [step for step in job["steps"] if "mypy" in step.get("run", "")]
-    # No if or continue-on-error, on the step or its job: either would leave one out.
-    assert mypy == {"name": mypy["name"], "run": "uv run mypy src/"}
-    assert job.keys() == {"runs-on", "strategy", "steps"}
     assert project["project"]["requires-python"] == ">=3.11"
+    # So each Python supported needs a run of its own: one leg each, no leg let off,
+    # and nothing on the way to mypy that picks another Python than the leg's.
+    job = _workflow("ci.yml")["jobs"]["test"]
+    assert job.keys() == {"runs-on", "strategy", "steps"}
+    assert job["strategy"] == {"matrix": {"python-version": ["3.11", "3.12"]}}
+    unnamed = [{key: step[key] for key in step if key != "name"} for step in job["steps"]]
+    before = unnamed[: unnamed.index({"run": "uv run mypy src/"})]
+    assert [step for step in before if "run" in step and step.get("id") != "floor"] == [
+        {"run": "mv opensrm-spec ../opensrm"},
+        {"run": "mv nthlayer-common ../nthlayer-common"},
+        {"run": "uv python install ${{ matrix.python-version }}"},
+        {"run": "uv sync --extra dev"},
+        {"run": "uv run ruff check src/ tests/"},
+    ]
+    # uv's other ways to be told: its action's input, a variable, a file.
+    (uv,) = [step for step in before if "setup-uv" in step.get("uses", "")]
+    assert uv["with"].keys() == {"enable-cache", "cache-dependency-glob"}
+    assert "UV_PYTHON" not in (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    assert not (ROOT / ".python-version").exists()

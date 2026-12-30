@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.2.9](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.8...v7.2.9) (2026-12-30)
+
+
+### Bug Fixes
+
+* report misshapen policies files (opensrm-gf7sq) ([2d23238](https://github.com/rsionnach/nthlayer-generate/commit/2d23238b5adf76f0a7aa2bd765eacc9211d524cd))
+* write credentials.yaml whole or not at all (opensrm-gf7sq) ([a5f4785](https://github.com/rsionnach/nthlayer-generate/commit/a5f47856326750e09c067edcab609d67cb032191))
+
+
+### Documentation
+
+* say what the credentials write keeps · opensrm-gf7sq ([22c5967](https://github.com/rsionnach/nthlayer-generate/commit/22c5967a7c8ebbada61cfda13cf1c28577cd08de))
+* say when a secret path is refused (opensrm-gf7sq) ([8c84b19](https://github.com/rsionnach/nthlayer-generate/commit/8c84b195bf29d8e01768880e0e8915b65219bba4))
+
 ## [7.2.8](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.7...v7.2.8) (2026-12-30)
 
 

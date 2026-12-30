@@ -720,5 +720,8 @@ def test_types_are_checked_for_the_python_that_runs_them():
     # So each Python supported needs a run of its own.
     job = _workflow("ci.yml")["jobs"]["test"]
     assert job["strategy"]["matrix"] == {"python-version": ["3.11", "3.12"]}
-    assert "uv run mypy src/" in [step.get("run") for step in job["steps"]]
+    (mypy,) = [step for step in job["steps"] if "mypy" in step.get("run", "")]
+    # No if or continue-on-error, on the step or its job: either would leave one out.
+    assert mypy == {"name": mypy["name"], "run": "uv run mypy src/"}
+    assert job.keys() == {"runs-on", "strategy", "steps"}
     assert project["project"]["requires-python"] == ">=3.11"

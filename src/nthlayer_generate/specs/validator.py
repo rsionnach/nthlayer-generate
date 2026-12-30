@@ -204,8 +204,12 @@ _REF_KINDS = {"^group:": "group", "^(component|resource):": "component or resour
 
 def _reason(error: Any) -> str:
     """jsonschema's message, or a plainer one where its own does not say what is
-    wrong: a key the schema refuses by name (``{"not": {}}``, whose description
-    says what to do instead), and a reference of the wrong kind."""
+    wrong: a key the schema refuses by name, and a reference of the wrong kind.
+
+    A refused key is ``{"not": {}}`` with a description of why, or of what to do
+    instead. The spec's validate.sh requires the description, and refuses a
+    property set to ``false``, whose error path leaves the key out.
+    """
     if error.validator == "not" and error.validator_value == {}:
         return f"{error.absolute_path[-1]!r} is not allowed here. {error.schema['description']}"
     if error.validator == "pattern" and error.validator_value in _REF_KINDS:

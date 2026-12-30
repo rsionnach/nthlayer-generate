@@ -414,7 +414,7 @@ class TestCreateDemoAttribution:
 class TestOwnershipCLI:
     """Tests for ownership CLI command."""
 
-    def test_demo_mode(self, capsys, tmp_path):
+    def test_demo_mode(self, capfd, tmp_path):
         """Test demo mode output."""
         from nthlayer_generate.cli.ownership import ownership_command
 
@@ -428,7 +428,7 @@ class TestOwnershipCLI:
         )
 
         assert exit_code == 0
-        captured = capsys.readouterr()
+        captured = capfd.readouterr()
 
         # Check output contains expected content
         assert "Ownership: payment-api" in captured.out

@@ -127,7 +127,11 @@ def _evaluate_policies(service_file: str, policies_path: str, ref_root: str | No
         error(f"Policies file not found: {policies_path}")
         return 1
 
-    engine = PolicyEngine.from_yaml(policy_file)
+    try:
+        engine = PolicyEngine.from_yaml(policy_file)
+    except ValueError as e:
+        error(str(e))
+        return 1
     # "" is the default, as in plan and apply, not Path("") = cwd.
     manifest = load_manifest(
         service_file, suppress_deprecation_warning=True, ref_root=ref_root or None

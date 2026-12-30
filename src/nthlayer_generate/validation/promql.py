@@ -130,7 +130,8 @@ class PintLinter:
             result = subprocess.run(
                 [self._pint_path, "version"],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=10,
             )
             # pint version output: "pint version X.Y.Z ..."
@@ -195,7 +196,8 @@ class PintLinter:
             result = subprocess.run(
                 cmd,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=60,
                 cwd=file_path.parent,
             )

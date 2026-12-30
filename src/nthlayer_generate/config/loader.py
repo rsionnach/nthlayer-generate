@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 import structlog
 import yaml
 
-from nthlayer_generate.config.integrations import IntegrationConfig
+from nthlayer_generate.config.integrations import IntegrationConfig, with_unread_keys
 from nthlayer_generate.config.secrets import SecretBackend, SecretConfig
 
 logger = structlog.get_logger()
@@ -227,7 +227,8 @@ def read_config_mapping(path: Path) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8") as f:
             data = yaml.load(f, Loader=_LegacyEnumSafeLoader)
-    except (OSError, UnicodeError, yaml.YAMLError, RecursionError) as e:
+    except (OSError, ValueError, yaml.YAMLError, RecursionError) as e:
+        # ValueError: not UTF-8, or a date such as 2026-13-45
         # RecursionError: PyYAML recurses per nesting level, so a file nested
         # a few thousand deep exhausts the stack instead of raising YAMLError
         raise ConfigLoadError(f"{path} could not be read: {e}") from e
@@ -347,31 +348,29 @@ class ConfigLoader:
         # _LegacyEnumSafeLoader reads). A value only the full dumper can write must
         # fail here, loudly and without truncating the existing file
         # (opensrm-p520).
-        data = config.to_dict()
-        data.update(self._sections_to_keep(target_path, owned=set(data)))
+        data = with_unread_keys(config.to_dict(), self._existing(target_path))
         text = yaml.safe_dump(data, default_flow_style=False, sort_keys=False)
         _replace_file(target_path, text)
 
         logger.info("saved_config", path=str(target_path))
 
     @staticmethod
-    def _sections_to_keep(target_path: Path, owned: set[str]) -> dict[str, Any]:
-        """Top-level sections of the existing file that this save does not write.
+    def _existing(target_path: Path) -> dict[str, Any]:
+        """What the file holds now, for the keys a save has to keep.
 
         The integration config is not the only thing in the file:
         ``load_secrets_config`` reads its ``secrets:`` section, and a user may
-        keep others. Rewriting the file from ``to_dict()`` alone dropped them
-        (opensrm-bkgi). A file that is missing or unreadable has nothing to
+        keep others, or keys of their own inside ours. Rewriting the file from
+        ``to_dict()`` alone dropped them (opensrm-bkgi, opensrm-att4). A file that is missing or unreadable has nothing to
         keep; ``config set`` refuses an unreadable file before it gets here.
         """
         if not target_path.exists():
             return {}
         try:
-            existing = read_config_mapping(target_path)
+            return read_config_mapping(target_path)
         except ConfigLoadError as e:
             logger.warning("config_sections_not_kept", path=str(target_path), error=str(e))
             return {}
-        return {key: value for key, value in existing.items() if key not in owned}
 
 
 def save_failure_reason(e: OSError | RecursionError) -> str:

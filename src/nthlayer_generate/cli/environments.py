@@ -112,7 +112,7 @@ def list_environments_command(service_file: str | None = None, directory: str | 
             else:
                 environments[env_name]["shared_file"] = env_file.name
 
-        except (FileNotFoundError, yaml.YAMLError, KeyError, ValueError) as e:
+        except (OSError, yaml.YAMLError, KeyError, ValueError) as e:
             warning(f"Could not parse {env_file.name}: {e}")
 
     if not environments:
@@ -361,8 +361,8 @@ def validate_env_command(
         error(f"Invalid YAML: {e}")
         console.print()
         return 1
-    except (FileNotFoundError, OSError, PermissionError) as e:
-        error(f"Error reading file: {e}")
+    except (OSError, ValueError) as e:  # not UTF-8, or a date such as 2026-13-45
+        error(f"Error reading {env_file.name}: {e}")
         console.print()
         return 1
 

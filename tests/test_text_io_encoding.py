@@ -3,7 +3,9 @@
 `open(path)`, `read_text()` and `write_text()` use the locale's encoding when
 none is given. Under a single-byte locale a UTF-8 custom template then loads
 with its non-ASCII names garbled, or not at all, and a write of non-ASCII text
-fails after the file has been created (opensrm-t4rd's zero-byte manifest).
+fails after the file has been created (opensrm-t4rd's zero-byte manifest). What
+another program prints is decoded the same way when it is captured as text, so
+``text=True`` alone is flagged too (opensrm-att4).
 
 The structural test covers every module under `src/nthlayer_generate`. It
 replaces a count of "about 40 bare open() sites": the walk found 48, and all
@@ -36,6 +38,8 @@ _TEXT_IO_NAMES = {
     "NamedTemporaryFile",
     "TemporaryFile",
     "SpooledTemporaryFile",
+    "getoutput",
+    "getstatusoutput",
 }
 
 # `<module>.open(...)` calls that are not file opens, or take no encoding.
@@ -76,6 +80,26 @@ def _names_an_encoding(keyword: ast.keyword) -> bool:
     return not (isinstance(value, ast.Constant) and value.value is None)
 
 
+def _captures_as_text(call: ast.Call, name: str) -> bool:
+    """True for ``text=True`` or ``universal_newlines=True``, whatever is called:
+    the subprocess functions take them, and so does a wrapper that passes them on.
+
+    ``errors=`` alone selects text mode as well. Other calls take a keyword of
+    that name, so it counts only beside one that captures output.
+    """
+    given = {keyword.arg for keyword in call.keywords}
+    if "errors" in given and (
+        name == "check_output" or given & {"capture_output", "stdout", "stderr"}
+    ):
+        return True
+    return any(
+        keyword.arg in ("text", "universal_newlines")
+        and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value is True
+        for keyword in call.keywords
+    )
+
+
 def text_io_without_encoding(source: str) -> tuple[list[int], int]:
     """Lines of text-IO calls with no ``encoding=``, and how many calls were seen.
 
@@ -87,7 +111,16 @@ def text_io_without_encoding(source: str) -> tuple[list[int], int]:
     """
     offenders: list[int] = []
     seen = 0
-    for node in ast.walk(ast.parse(source)):
+    tree = ast.parse(source)
+    # `from io import open as o`: what each imported name is really called
+    imported = {
+        alias.asname: alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.asname
+    }
+    for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
@@ -97,8 +130,13 @@ def text_io_without_encoding(source: str) -> tuple[list[int], int]:
             if (owner, name) in _NOT_A_TEXT_OPEN:
                 continue
         elif isinstance(func, ast.Name):
-            name = func.id
+            name = imported.get(func.id, func.id)
         else:
+            continue
+        if _captures_as_text(node, name):
+            seen += 1
+            if not any(_names_an_encoding(keyword) for keyword in node.keywords):
+                offenders.append(node.lineno)
             continue
         if name not in _TEXT_IO_NAMES:
             continue
@@ -128,6 +166,16 @@ FLAGGED = [
     pytest.param("open(p, encoding=None)\n", id="encoding-none-is-the-locale"),
     pytest.param("io.open('db.yaml')\n", id="io-open-with-a-literal-path"),
     pytest.param("codecs.open('table.yaml', 'w')\n", id="codecs-open-with-a-literal-path"),
+    pytest.param("subprocess.run(c, text=True)\n", id="subprocess-text"),
+    pytest.param("Popen(c, universal_newlines=True)\n", id="popen-universal-newlines"),
+    pytest.param("_run_gum(c, text=True)\n", id="a-wrapper-of-subprocess"),
+    pytest.param("run(c, capture_output=True, errors='replace')\n", id="errors-and-capture"),
+    pytest.param("Popen(c, stdout=PIPE, errors='replace')\n", id="errors-and-stdout"),
+    pytest.param("Popen(c, stderr=PIPE, errors='replace')\n", id="errors-and-stderr"),
+    pytest.param("check_output(c, errors='replace')\n", id="errors-of-check-output"),
+    pytest.param("subprocess.getoutput(c)\n", id="getoutput"),
+    pytest.param("from io import open as o; o(p)\n", id="an-aliased-open"),
+    pytest.param("from subprocess import run as r; r(c, text=True)\n", id="an-aliased-run"),
 ]
 assert FLAGGED
 
@@ -141,6 +189,13 @@ ACCEPTED = [
     pytest.param("tempfile.NamedTemporaryFile()\n", 0, id="binary-temporary-file"),
     pytest.param("tempfile.TemporaryFile()\n", 0, id="binary-unnamed-temporary-file"),
     pytest.param("webbrowser.open(url)\n", 0, id="not-a-file"),
+    pytest.param("subprocess.run(c, encoding='utf-8')\n", 0, id="subprocess-with-encoding"),
+    pytest.param("subprocess.run(c, text=True, encoding='utf-8')\n", 1, id="text-and-encoding"),
+    pytest.param("subprocess.run(c)\n", 0, id="subprocess-bytes"),
+    pytest.param("Report(errors=found)\n", 0, id="errors-that-are-findings"),
+    pytest.param("subprocess.run(c, text=False)\n", 0, id="subprocess-text-false"),
+    pytest.param("Prompt(text='Name')\n", 0, id="text-that-is-a-label"),
+    pytest.param("from io import open as o; o(p, 'rb')\n", 0, id="an-aliased-binary-open"),
 ]
 assert ACCEPTED
 

@@ -585,6 +585,16 @@ class MetadataValidator:
                 )
             )
             return result
+        except (OSError, ValueError) as e:  # not UTF-8, or a date such as 2026-13-45
+            result.issues.append(
+                ValidationIssue(
+                    severity=Severity.ERROR,
+                    rule_name="",
+                    validator="file",
+                    message=f"Cannot read {file_path}: {e}",
+                )
+            )
+            return result
 
         # Parse rules from Prometheus/Loki format
         rules = self._extract_rules(content)

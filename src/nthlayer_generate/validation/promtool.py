@@ -83,7 +83,8 @@ def promtool_version(binary: Path) -> str | None:
         proc = subprocess.run(
             [str(binary), "--version"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=_TIMEOUT_SECONDS,
             check=False,
         )
@@ -167,7 +168,8 @@ def run_rule_tests(
                 [str(binary), "test", "rules", _TESTS_FILE],
                 cwd=workdir,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=_TIMEOUT_SECONDS,
                 check=False,
             )

@@ -146,7 +146,7 @@ class TestDemoSLOResults:
 class TestValidateSLOCommand:
     """Tests for validate-slo CLI command."""
 
-    def test_demo_mode_table(self, capsys):
+    def test_demo_mode_table(self, capfd):
         """Test demo mode with table output."""
         exit_code = validate_slo_command(
             service_file="dummy.yaml",
@@ -155,7 +155,7 @@ class TestValidateSLOCommand:
 
         # Exit code 1 because demo has missing metrics
         assert exit_code == 1
-        captured = capsys.readouterr()
+        captured = capfd.readouterr()
         assert "SLO Metric Validation" in captured.out
         assert "payment-api" in captured.out
 

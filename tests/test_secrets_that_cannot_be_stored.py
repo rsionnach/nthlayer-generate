@@ -300,7 +300,11 @@ def test_the_wizard_stops_when_a_secret_cannot_be_stored(
 ) -> None:
     _answer(monkeypatch, secret)
     assert config_cli.config_init_command() == 1
-    assert f"Could not store the secret {secret}" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"Could not store the secret {secret}" in out
+    assert out.endswith(
+        "\nThe configuration was not saved; a secret entered before this one may have been stored.\n"
+    )
     assert not (workdir / "home" / ".nthlayer" / "config.yaml").exists()
 
 

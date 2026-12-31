@@ -142,7 +142,6 @@ def alerts_test_command(
         sev_style = {
             "warning": "yellow",
             "critical": "red bold",
-            "info": "dim",
         }.get(event.severity.value, "dim")
         table.add_row(
             event.rule_id,

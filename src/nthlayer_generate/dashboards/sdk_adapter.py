@@ -195,6 +195,7 @@ class SDKAdapter:
 
         if query:
             panel.with_target(query)
+            # A guidance panel has no query, so no value to colour.
             panel.thresholds(_thresholds(thresholds or _NEUTRAL))
 
         if unit:

@@ -11,11 +11,13 @@ import string
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from golden._corpus import V2_EXAMPLES
 from rich.errors import MissingStyle
 from rich.markup import RE_TAGS, render
+from rich.progress import Progress, TextColumn
 from rich.table import Table
 
 from nthlayer_generate.cli import (
@@ -309,11 +311,32 @@ def test_a_value_in_brackets_is_printed_as_it_is(
     ux.wizard_intro(name, name)
     out = capsys.readouterr().out
     assert out.startswith(f"{name} in {name} x {name}\n")
-    assert out.count(name) == 8 + NAMES.count(name) - 1
+    assert out.count(name) == 8
+
+
+def test_a_progress_description_is_printed_as_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rich's columns read markup themselves, not through the console."""
+    shown: list[tuple[str, str]] = []
+
+    class Shown(Progress):
+        def add_task(self, *args: Any, **options: Any) -> Any:
+            added = super().add_task(*args, **options)
+            (column,) = [c for c in self.columns if type(c) is TextColumn and c.style != "none"]
+            text = column.render(self.tasks[-1])
+            shown.append((text.plain, str(text.style)))
+            return added
+
+    monkeypatch.setattr(ux, "Progress", Shown)
+    with ux.spinner(TEXT):
+        pass
+    assert list(ux.progress_bar(["a", "b"], TEXT)) == ["a", "b"]
+    assert shown == [(TEXT, "progress.description"), (TEXT, "cyan")]
 
 
 @pytest.mark.parametrize(
-    ("markup", "same"),
+    ("markup", "expected"),
     [
         # Rich halves the backslashes before a tag, so a pair is one.
         ("C:\\\\[team]", "C:\\\\\\\\\\[team]"),
@@ -328,9 +351,9 @@ def test_a_value_in_brackets_is_printed_as_it_is(
         ("m[0] and m[A-Z]", "m[0] and m[A-Z]"),  # Rich reads neither as a tag
     ],
 )
-def test_only_the_clis_own_tags_stay_tags(markup: str, same: str) -> None:
-    assert ux.own_tags(markup) == same
-    render(same)  # raises MarkupError on a tag that closes nothing
+def test_only_the_clis_escape_foreign_tags_stay_tags(markup: str, expected: str) -> None:
+    assert ux.escape_foreign_tags(markup) == expected
+    render(expected)  # raises MarkupError on a tag that closes nothing
 
 
 def test_a_rule_of_a_severity_without_a_colour_is_listed(
@@ -404,7 +427,7 @@ def test_every_tag_the_cli_writes_is_one_it_reads() -> None:
     """A style word new to the CLI must join ux's list, or its tags are printed."""
     tags = _tags_in_the_source() - {"progress.description"}  # Rich's own column reads it
     assert {"bold", "muted", "/muted", "#88C0D0"} <= tags
-    assert "/" not in tags  # own_tags reads it as text
+    assert "/" not in tags  # escape_foreign_tags reads it as text
     for tag in tags:
         name = tag.removeprefix("/")
-        assert ux.own_tags(f"[{name}]a[/{name}]") == f"[{name}]a[/{name}]"
+        assert ux.escape_foreign_tags(f"[{name}]a[/{name}]") == f"[{name}]a[/{name}]"

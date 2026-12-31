@@ -96,11 +96,18 @@ class QuerySpec:
 
 @dataclass
 class ThresholdSpec:
-    """Threshold configuration for panels."""
+    """The colour of a panel from ``value`` up, to the next step."""
 
     value: float
     color: str = "red"
-    mode: str = "gt"  # gt, lt, eq
+
+
+# What a panel of the percentage of good requests, events or jobs is coloured by.
+AVAILABILITY_THRESHOLDS = [
+    ThresholdSpec(value=0, color="red"),
+    ThresholdSpec(value=95, color="yellow"),
+    ThresholdSpec(value=99, color="green"),
+]
 
 
 @dataclass
@@ -248,11 +255,7 @@ def http_availability_panel(service_var: str = "$service") -> PanelSpec:
 sum(rate({{{{metric}}}}{{service="{service_var}"}}[5m])) * 100""",
         unit="percent",
         description="Percentage of successful (non-5xx) requests",
-        thresholds=[
-            ThresholdSpec(value=99, color="green"),
-            ThresholdSpec(value=95, color="yellow"),
-            ThresholdSpec(value=0, color="red"),
-        ],
+        thresholds=AVAILABILITY_THRESHOLDS,
     )
 
 

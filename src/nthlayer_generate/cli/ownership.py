@@ -188,7 +188,7 @@ def _confidence_bar(confidence: float) -> str:
     """Create a visual confidence bar."""
     filled = int(confidence * 10)
     empty = 10 - filled
-    return "[green]" + "█" * filled + "[/][dim]" + "░" * empty + "[/]"
+    return "[green]" + "█" * filled + "[/green][dim]" + "░" * empty + "[/dim]"
 
 
 def _signal_details(signal: OwnershipSignal) -> str:

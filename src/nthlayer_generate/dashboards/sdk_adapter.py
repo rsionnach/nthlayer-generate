@@ -5,15 +5,44 @@ This module converts NthLayer service specifications into Grafana Foundation SDK
 builders, providing type-safe dashboard generation with official Grafana support.
 """
 
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
-from grafana_foundation_sdk.builders import dashboard, gauge, prometheus, stat, timeseries
+from grafana_foundation_sdk.builders import (
+    common,
+    dashboard,
+    gauge,
+    prometheus,
+    stat,
+    timeseries,
+)
 from grafana_foundation_sdk.builders.dashboard import Row
 from grafana_foundation_sdk.cog.encoder import JSONEncoder
+from grafana_foundation_sdk.models import common as common_models
+from grafana_foundation_sdk.models import dashboard as dashboard_models
 
 from nthlayer_generate.core.dashboard_uid import dashboard_uid
 from nthlayer_generate.dashboards.models import Panel, TemplateVariable
 from nthlayer_generate.specs.models import ServiceContext
+
+# A single step, for a value that is neither good nor bad. A panel with no
+# thresholds gets Grafana's default, green and then red from 80 (opensrm-ehc9y).
+_NEUTRAL: List[Dict[str, Any]] = [{"value": 0, "color": "text"}]
+
+
+def _thresholds(steps: List[Dict[str, Any]]) -> dashboard.ThresholdsConfig:
+    """``steps`` in ascending order. Grafana gives the lowest one no value: it
+    is the colour of everything below the second."""
+    ordered = sorted(steps, key=lambda step: step["value"])
+    return (
+        dashboard.ThresholdsConfig()
+        .mode(dashboard_models.ThresholdsMode.ABSOLUTE)
+        .steps(
+            [
+                dashboard_models.Threshold(value=step["value"] if i else None, color=step["color"])
+                for i, step in enumerate(ordered)
+            ]
+        )
+    )
 
 
 class SDKAdapter:
@@ -90,6 +119,8 @@ class SDKAdapter:
         queries: Optional[List[prometheus.Dataquery]] = None,
         unit: Optional[str] = None,
         legend_format: Optional[str] = None,
+        decimals: Optional[int] = None,
+        thresholds: Optional[List[Dict[str, Any]]] = None,
     ) -> timeseries.Panel:
         """
         Create timeseries panel with Prometheus queries.
@@ -100,6 +131,8 @@ class SDKAdapter:
             queries: List of Prometheus queries
             unit: Grafana unit id (short, percent, bytes, etc.); None sets no unit
             legend_format: Format for legend labels
+            decimals: Decimals shown; None lets Grafana choose
+            thresholds: {"value", "color"} steps, each but the lowest a dashed line
 
         Returns:
             Timeseries panel builder
@@ -119,6 +152,15 @@ class SDKAdapter:
 
         if unit:
             panel.unit(unit)
+        if decimals is not None:
+            panel.decimals(decimals)
+        if thresholds:
+            panel.thresholds(_thresholds(thresholds))
+            panel.thresholds_style(  # Grafana draws none of them by default
+                common.GraphThresholdsStyleConfig().mode(
+                    common_models.GraphTresholdsStyleMode.DASHED
+                )
+            )
 
         return panel
 
@@ -128,6 +170,8 @@ class SDKAdapter:
         description: str = "",
         query: Optional[prometheus.Dataquery] = None,
         unit: Optional[str] = None,
+        decimals: Optional[int] = None,
+        thresholds: Optional[List[Dict[str, Any]]] = None,
     ) -> stat.Panel:
         """
         Create stat panel for single value display.
@@ -137,6 +181,8 @@ class SDKAdapter:
             description: Panel description
             query: Prometheus query
             unit: Grafana unit id; None sets no unit
+            decimals: Decimals shown; None lets Grafana choose
+            thresholds: {"value", "color"} steps; without them the value has no colour
 
         Returns:
             Stat panel builder
@@ -149,9 +195,13 @@ class SDKAdapter:
 
         if query:
             panel.with_target(query)
+            # A guidance panel has no query, so no value to colour.
+            panel.thresholds(_thresholds(thresholds or _NEUTRAL))
 
         if unit:
             panel.unit(unit)
+        if decimals is not None:
+            panel.decimals(decimals)
 
         return panel
 
@@ -163,6 +213,8 @@ class SDKAdapter:
         unit: Optional[str] = None,
         minimum: Optional[float] = None,
         maximum: Optional[float] = None,
+        decimals: Optional[int] = None,
+        thresholds: Optional[List[Dict[str, Any]]] = None,
     ) -> gauge.Panel:
         """
         Create gauge panel for percentage/ratio display.
@@ -174,6 +226,9 @@ class SDKAdapter:
             unit: Grafana unit id; None sets no unit
             minimum: Value at the start of the gauge
             maximum: Value at its end; without one Grafana uses the largest value
+            decimals: Decimals shown; None lets Grafana choose
+            thresholds: {"value", "color"} steps; without them Grafana's default,
+                red from 80, which suits a gauge that fills up
 
         Returns:
             Gauge panel builder
@@ -193,6 +248,10 @@ class SDKAdapter:
             panel.min(minimum)
         if maximum is not None:
             panel.max(maximum)
+        if decimals is not None:
+            panel.decimals(decimals)
+        if thresholds:
+            panel.thresholds(_thresholds(thresholds))
 
         return panel
 

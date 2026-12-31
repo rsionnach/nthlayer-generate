@@ -174,6 +174,7 @@ class IntentBasedTemplate(TechnologyTemplate):
             targets=targets,
             description=spec.description,
             unit=unit,
+            thresholds=[{"value": t.value, "color": t.color} for t in spec.thresholds],
             grid_pos={"h": spec.height, "w": spec.width, "x": 0, "y": 0},
         )
 

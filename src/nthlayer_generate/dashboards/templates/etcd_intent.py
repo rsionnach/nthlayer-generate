@@ -2,7 +2,7 @@
 
 from typing import List
 
-from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType
+from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, ThresholdSpec
 from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTemplate
 
 
@@ -49,6 +49,10 @@ class EtcdIntentTemplate(IntentBasedTemplate):
             query_template=f'{{{{metric}}}}{{service="{service}"}}',
             unit="short",
             description="Whether the cluster has a leader",
+            thresholds=[
+                ThresholdSpec(value=0, color="red"),
+                ThresholdSpec(value=1, color="green"),
+            ],
         )
 
     def _db_size_spec(self, service: str) -> PanelSpec:

@@ -50,7 +50,7 @@ def print_simulation_table(result: SimulationResult) -> None:
 
     # Headline numbers
     console.print(f"  [cyan]Target SLA:[/cyan]     {_percent(result.target_sla)}% availability")
-    console.print(f"  [cyan]P(meeting SLA):[/cyan] [{p_color} bold]{p_pct:.1f}%[/]")
+    console.print(f"  [cyan]P(meeting SLA):[/cyan] [{p_color} bold]{p_pct:.1f}%[/{p_color} bold]")
     console.print()
 
     # Weakest link

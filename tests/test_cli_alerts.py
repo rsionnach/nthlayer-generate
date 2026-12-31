@@ -215,6 +215,18 @@ class TestAlertsTest:
         # Should trigger warning (0.75) but not critical (0.90)
         assert code == 1
 
+    def test_an_alert_of_severity_info_is_listed(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """With no colour of its own, it was once printed between tag brackets."""
+        file = Path(_write_opensrm_manifest(tmp_path))
+        data = yaml.safe_load(file.read_text())
+        data["spec"]["alerting"]["rules"][0]["severity"] = "info"
+        file.write_text(yaml.dump(data))
+        alerts_test_command(str(file), simulate_burn=80)
+        (row,) = [line for line in capsys.readouterr().out.splitlines() if "INFO" in line]
+        assert row.split("│")[3].strip() == "INFO"
+
     @respx.mock
     def test_simulate_with_notifications(self, tmp_path: Path) -> None:
         """Verify 'Notifications sent' output when webhook is configured."""

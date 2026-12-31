@@ -7,7 +7,12 @@ using the intent system for metric resolution.
 
 from typing import List
 
-from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, QuerySpec
+from nthlayer_generate.dashboards.panel_spec import (
+    AVAILABILITY_THRESHOLDS,
+    PanelSpec,
+    PanelType,
+    QuerySpec,
+)
 from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTemplate
 
 
@@ -111,4 +116,5 @@ class StreamIntentTemplate(IntentBasedTemplate):
             ],
             unit="percent",
             description="Percentage of successful event processing",
+            thresholds=AVAILABILITY_THRESHOLDS,
         )

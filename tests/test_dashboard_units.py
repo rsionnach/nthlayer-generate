@@ -106,7 +106,8 @@ def test_a_template_with_fixed_metrics_keeps_its_units(tmp_path: Path) -> None:
     readiness = panels["Pod Readiness"]
     assert readiness["type"] == "gauge"
     assert readiness["targets"][0]["expr"].endswith("* 100")
-    assert _defaults(readiness) == {"unit": "percent", "min": 0, "max": 100}
+    scale = {key: _defaults(readiness)[key] for key in ("unit", "min", "max")}
+    assert scale == {"unit": "percent", "min": 0, "max": 100}
     assert _defaults(panels["Memory Usage"])["unit"] == "bytes"
 
 

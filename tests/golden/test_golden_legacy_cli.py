@@ -148,16 +148,9 @@ class Env:
     def text(self) -> list[str]:
         """Stdout since the last read, as lines, for pinning whole.
 
-        Trailing space is dropped, and runs of box-drawing rule or of padding
-        (which only scale with the fixed console width) are collapsed, so the
-        golden holds the words and their order, not 10,000 columns.
+        See _console_lines for what is collapsed.
         """
-        out = self.capsys.readouterr().out
-        lines = []
-        for line in out.splitlines():
-            line = re.sub(r"─{3,}", "──", line.rstrip())
-            lines.append(re.sub(r" {3,}", "  ", line))
-        return lines
+        return _console_lines(self.capsys.readouterr().out)
 
     def files(
         self, root: Path | None = None, rules_unordered: Callable[[str], bool] = lambda rel: False
@@ -186,6 +179,20 @@ class Env:
             else:
                 out[rel] = text
         return out
+
+
+def _console_lines(out: str) -> list[str]:
+    """Console text as lines, without what only scales with the console width.
+
+    Trailing space is dropped, and runs of box-drawing rule or of padding are
+    collapsed, so the golden holds the words and their order, not 10,000
+    columns. Not for a YAML or JSON body, whose indentation it would rewrite.
+    """
+    lines = []
+    for line in out.splitlines():
+        line = re.sub(r"─{3,}", "──", line.rstrip())
+        lines.append(re.sub(r" {3,}", "  ", line))
+    return lines
 
 
 # --- stubs --------------------------------------------------------------------
@@ -801,8 +808,7 @@ def recommend_yaml(env: Env) -> Any:
     env.discard_output()
     code = recommend_metrics_command(str(APPLY_FILTER_SERVICE), output_format="yaml")
     out = env.capsys.readouterr().out
-    # Raw stdout, not env.text(): its padding collapse would rewrite the YAML
-    # indentation. The console header precedes the document on the same stream.
+    # Not env.text(): its padding collapse would rewrite the YAML's indentation.
     return {"exit": code, "text": _lines(out)}
 
 
@@ -884,7 +890,7 @@ def generate_dashboard_dry_run(env: Env) -> Any:
         "exit": code,
         "files": env.files(env.tmp),
         "dashboard": json.loads(printed[start:end]),
-        "text": _lines(printed[:start]) + _lines(printed[end:]),
+        "text": _console_lines(printed[:start]) + _console_lines(printed[end:]),
     }
 
 

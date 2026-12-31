@@ -27,9 +27,12 @@ from questionary import Style as QStyle
 
 # Rich imports (always available)
 from rich.console import Console
+from rich.markup import RE_TAGS
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.style import Style
 from rich.table import Table
+from rich.text import Text
 from rich.theme import Theme
 
 # Nord color palette (https://www.nordtheme.com/)
@@ -38,18 +41,17 @@ from rich.theme import Theme
 # Frost: #8FBCBB, #88C0D0, #81A1C1, #5E81AC
 # Aurora: #BF616A (red), #D08770 (orange), #EBCB8B (yellow), #A3BE8C (green), #B48EAD (purple)
 
-NTHLAYER_THEME = Theme(
-    {
-        "info": "#88C0D0",  # Nord frost - light blue
-        "success": "#A3BE8C",  # Nord aurora - green
-        "warning": "#EBCB8B",  # Nord aurora - yellow
-        "error": "#BF616A bold",  # Nord aurora - red
-        "highlight": "#B48EAD",  # Nord aurora - purple
-        "muted": "#D8DEE9",  # Nord snow storm - light grey (readable on dark bg)
-        "frost": "#81A1C1",  # Nord frost - blue
-        "orange": "#D08770",  # Nord aurora - orange
-    }
-)
+_THEME_STYLES = {
+    "info": "#88C0D0",  # Nord frost - light blue
+    "success": "#A3BE8C",  # Nord aurora - green
+    "warning": "#EBCB8B",  # Nord aurora - yellow
+    "error": "#BF616A bold",  # Nord aurora - red
+    "highlight": "#B48EAD",  # Nord aurora - purple
+    "muted": "#D8DEE9",  # Nord snow storm - light grey (readable on dark bg)
+    "frost": "#81A1C1",  # Nord frost - blue
+    "orange": "#D08770",  # Nord aurora - orange
+}
+NTHLAYER_THEME = Theme(_THEME_STYLES)
 
 
 def _is_interactive() -> bool:
@@ -74,10 +76,59 @@ def _should_use_color() -> bool:
     return _is_interactive()
 
 
+# What a tag in the CLI's own text may be: these words ("none" is literal()'s),
+# NTHLAYER_THEME's names and hex colours. Rich names more styles ("code",
+# "tree"), and a directory may be called one.
+_STYLE_WORDS = {"none", "bold", "dim", "red", "green", "yellow", "blue", "cyan", *_THEME_STYLES}
+_HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _is_style(tag: str) -> bool:
+    return all(word in _STYLE_WORDS or _HEX_COLOR.fullmatch(word) for word in tag.split())
+
+
+def escape_foreign_tags(markup: str) -> str:
+    """``markup`` with each bracket that is not one of the CLI's tags escaped.
+
+    Rich drops any [word] as a style it does not know, and raises MarkupError on
+    a [/word] that closes nothing, so a path or a name in brackets was lost or
+    ended the command (opensrm-bcct). [/] is text too: the CLI names the tag it
+    closes. A value that holds one of the CLI's own style names, such as a
+    directory called [red], is still read as a tag: give that one to literal().
+    """
+    opened: list[str] = []
+
+    def keep_or_escape(match: re.Match[str]) -> str:
+        whole, backslashes, tag = match.groups()
+        if len(backslashes) % 2:  # escaped already
+            return whole
+        if tag.startswith("/"):
+            closes = tag[1:].strip()  # [/ ] is [/] to Rich
+            name = Style.normalize(closes)
+            if closes and name in opened:
+                opened.remove(name)
+                return whole
+        elif _is_style(tag):
+            opened.append(Style.normalize(tag))
+            return whole
+        return f"{backslashes * 2}\\[{tag}]"
+
+    return RE_TAGS.sub(keep_or_escape, markup)
+
+
+class _Console(Console):
+    """A console that reads only the CLI's own tags as markup."""
+
+    def render_str(self, text: str, *, markup: bool | None = None, **options: Any) -> Text:
+        if markup is not False:
+            text = escape_foreign_tags(text)
+        return super().render_str(text, markup=markup, **options)
+
+
 # Create console with environment-aware settings
 # Rich automatically handles most of this, but we're explicit for clarity
 # emoji=False: a :name: in a path or a message is text, not an emoji.
-console = Console(
+console = _Console(
     emoji=False,
     theme=NTHLAYER_THEME,
     force_terminal=os.environ.get("FORCE_COLOR") is not None,
@@ -115,8 +166,9 @@ _BRACKET = re.compile(r"(\\*)\[(?=([a-z#/@][^\[]*?\])?)")
 def literal(value: object) -> str:
     """``value`` as markup that prints it as it is, whatever brackets it holds.
 
-    For a value put in a ``console.print`` string. success, error, warning,
-    info and header do this to their own text, so pass them plain text;
+    For a value that may hold one of the CLI's own style names ("[red]") or a
+    backslash: the console prints every other bracket by itself. success, error,
+    warning, info and header do this to their own text, so pass them plain text;
     print_table and print_key_value's items do not.
 
     rich.markup.escape() is not enough: it loses the backslash of a regex's
@@ -146,6 +198,11 @@ def _run_gum(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
 # === Spinners and Progress ===
 
 
+def _description(style: str) -> TextColumn:
+    """A task's description as it is: a column reads markup and emoji itself."""
+    return TextColumn("{task.description}", style=style, markup=False)
+
+
 @contextmanager
 def spinner(message: str) -> Iterator[None]:
     """Show a spinner while work is in progress.
@@ -160,7 +217,7 @@ def spinner(message: str) -> Iterator[None]:
     # Use rich spinner (works everywhere)
     with Progress(
         SpinnerColumn(),
-        TextColumn("[progress.description]{task.description}"),
+        _description("progress.description"),
         console=console,
         transient=True,
     ) as progress:
@@ -170,8 +227,9 @@ def spinner(message: str) -> Iterator[None]:
 
 def progress_bar(items: list[Any], description: str = "Processing") -> Iterator[Any]:
     """Iterate over items with a progress bar."""
-    with Progress(console=console) as progress:
-        task = progress.add_task(f"[cyan]{description}", total=len(items))
+    columns = [_description("cyan"), *Progress.get_default_columns()[1:]]
+    with Progress(*columns, console=console) as progress:
+        task = progress.add_task(description, total=len(items))
         for item in items:
             yield item
             progress.advance(task)

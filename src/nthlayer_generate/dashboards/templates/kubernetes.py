@@ -103,7 +103,6 @@ class KubernetesTemplate(TechnologyTemplate):
             ],
             description="Memory usage per pod",
             unit="bytes",
-            decimals=0,
             grid_pos={"h": 8, "w": 12, "x": 0, "y": 0},
         )
 
@@ -114,18 +113,18 @@ class KubernetesTemplate(TechnologyTemplate):
             panel_type="timeseries",
             targets=[
                 Target(
-                    expr=f'sum(rate(kube_pod_container_status_restarts_total{{service="{service}"}}[15m])) by (pod)',
+                    expr=f'sum(increase(kube_pod_container_status_restarts_total{{service="{service}"}}[15m])) by (pod)',
                     legend_format="{{pod}} restarts",
                     ref_id="A",
                 ),
             ],
-            description="Container restarts per pod - should be zero",
+            description="Container restarts per pod in the last 15 minutes - should be zero",
             unit="short",
-            decimals=2,
+            decimals=0,
             thresholds=[
                 {"value": 0, "color": "green"},
-                {"value": 0.01, "color": "yellow"},
-                {"value": 0.1, "color": "red"},
+                {"value": 1, "color": "yellow"},
+                {"value": 3, "color": "red"},
             ],
             grid_pos={"h": 8, "w": 12, "x": 0, "y": 0},
         )
@@ -177,7 +176,6 @@ class KubernetesTemplate(TechnologyTemplate):
             ],
             description="Network receive and transmit bytes per second",
             unit="Bps",
-            decimals=0,
             grid_pos={"h": 8, "w": 12, "x": 0, "y": 0},
         )
 
@@ -200,7 +198,6 @@ class KubernetesTemplate(TechnologyTemplate):
             ],
             description="Disk read and write throughput",
             unit="Bps",
-            decimals=0,
             grid_pos={"h": 8, "w": 12, "x": 0, "y": 0},
         )
 
@@ -228,18 +225,37 @@ class KubernetesTemplate(TechnologyTemplate):
         )
 
     def _oom_kills_panel(self, service: str) -> Panel:
-        """Out of memory kills."""
+        """Out of memory kills: restarts of the containers last ended by one.
+
+        kube-state-metrics has no counter of them; its reason series is a gauge,
+        and is absent until a container has ended. The second half makes that 0,
+        and leaves the panel empty when kube-state-metrics is not scraped. Each
+        side has one series per container: a restart of kube-state-metrics, or a
+        pod made again under its name, gives a container two.
+
+        A kill with no restart after it (a Job's, say) is not counted, nor is one
+        in a pod that has since been replaced: the reason goes with the pod.
+        """
+        container = "by (namespace, pod, container)"
+        restarts = f'increase(kube_pod_container_status_restarts_total{{service="{service}"}}[1h])'
         return Panel(
             title="OOM Kills",
             panel_type="stat",
             targets=[
                 Target(
-                    expr=f'sum(rate(kube_pod_container_status_terminated_reason{{service="{service}",reason="OOMKilled"}}[1h]))',
-                    legend_format="OOM kills/hour",
+                    expr=(
+                        f"sum(sum {container} ({restarts}) * max {container} "
+                        f'(kube_pod_container_status_last_terminated_reason{{service="{service}",reason="OOMKilled"}})) '
+                        f"or sum({restarts}) * 0"
+                    ),
+                    legend_format="OOM kills",
                     ref_id="A",
                 ),
             ],
-            description="Out of memory kills in last hour - should be zero",
+            description=(
+                "Restarts after an out of memory kill in the last hour, "
+                "in pods that still exist - should be zero"
+            ),
             unit="short",
             decimals=0,
             thresholds=[

@@ -188,6 +188,23 @@
             "description": "Elasticsearch cluster health (0=green, 1=yellow, 2=red)",
             "fieldConfig": {
               "defaults": {
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                },
                 "unit": "short"
               },
               "overrides": []
@@ -202,7 +219,7 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "elasticsearch_cluster_health_status{service=\"elasticsearch\"}",
+                "expr": "max(elasticsearch_cluster_health_status{service=\"elasticsearch\",color=\"yellow\"}) + 2 * max(elasticsearch_cluster_health_status{service=\"elasticsearch\",color=\"red\"})",
                 "legendFormat": "{{elasticsearch}}",
                 "refId": "A"
               }
@@ -361,6 +378,15 @@
             "description": "Total number of documents across all indices",
             "fieldConfig": {
               "defaults": {
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                },
                 "unit": "short"
               },
               "overrides": []
@@ -477,6 +503,19 @@
               "defaults": {
                 "max": 100,
                 "min": 0,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "yellow",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 90
+                    }
+                  ]
+                },
                 "unit": "percent"
               },
               "overrides": []
@@ -650,6 +689,15 @@
             "description": "Total number of keys in database",
             "fieldConfig": {
               "defaults": {
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                },
                 "unit": "short"
               },
               "overrides": []

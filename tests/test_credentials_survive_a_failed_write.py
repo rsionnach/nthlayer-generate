@@ -66,11 +66,19 @@ def test_the_file_is_private_from_the_moment_it_appears(
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
-@pytest.mark.parametrize("mode", [0o755, 0o640, 0o604, 0o610])
+@pytest.mark.parametrize(
+    ("mode", "platform"),
+    [(0o755, "linux"), (0o640, "linux"), (0o604, "linux"), (0o610, "linux"), (0o755, "darwin")],
+)
 def test_a_secret_is_stored_where_the_filesystem_keeps_no_modes(
-    path: Path, filesystem_gives_mode: Callable[[int], None], mode: int
+    path: Path,
+    filesystem_gives_mode: Callable[[int], None],
+    monkeypatch: pytest.MonkeyPatch,
+    mode: int,
+    platform: str,
 ) -> None:
     filesystem_gives_mode(mode)
+    monkeypatch.setattr("nthlayer_generate.config.secrets.sys", SimpleNamespace(platform=platform))
     with pytest.raises(SecretModeError) as raised:
         FileSecretBackend(path).set_secret("slack/webhook_url", "new")
     assert str(raised.value) == f"[Errno 1] its filesystem made it 0{mode:o}: '{path}'"

@@ -26,7 +26,7 @@ def umask(request: pytest.FixtureRequest) -> Iterator[int]:
 
 
 def test_a_new_file_takes_the_umask_and_leaves_it_alone(tmp_path: Path, umask: int) -> None:
-    replace_file(tmp_path / "f.yaml", "a: 1\n")
+    assert replace_file(tmp_path / "f.yaml", "a: 1\n") == 0o666 & ~umask
     assert stat.S_IMODE((tmp_path / "f.yaml").stat().st_mode) == 0o666 & ~umask
     after = os.umask(umask)
     assert after == umask
@@ -246,9 +246,36 @@ def test_a_save_needs_no_fchmod(
     assert (tmp_path / "f.yaml").read_text(encoding="utf-8") == "new\n"
 
 
-@pytest.mark.parametrize("takes_a_mode", [True, False])
+def test_the_mode_returned_is_the_written_files_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not that of a link put in the temporary file's place, nor the mode asked for."""
+    other = tmp_path / "other"
+    other.write_text("", encoding="utf-8")
+    other.chmod(0o604)
+
+    def swap(fd: int) -> None:
+        (beside,) = tmp_path.glob(".f.yaml.*.tmp")
+        beside.unlink()
+        beside.symlink_to(other)
+
+    monkeypatch.setattr("os.fsync", swap)
+    assert replace_file(tmp_path / "f.yaml", "new\n", private=True) == 0o600
+
+
+def test_a_kept_mode_is_the_one_returned(tmp_path: Path) -> None:
+    path = tmp_path / "f.yaml"
+    path.write_text("old\n", encoding="utf-8")
+    path.chmod(0o640)
+    assert replace_file(path, "new\n") == 0o640
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+
+
+# None: the filesystem takes the mode. ZFS does, though aclinherit=passthrough
+# gives a new file the mode of the ACL entries it inherits (zfsprops(7)).
+@pytest.mark.parametrize("refusal", [None, errno.EPERM, errno.EOPNOTSUPP])
 def test_a_private_file_the_filesystem_gives_a_wider_mode(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, takes_a_mode: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refusal: int | None
 ) -> None:
     """It is made private before the text is in it, or the mode it kept is returned."""
     mkstemp = tempfile.mkstemp
@@ -262,14 +289,14 @@ def test_a_private_file_the_filesystem_gives_a_wider_mode(
 
     def chmod(fd: int, mode: int) -> None:
         sizes.append(os.fstat(fd).st_size)
-        if not takes_a_mode:
-            raise PermissionError(errno.EPERM, os.strerror(errno.EPERM))
+        if refusal is not None:
+            raise OSError(refusal, os.strerror(refusal))
         fchmod(fd, mode)
 
     monkeypatch.setattr("tempfile.mkstemp", wider)
     monkeypatch.setattr("os.fchmod", chmod)
     path = tmp_path / "f.yaml"
-    mode = 0o600 if takes_a_mode else 0o644
+    mode = 0o600 if refusal is None else 0o644
     assert replace_file(path, "new\n", private=True) == mode
     assert stat.S_IMODE(path.stat().st_mode) == mode
     assert path.read_text(encoding="utf-8") == "new\n"

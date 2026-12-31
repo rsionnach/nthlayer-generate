@@ -59,8 +59,9 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> int:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             if private and hasattr(os, "fchmod"):
-                # Some filesystems give a new file their own mode, and still
-                # take this one. One that refuses is the caller's to report.
+                # A filesystem may give a new file a mode of its own and still
+                # take this one (ZFS with aclinherit=passthrough). One that
+                # refuses is the caller's to report.
                 with contextlib.suppress(OSError):
                     os.fchmod(f.fileno(), 0o600)
             f.write(text)

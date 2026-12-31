@@ -407,38 +407,10 @@ def test_text_printed_without_markup_is_left_alone(capsys: pytest.CaptureFixture
     assert capsys.readouterr().out == "[team] [bold]\n"
 
 
-def _printing_modules() -> list[Path]:
+def _printing_modules() -> dict[str, ast.Module]:
     root = Path(ux.__file__).parents[1]
-    return [*(root / "cli").glob("*.py"), *(root / "simulate").glob("*.py"), root / "demo.py"]
-
-
-def _tags_in_the_source() -> set[str]:
-    """Each tag Rich would style, in a string of a module that prints to the console."""
-    found = set()
-    for path in _printing_modules():
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        docstrings = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if id(node) in docstrings:
-                    continue
-                for _, _, tag in RE_TAGS.findall(node.value):
-                    try:
-                        ux.console.get_style(tag.removeprefix("/") or "none")
-                    except MissingStyle:
-                        continue
-                    found.add(tag)
-    return found
-
-
-def test_every_tag_the_cli_writes_is_one_it_reads() -> None:
-    """A style word new to the CLI must join ux's list, or its tags are printed."""
-    tags = _tags_in_the_source() - {"progress.description"}  # Rich's own column reads it
-    assert {"bold", "muted", "/muted", "#88C0D0"} <= tags
-    assert "/" not in tags  # escape_foreign_tags reads it as text
-    for tag in tags:
-        name = tag.removeprefix("/")
-        assert ux.escape_foreign_tags(f"[{name}]a[/{name}]") == f"[{name}]a[/{name}]"
+    files = [*(root / "cli").glob("*.py"), *(root / "simulate").glob("*.py"), root / "demo.py"]
+    return {path.name: ast.parse(path.read_text(encoding="utf-8")) for path in files}
 
 
 def _strings(value: ast.expr) -> set[str]:
@@ -485,8 +457,7 @@ def _tags_from_a_variable() -> dict[tuple[str, str, str], set[str]]:
     """Each f"[{name}..." in those modules, by module, function and name, with the
     strings the name may be. f"[{issue.check}]", of an attribute, is text."""
     found: dict[tuple[str, str, str], set[str]] = {}
-    for path in _printing_modules():
-        module = ast.parse(path.read_text(encoding="utf-8"))
+    for file, module in _printing_modules().items():
         for function in (node for node in ast.walk(module) if isinstance(node, ast.FunctionDef)):
             for text in (node for node in ast.walk(function) if isinstance(node, ast.JoinedStr)):
                 for before, part in itertools.pairwise(text.values):
@@ -496,14 +467,13 @@ def _tags_from_a_variable() -> dict[tuple[str, str, str], set[str]]:
                         and _opens_a_tag(before)
                     ):
                         name = part.value.id
-                        found[path.name, function.name, name] = _given(name, function, module)
+                        found[file, function.name, name] = _given(name, function, module)
     return found
 
 
-def test_every_tag_from_a_variable_is_one_the_cli_reads() -> None:
+def test_every_style_in_a_variable_is_listed() -> None:
     """A new one belongs in this list, with every style it can be."""
-    found = _tags_from_a_variable()
-    assert found == {
+    assert _tags_from_a_variable() == {
         ("alerts.py", "alerts_test_command", "sev_style"): {"yellow", "red bold", "dim"},
         ("alerts.py", "_print_evaluate_table", "status_style"): {
             "green",
@@ -516,5 +486,76 @@ def test_every_tag_from_a_variable_is_one_the_cli_reads() -> None:
         ("output.py", "print_simulation_table", "p_color"): {"green", "yellow", "red"},
         ("validate.py", "_bullet", "style"): {"warning", "error"},
     }
-    for style in set().union(*found.values()):
-        assert ux.escape_foreign_tags(f"[{style}]a[/{style}]") == f"[{style}]a[/{style}]"
+
+
+def _pieces(text: ast.AST) -> list[ast.expr]:
+    """What an f-string, a sum or a repeated string is made of."""
+    if isinstance(text, ast.JoinedStr):
+        return text.values
+    if isinstance(text, ast.BinOp) and isinstance(text.op, ast.Add):
+        return [text.left, text.right]
+    if isinstance(text, ast.BinOp) and isinstance(text.op, ast.Mult):
+        return [text.left]
+    return []
+
+
+def _leaves(text: ast.expr) -> list[ast.expr]:
+    pieces = _pieces(text)
+    return [leaf for piece in pieces for leaf in _leaves(piece)] if pieces else [text]
+
+
+def _written(leaf: ast.expr, styles: dict[str, set[str]]) -> set[str]:
+    if isinstance(leaf, ast.Constant):
+        return {str(leaf.value)}
+    value = leaf.value if isinstance(leaf, ast.FormattedValue) else leaf
+    return styles.get(value.id, {"word"}) if isinstance(value, ast.Name) else {"word"}
+
+
+def _texts() -> set[str]:
+    """Each string of those modules, whole: a variable that holds a style as each
+    one it can be, and any other value as a word."""
+    found = set()
+    variables = _tags_from_a_variable()
+    for file, module in _printing_modules().items():
+        styles: dict[str, set[str]] = {}
+        for (of, _, name), given in variables.items():
+            if of == file:
+                styles.setdefault(name, set()).update(given)
+        nodes = list(ast.walk(module))
+        within = {id(piece) for node in nodes for piece in _pieces(node)}
+        within |= {id(node.value) for node in nodes if isinstance(node, ast.Expr)}  # docstrings
+        for node in nodes:
+            if id(node) in within or not isinstance(node, ast.JoinedStr | ast.BinOp | ast.Constant):
+                continue
+            written = [_written(leaf, styles) for leaf in _leaves(node)]
+            # The same style throughout: a string ends the tag it opened.
+            for style in set().union(*(one for one in written if len(one) > 1)) or {""}:
+                found.add("".join(style if style in one else min(one) for one in written))
+    return found
+
+
+def _is_live(tag: str) -> bool:
+    if tag.startswith("/"):
+        return True
+    try:
+        ux.console.get_style(tag)
+    except MissingStyle:
+        return False
+    return True
+
+
+def _live_tags(text: str) -> list[str]:
+    """The tags in ``text`` that Rich reads as a style, or as the end of one."""
+    found = RE_TAGS.findall(text)
+    return [tag for _, backslashes, tag in found if not len(backslashes) % 2 and _is_live(tag)]
+
+
+def test_every_tag_the_cli_writes_is_one_it_reads() -> None:
+    """A style word new to the CLI must join ux's list, and each tag that ends a
+    style must name the one its own string opened, or it is printed. Not seen: a
+    misspelled tag that nothing closes, which is like any other bracket."""
+    texts = _texts()
+    tags = {tag for text in texts for tag in _live_tags(text)}
+    assert {"bold", "muted", "/muted", "#88C0D0", "yellow bold", "/red bold"} <= tags
+    for text in texts:
+        assert _live_tags(ux.escape_foreign_tags(text)) == _live_tags(text), text

@@ -39,10 +39,10 @@ def _pod(name: str, pod: str, values: str, **labels: str) -> dict[str, str]:
     return {"series": f"{name}{{{inside}}}", "values": values}
 
 
-def _health(instance: str, state: str) -> list[dict[str, str]]:
+def _health(instance: str, state: str, service: str = "elasticsearch") -> list[dict[str, str]]:
     return [
         {
-            "series": f'{HEALTH}{{service="elasticsearch",instance="{instance}",color="{color}"}}',
+            "series": f'{HEALTH}{{service="{service}",instance="{instance}",color="{color}"}}',
             "values": f"{int(color == state)}x60",
         }
         for color in ("green", "yellow", "red")
@@ -55,11 +55,12 @@ def _evaluate(
     title: str,
     series: list[dict[str, str]],
     expected: dict[str, float],
+    at: str = "1h",
 ) -> None:
-    """``expected`` is the value of each label set, one hour in, to a tenth."""
+    """``expected`` is the value of each label set at that time, to a tenth."""
     (target,) = _build(tmp_path, _legacy(technology))[title]["targets"]
     samples = [{"labels": labels, "value": value} for labels, value in expected.items()]
-    check = {"expr": f"round({target['expr']}, 0.1)", "eval_time": "1h", "exp_samples": samples}
+    check = {"expr": f"round({target['expr']}, 0.1)", "eval_time": at, "exp_samples": samples}
     # The expression needs no rule, but promtool wants a file of them.
     groups = [{"name": "unused", "rules": [{"record": "unused:one", "expr": "vector(1)"}]}]
     result = run_rule_tests(
@@ -121,6 +122,44 @@ ONCE, ENDED = "0x55 1x10", "_x55 1x10"
             1,
             id="the pod was made again before the kill",
         ),
+        pytest.param(
+            [
+                _pod(RESTARTS, "a", "0x20 1x10 _x30"),
+                _pod(RESTARTS, "a", "_x32 0x18 1x9", uid="a-2"),
+                _pod(REASON, "a", "_x51 1x9", uid="a-2", reason="OOMKilled"),
+            ],
+            2,
+            id="killed before and after the pod was made again",
+        ),
+        pytest.param(
+            [
+                _pod(RESTARTS, "a", ONCE),
+                _pod(REASON, "a", ENDED, reason="OOMKilled"),
+                _pod(REASON, "a", "_x58 1x2", instance="ksm-2", reason="OOMKilled"),
+            ],
+            1,
+            id="two kube-state-metrics tell of one kill",
+        ),
+        pytest.param(
+            [
+                _pod(RESTARTS, "a", ONCE),
+                _pod(RESTARTS, "a", ONCE, namespace="bank"),
+                _pod(REASON, "a", ENDED, reason="OOMKilled"),
+                _pod(REASON, "a", ENDED, namespace="bank", reason="Error"),
+            ],
+            1,
+            id="a pod of the same name in another namespace",
+        ),
+        pytest.param(
+            [
+                _pod(RESTARTS, "a", ONCE),
+                _pod(RESTARTS, "a", ONCE, container="proxy"),
+                _pod(REASON, "a", ENDED, reason="OOMKilled"),
+                _pod(REASON, "a", ENDED, container="proxy", reason="Error"),
+            ],
+            1,
+            id="another container of the pod",
+        ),
         # The two the panel's description leaves out.
         pytest.param(
             [_pod(RESTARTS, "a", "0x60"), _pod(REASON, "a", ENDED, reason="OOMKilled")],
@@ -142,6 +181,14 @@ def test_oom_kills_are_counted(tmp_path: Path, series: list[dict[str, str]], kil
     _evaluate(tmp_path, "kubernetes", "OOM Kills", series, {"{}": kills})
 
 
+def test_oom_kills_are_those_of_the_last_hour(tmp_path: Path) -> None:
+    series = [
+        _pod(RESTARTS, "a", "0x30 1x90"),
+        _pod(REASON, "a", "_x30 1x90", reason="OOMKilled"),
+    ]
+    _evaluate(tmp_path, "kubernetes", "OOM Kills", series, {"{}": 0}, at="2h")
+
+
 def test_restarts_are_counted_per_pod(tmp_path: Path) -> None:
     series = [_pod(RESTARTS, "a", ONCE), _pod(RESTARTS, "b", "0x60")]
     expected = {'{pod="a"}': 1, '{pod="b"}': 0}
@@ -152,8 +199,10 @@ def test_restarts_are_counted_per_pod(tmp_path: Path) -> None:
 def test_cluster_health_is_the_number_its_limits_name(
     tmp_path: Path, state: str, number: int
 ) -> None:
-    """Two exporters report one cluster, and it is no worse for that."""
+    """Two exporters report one cluster, and it is no worse for that, nor for
+    the clusters of another service."""
     series = _health("es-1", state) + _health("es-2", state)
+    series += _health("es-3", "yellow", "search") + _health("es-4", "red", "search")
     expected = {"{}": number}
     _evaluate(tmp_path, "elasticsearch", "Cluster Health Status", series, expected)
 
@@ -169,5 +218,6 @@ def test_cluster_health_is_the_number_its_limits_name(
 def test_a_metric_that_is_not_scraped_is_no_value(
     tmp_path: Path, technology: str, title: str
 ) -> None:
-    """Not a 0, which would be green."""
-    _evaluate(tmp_path, technology, title, [{"series": "up", "values": "1x60"}], {})
+    """Not a 0, which would be green. Another service's metric does not count."""
+    others = [_pod(RESTARTS, "a", ONCE, service="other"), *_health("es-1", "red", "other")]
+    _evaluate(tmp_path, technology, title, others, {})

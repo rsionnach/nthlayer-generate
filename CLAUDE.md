@@ -58,10 +58,11 @@ all docs at once.
 
 MkDocs site: configuration in `mkdocs.yml`, source in `docs-site/`,
 build output `site/` (gitignored). **Nothing here is published**:
-`.github/workflows/docs.yml` only runs `mkdocs build --strict`, on pull
-requests and pushes to `main` that touch the docs. The published site,
-rsionnach.github.io/nthlayer/, is built from the front door's own
-`docs-site/`, so a change its readers need goes there too.
+`.github/workflows/docs.yml` only runs `mkdocs build --strict` (locally:
+`make docs`), on pull requests and pushes to `main` that touch the docs or
+`uv.lock`. The published site, rsionnach.github.io/nthlayer/, is built from
+the front door repo's (`nthlayer`) own `docs-site/`, so a change its readers
+need goes there too.
 
 ## Hard rules
 

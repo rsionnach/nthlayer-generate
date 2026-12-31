@@ -141,8 +141,8 @@ setup: dev-up install-dev migrate pre-commit-install ## Complete setup: start se
 
 # Documentation
 docs: ## Build documentation site
-	uv run --extra docs mkdocs build
-	@echo "✅ Documentation built to docs/"
+	uv run --extra docs mkdocs build --strict
+	@echo "✅ Documentation built to site/"
 
 docs-serve: ## Serve documentation locally
 	uv run --extra docs mkdocs serve

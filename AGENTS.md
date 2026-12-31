@@ -270,7 +270,7 @@ src/nthlayer/
 tests/             → pytest test suite (28+ test files)
 generated/         → Output directory for generated dashboards
 docs/              → Design and working docs
-docs-site/         → User docs (mkdocs; built in CI, not published: the front door's docs-site/ is)
+docs-site/         → User docs (mkdocs; built in CI, not published)
 scripts/           → Utility scripts (validation, migration)
 .beads/            → Issue tracking (beads format)
 ```
@@ -526,6 +526,7 @@ Before completing any task:
 4. **Update command documentation** - If adding new commands:
    - Add to `docs-site/commands/` if significant
    - Update `docs-site/reference/cli.md`
+   - Make the same change in the front door repo's (`nthlayer`) `docs-site/`, the published one
 
 **Common CLI bugs to avoid:**
 - Calling methods that don't exist (always verify the interface)

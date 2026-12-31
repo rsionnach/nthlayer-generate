@@ -10,7 +10,8 @@ pinned to a commit, and the commit is only changed by a merge someone made.
 No test here can tell that a commit is the version its comment names: whoever
 merges a new pin checks it (`gh api repos/<owner>/<repo>/commits/<tag>`).
 
-The last test is about one workflow: docs.yml builds the docs and publishes nothing.
+One test is about docs.yml alone, which builds the docs and publishes nothing:
+test_the_docs_are_built_before_a_merge_and_not_published.
 """
 
 from __future__ import annotations

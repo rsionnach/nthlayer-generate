@@ -42,11 +42,34 @@ def test_a_kubernetes_panel_keeps_its_thresholds_and_decimals(tmp_path: Path) ->
     assert _steps(readiness) == [(None, "red"), (80, "yellow"), (100, "green")]
     assert _defaults(readiness)["decimals"] == 0
     restarts = panels["Container Restarts"]
-    assert _steps(restarts) == [(None, "green"), (0.01, "yellow"), (0.1, "red")]
-    assert _defaults(restarts)["decimals"] == 2
+    assert _steps(restarts) == [(None, "green"), (1, "yellow"), (3, "red")]
+    assert _defaults(restarts)["decimals"] == 0
     assert _drawn(restarts) == {"mode": "dashed"}  # Grafana draws none otherwise
     assert _steps(panels["OOM Kills"]) == [(None, "green"), (1, "red")]
     assert _defaults(panels["OOM Kills"])["decimals"] == 0
+
+
+def test_a_kubernetes_count_is_a_count_not_a_rate(tmp_path: Path) -> None:
+    """A rate of one restart in 15 minutes is 0.001: shown as 0, below every limit."""
+    panels = _build(tmp_path, _legacy("kubernetes"))
+    service = 'service="kubernetes"'
+    restarts = f"kube_pod_container_status_restarts_total{{{service}}}"
+    assert [target["expr"] for target in panels["Container Restarts"]["targets"]] == [
+        f"sum(increase({restarts}[15m])) by (pod)"
+    ]
+    assert [target["expr"] for target in panels["OOM Kills"]["targets"]] == [
+        f"sum(increase({restarts}[1h]) * on (namespace, pod, container) "
+        f'kube_pod_container_status_last_terminated_reason{{{service},reason="OOMKilled"}}) '
+        f"or sum(increase({restarts}[1h])) * 0"
+    ]
+
+
+def test_grafana_chooses_the_decimals_of_bytes(tmp_path: Path) -> None:
+    """It scales them first, so with none 1.5 GiB would read 2 GiB."""
+    panels = _build(tmp_path, _legacy("kubernetes"))
+    for title in ("Memory Usage", "Network I/O", "Disk I/O"):
+        assert _defaults(panels[title])["unit"] in ("bytes", "Bps")
+        assert "decimals" not in _defaults(panels[title])
 
 
 def test_a_line_with_no_limit_has_no_thresholds(tmp_path: Path) -> None:

@@ -227,28 +227,40 @@ def test_the_docs_are_built_before_a_merge_and_not_published():
     a check, so it has to see a pull request, and fail on a link to a missing page or heading.
     A new MkDocs comes only with a change to the lock."""
     workflow = yaml.safe_load(_workflows()["docs.yml"])
+    # Checkout, nthlayer-common at the floor tag, uv: as ci.yml's lint job does it.
+    lint = yaml.safe_load(_workflows()["ci.yml"])["jobs"]["lint"]["steps"]
+    set_up = lint[: [step.get("name") for step in lint].index("Install uv") + 1]
+    assert set_up[0] == {"uses": "actions/checkout@v7"}
+    build = [
+        {"name": "Install MkDocs", "run": "uv sync --frozen --python 3.12 --extra docs"},
+        {"name": "Build site", "run": "uv run --no-sync mkdocs build --strict"},
+    ]
     docs = {
         "branches": ["main"],
         "paths": ["docs-site/**", "mkdocs.yml", "uv.lock", ".github/workflows/docs.yml"],
     }
+    # Compared whole, here and below, so that nothing added (an `if`, a shell, a
+    # `ref`) can skip the build, excuse it or point it at other code.
     # YAML 1.1 reads the key `on` as True.
-    assert workflow[True] == {"pull_request": docs, "push": docs, "workflow_dispatch": None}
-    assert workflow["permissions"] == {"contents": "read"}
-    assert list(workflow["jobs"]) == ["build"]
-    job = workflow["jobs"]["build"]
-    # No `if` and no `continue-on-error`, on the job or a step: it always counts.
-    assert job.keys() == {"runs-on", "steps"}
-    assert {key for step in job["steps"] for key in step} == {"name", "id", "uses", "with", "run"}
-    # The steps before these place nthlayer-common: tests/test_ci_common_floor.py.
-    assert [step["run"] for step in job["steps"][-2:]] == [
-        "uv sync --frozen --python 3.12 --extra docs",
-        "uv run --no-sync mkdocs build --strict",
-    ]
+    assert workflow == {
+        "name": "Documentation build",
+        True: {"pull_request": docs, "push": docs, "workflow_dispatch": None},
+        "permissions": {"contents": "read"},
+        "jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [*set_up, *build]}},
+    }
     # BaseLoader, because the file names Python objects that safe_load refuses.
     mkdocs = yaml.load(
         (WORKFLOWS.parents[1] / "mkdocs.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader
     )
+    assert mkdocs["docs_dir"] == "docs-site"
+    assert not mkdocs.keys() & {"exclude_docs", "draft_docs"}, "every page is built"
     # What --strict passes unless told otherwise: `/page/`, `page/` and `page.md#heading`.
     assert mkdocs["validation"] == {
         "links": {"absolute_links": "warn", "unrecognized_links": "warn", "anchors": "warn"}
     }
+
+
+def test_make_docs_is_the_same_strict_build():
+    makefile = (WORKFLOWS.parents[1] / "Makefile").read_text(encoding="utf-8")
+    recipe = makefile.split("\ndocs: ")[1].split("\n\n")[0].splitlines()[1:]
+    assert recipe[0] == "\tuv run --extra docs mkdocs build --strict"

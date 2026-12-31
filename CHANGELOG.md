@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.2.11](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.10...v7.2.11) (2026-12-31)
+
+
+### Bug Fixes
+
+* secret store and policies file say what is wrong (opensrm-qz42t) ([f96e85b](https://github.com/rsionnach/nthlayer-generate/commit/f96e85b0b77c78220ab490b7b0faf59af6fed3a1))
+
+
+### Documentation
+
+* fold in the advisory notes (opensrm-yiqo1) ([1553e9d](https://github.com/rsionnach/nthlayer-generate/commit/1553e9dc0d1161fa78710c3ab0def40f86b7dc95))
+
 ## [7.2.10](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.9...v7.2.10) (2026-12-30)
 
 

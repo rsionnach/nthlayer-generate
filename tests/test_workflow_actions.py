@@ -9,6 +9,9 @@ pinned to a commit, and the commit is only changed by a merge someone made.
 
 No test here can tell that a commit is the version its comment names: whoever
 merges a new pin checks it (`gh api repos/<owner>/<repo>/commits/<tag>`).
+
+One test is about docs.yml alone, which builds the docs and publishes nothing:
+test_the_docs_are_built_before_a_merge_and_not_published.
 """
 
 from __future__ import annotations
@@ -181,14 +184,6 @@ def test_the_privileged_jobs_and_their_steps_are_these():
             "Check Deployment Gate (Demo Blocked)",
             "Deploy (placeholder)",
         ],
-        ("docs.yml", "build"): [
-            "actions/checkout",
-            "actions/setup-python",
-            "Install MkDocs dependencies",
-            "Build site",
-            "actions/upload-pages-artifact",
-        ],
-        ("docs.yml", "deploy"): ["actions/deploy-pages"],
     }
 
 
@@ -199,7 +194,6 @@ def test_the_privileged_jobs_are_granted_no_more_than_this():
         (name, job_id): job.get("permissions", workflows[name].get("permissions"))
         for (name, job_id), job in _privileged_jobs().items()
     }
-    pages = {"contents": "read", "pages": "write", "id-token": "write"}
     pull_requests = {"contents": "write", "pull-requests": "write"}
     assert granted == {
         ("release-please.yml", "release-please"): pull_requests,
@@ -207,8 +201,6 @@ def test_the_privileged_jobs_are_granted_no_more_than_this():
         ("lock-refresh.yml", "refresh"): {"contents": "read"},
         ("sync-awesome-alerts.yml", "sync"): pull_requests,
         ("deployment-gate.yml", "gate"): {"contents": "read"},
-        ("docs.yml", "build"): pages,
-        ("docs.yml", "deploy"): pages,
     }
 
 
@@ -228,3 +220,47 @@ def test_the_privileged_jobs_keep_no_cache():
         ("lock-refresh.yml", "refresh", "astral-sh/setup-uv", "enable-cache", False),
         ("release.yml", "publish", "astral-sh/setup-uv", "enable-cache", False),
     ]
+
+
+def test_the_docs_are_built_before_a_merge_and_not_published():
+    """The published site is the front door's [opensrm-hzlj]. This build is only
+    a check, so it has to see a pull request, and fail on a link to a missing page or heading.
+    A new MkDocs comes only with a change to the lock."""
+    workflow = yaml.safe_load(_workflows()["docs.yml"])
+    # Checkout, nthlayer-common at the floor tag, uv: as ci.yml's lint job does it.
+    lint = yaml.safe_load(_workflows()["ci.yml"])["jobs"]["lint"]["steps"]
+    set_up = lint[: [step.get("name") for step in lint].index("Install uv") + 1]
+    assert set_up[0] == {"uses": "actions/checkout@v7"}
+    build = [
+        {"name": "Install MkDocs", "run": "uv sync --frozen --python 3.12 --extra docs"},
+        {"name": "Build site", "run": "uv run --no-sync mkdocs build --strict"},
+    ]
+    docs = {
+        "branches": ["main"],
+        "paths": ["docs-site/**", "mkdocs.yml", "uv.lock", ".github/workflows/docs.yml"],
+    }
+    # Compared whole, here and below, so that nothing added (an `if`, a shell, a
+    # `ref`) can skip the build, excuse it or point it at other code.
+    # YAML 1.1 reads the key `on` as True.
+    assert workflow == {
+        "name": "Documentation build",
+        True: {"pull_request": docs, "push": docs, "workflow_dispatch": None},
+        "permissions": {"contents": "read"},
+        "jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [*set_up, *build]}},
+    }
+    # BaseLoader, because the file names Python objects that safe_load refuses.
+    mkdocs = yaml.load(
+        (WORKFLOWS.parents[1] / "mkdocs.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader
+    )
+    assert mkdocs["docs_dir"] == "docs-site"
+    assert not mkdocs.keys() & {"exclude_docs", "draft_docs"}, "every page is built"
+    # What --strict passes unless told otherwise: `/page/`, `page/` and `page.md#heading`.
+    assert mkdocs["validation"] == {
+        "links": {"absolute_links": "warn", "unrecognized_links": "warn", "anchors": "warn"}
+    }
+
+
+def test_make_docs_is_the_same_strict_build():
+    makefile = (WORKFLOWS.parents[1] / "Makefile").read_text(encoding="utf-8")
+    recipe = makefile.split("\ndocs: ")[1].split("\n\n")[0].splitlines()[1:]
+    assert recipe[0] == "\tuv run --extra docs mkdocs build --strict"

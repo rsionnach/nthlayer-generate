@@ -5,6 +5,13 @@ site_author: NthLayer
 docs_dir: docs-site
 site_dir: site
 
+# Warnings, so the strict build fails on them; MkDocs only logs them by default.
+validation:
+  links:
+    absolute_links: warn
+    unrecognized_links: warn
+    anchors: warn
+
 repo_name: rsionnach/nthlayer
 repo_url: https://github.com/rsionnach/nthlayer
 

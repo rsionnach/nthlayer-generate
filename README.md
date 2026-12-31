@@ -610,8 +610,8 @@ Works with: **GitHub Actions**, **GitLab CI**, **ArgoCD**, **Tekton**, **Jenkins
 | Guide | Description |
 |-------|-------------|
 | [Quick Start](https://rsionnach.github.io/nthlayer/getting-started/quick-start/) | Get running in 5 minutes |
-| [Dependency Discovery](https://rsionnach.github.io/nthlayer/features/dependencies/) | Automatic dependency mapping |
-| [CI/CD Integration](https://rsionnach.github.io/nthlayer/guides/cicd/) | Pipeline setup |
+| [Dependency Discovery](https://github.com/rsionnach/nthlayer-generate/blob/main/docs-site/commands/deps.md) | Automatic dependency mapping |
+| [CI/CD Integration](https://rsionnach.github.io/nthlayer/integrations/cicd/) | Pipeline setup |
 | [CLI Reference](https://rsionnach.github.io/nthlayer/reference/cli/) | All commands |
 
 ---

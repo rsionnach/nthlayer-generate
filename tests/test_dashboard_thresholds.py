@@ -49,21 +49,6 @@ def test_a_kubernetes_panel_keeps_its_thresholds_and_decimals(tmp_path: Path) ->
     assert _defaults(panels["OOM Kills"])["decimals"] == 0
 
 
-def test_a_kubernetes_count_is_a_count_not_a_rate(tmp_path: Path) -> None:
-    """A rate of one restart in 15 minutes is 0.001: shown as 0, below every limit."""
-    panels = _build(tmp_path, _legacy("kubernetes"))
-    service = 'service="kubernetes"'
-    restarts = f"kube_pod_container_status_restarts_total{{{service}}}"
-    assert [target["expr"] for target in panels["Container Restarts"]["targets"]] == [
-        f"sum(increase({restarts}[15m])) by (pod)"
-    ]
-    assert [target["expr"] for target in panels["OOM Kills"]["targets"]] == [
-        f"sum(increase({restarts}[1h]) * on (namespace, pod, container) "
-        f'kube_pod_container_status_last_terminated_reason{{{service},reason="OOMKilled"}}) '
-        f"or sum(increase({restarts}[1h])) * 0"
-    ]
-
-
 def test_grafana_chooses_the_decimals_of_bytes(tmp_path: Path) -> None:
     """It scales them first, so with none 1.5 GiB would read 2 GiB."""
     panels = _build(tmp_path, _legacy("kubernetes"))

@@ -56,7 +56,11 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             title="Cluster Health Status",
             panel_type=PanelType.STAT,
             intent="elasticsearch.cluster_health",
-            query_template=f'{{{{metric}}}}{{service="{service}"}}',
+            # The metric has a series per colour, 1 for the one the cluster is in.
+            query_template=(
+                f'max({{{{metric}}}}{{service="{service}",color="yellow"}}) + '
+                f'2 * max({{{{metric}}}}{{service="{service}",color="red"}})'
+            ),
             unit="short",
             description="Elasticsearch cluster health (0=green, 1=yellow, 2=red)",
             thresholds=[

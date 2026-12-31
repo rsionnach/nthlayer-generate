@@ -636,7 +636,7 @@
             "repeatDirection": "h",
             "targets": [
               {
-                "expr": "elasticsearch_cluster_health_status{service=\"elasticsearch\"}",
+                "expr": "max(elasticsearch_cluster_health_status{service=\"elasticsearch\",color=\"yellow\"}) + 2 * max(elasticsearch_cluster_health_status{service=\"elasticsearch\",color=\"red\"})",
                 "legendFormat": "{{elasticsearch}}",
                 "refId": "A"
               }

@@ -229,8 +229,11 @@ class KubernetesTemplate(TechnologyTemplate):
 
         kube-state-metrics has no counter of them; its reason series is a gauge,
         and is absent until a container has ended. The second half makes that 0,
-        and leaves the panel empty when kube-state-metrics is not scraped.
+        and leaves the panel empty when kube-state-metrics is not scraped. Each
+        side has one series per container: a restart of kube-state-metrics, or a
+        pod made again under its name, gives a container two.
         """
+        container = "by (namespace, pod, container)"
         restarts = f'increase(kube_pod_container_status_restarts_total{{service="{service}"}}[1h])'
         return Panel(
             title="OOM Kills",
@@ -238,8 +241,8 @@ class KubernetesTemplate(TechnologyTemplate):
             targets=[
                 Target(
                     expr=(
-                        f"sum({restarts} * on (namespace, pod, container) "
-                        f'kube_pod_container_status_last_terminated_reason{{service="{service}",reason="OOMKilled"}}) '
+                        f"sum(sum {container} ({restarts}) * max {container} "
+                        f'(kube_pod_container_status_last_terminated_reason{{service="{service}",reason="OOMKilled"}})) '
                         f"or sum({restarts}) * 0"
                     ),
                     legend_format="OOM kills",

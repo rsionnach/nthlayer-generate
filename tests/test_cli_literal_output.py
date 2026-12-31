@@ -16,6 +16,7 @@ import pytest
 from golden._corpus import V2_EXAMPLES
 from rich.errors import MissingStyle
 from rich.markup import RE_TAGS, render
+from rich.table import Table
 
 from nthlayer_generate.cli import (
     alerts,
@@ -322,6 +323,8 @@ def test_a_value_in_brackets_is_printed_as_it_is(
         ("[red][red]a[/red][/red][/red]", "[red][red]a[/red][/red]\\[/red]"),
         ("[bold #B48EAD]a[/bold #B48EAD]", "[bold #B48EAD]a[/bold #B48EAD]"),
         ("[bold team]a", "\\[bold team]a"),
+        ("[team bold]a", "\\[team bold]a"),
+        ("[none]a[/]", "[none]a\\[/]"),  # Rich normalizes an empty name to "none"
         ("m[0] and m[A-Z]", "m[0] and m[A-Z]"),  # Rich reads neither as a tag
     ],
 )
@@ -352,6 +355,23 @@ def test_a_rule_of_a_severity_without_a_colour_is_listed(
         "info",
         "yes",
     ]
+
+
+@pytest.mark.parametrize(
+    ("severity", "style"), [("info", "dim"), ("warning", "yellow"), ("critical", "red")]
+)
+def test_a_rules_severity_has_its_colour(
+    severity: str, style: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tables: list[Table] = []
+    monkeypatch.setattr(ux.console, "print", lambda *shown: tables.extend(shown))
+    rule = SimpleNamespace(
+        name="r1", type="t", slo="s", threshold=0.5, severity=severity, enabled=True
+    )
+    alerts._print_rules_table("shop", "high", [rule])
+    (table,) = [shown for shown in tables if isinstance(shown, Table)]
+    (column,) = [column for column in table.columns if column.header == "Severity"]
+    assert list(column.cells) == [f"[{style}]{severity}[/{style}]"]
 
 
 def test_text_printed_without_markup_is_left_alone(capsys: pytest.CaptureFixture[str]) -> None:

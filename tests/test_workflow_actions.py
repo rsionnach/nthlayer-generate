@@ -224,7 +224,7 @@ def test_the_privileged_jobs_keep_no_cache():
 
 def test_the_docs_are_built_before_a_merge_and_not_published():
     """The published site is the front door's [opensrm-hzlj]. This build is only
-    a check, so it has to see a pull request, and fail on a link to a missing page.
+    a check, so it has to see a pull request, and fail on a link to a missing page or heading.
     A new MkDocs comes only with a change to the lock."""
     workflow = yaml.safe_load(_workflows()["docs.yml"])
     docs = {
@@ -244,3 +244,11 @@ def test_the_docs_are_built_before_a_merge_and_not_published():
         "uv sync --frozen --python 3.12 --extra docs",
         "uv run --no-sync mkdocs build --strict",
     ]
+    # BaseLoader, because the file names Python objects that safe_load refuses.
+    mkdocs = yaml.load(
+        (WORKFLOWS.parents[1] / "mkdocs.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader
+    )
+    # What --strict passes unless told otherwise: `/page/`, `page/` and `page.md#heading`.
+    assert mkdocs["validation"] == {
+        "links": {"absolute_links": "warn", "unrecognized_links": "warn", "anchors": "warn"}
+    }

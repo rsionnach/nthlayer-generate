@@ -1,7 +1,7 @@
 name: Documentation build
 
-# Builds docs-site/ to catch a link to a missing page, and publishes nothing:
-# GitHub Pages is off for this repo. The published site,
+# Builds docs-site/ to catch a link to a missing page or heading, and publishes
+# nothing: GitHub Pages is off for this repo. The published site,
 # rsionnach.github.io/nthlayer/, is built from the front door repo, nthlayer
 # [opensrm-hzlj].
 

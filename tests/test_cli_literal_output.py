@@ -10,6 +10,7 @@ import itertools
 import string
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from golden._corpus import V2_EXAMPLES
@@ -327,6 +328,30 @@ def test_a_value_in_brackets_is_printed_as_it_is(
 def test_only_the_clis_own_tags_stay_tags(markup: str, same: str) -> None:
     assert ux.own_tags(markup) == same
     render(same)  # raises MarkupError on a tag that closes nothing
+
+
+def test_a_rule_of_a_severity_without_a_colour_is_listed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """ "info" got the tags [] and [/], and the second raised MarkupError."""
+    rule = SimpleNamespace(
+        name="r1",
+        type="budget_threshold",
+        slo="latency",
+        threshold=0.5,
+        severity="info",
+        enabled=True,
+    )
+    alerts._print_rules_table("shop", "high", [rule])
+    (row,) = [line for line in capsys.readouterr().out.splitlines() if "r1" in line]
+    assert [cell.strip() for cell in row.split("│")[1:-1]] == [
+        "r1",
+        "budget_threshold",
+        "latency",
+        "0.5",
+        "info",
+        "yes",
+    ]
 
 
 def test_text_printed_without_markup_is_left_alone(capsys: pytest.CaptureFixture[str]) -> None:

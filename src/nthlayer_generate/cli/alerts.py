@@ -143,7 +143,7 @@ def alerts_test_command(
             "warning": "yellow",
             "critical": "red bold",
             "info": "dim",
-        }.get(event.severity.value, "")
+        }.get(event.severity.value, "dim")
         table.add_row(
             event.rule_id,
             event.slo_id,
@@ -273,7 +273,7 @@ def _print_rules_table(service: str, tier: str, rules: list) -> None:
     table.add_column("Enabled")
 
     for r in rules:
-        sev_style = {"warning": "yellow", "critical": "red"}.get(r.severity, "")
+        sev_style = {"warning": "yellow", "critical": "red"}.get(r.severity, "dim")
         table.add_row(
             r.name,
             r.type,

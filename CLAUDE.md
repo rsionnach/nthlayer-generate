@@ -57,10 +57,11 @@ Read the specific doc relevant to your task. Do **NOT** try to load
 all docs at once.
 
 MkDocs site: configuration in `mkdocs.yml`, source in `docs-site/`,
-build output `site/` (gitignored). Deploy via
-`.github/workflows/docs.yml` (push to `main` with `docs-site/` /
-`mkdocs.yml` / workflow file changes → GitHub Pages at
-rsionnach.github.io/nthlayer/).
+build output `site/` (gitignored). **Nothing here is published**:
+`.github/workflows/docs.yml` only runs `mkdocs build --strict`, on pull
+requests and pushes to `main` that touch the docs. The published site,
+rsionnach.github.io/nthlayer/, is built from the front door's own
+`docs-site/`, so a change its readers need goes there too.
 
 ## Hard rules
 

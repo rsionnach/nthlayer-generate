@@ -269,7 +269,8 @@ src/nthlayer/
 
 tests/             → pytest test suite (28+ test files)
 generated/         → Output directory for generated dashboards
-docs/              → Documentation source (mkdocs)
+docs/              → Design and working docs
+docs-site/         → Command docs (mkdocs; built in CI, not published)
 scripts/           → Utility scripts (validation, migration)
 .beads/            → Issue tracking (beads format)
 ```

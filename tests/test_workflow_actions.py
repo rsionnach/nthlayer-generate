@@ -181,14 +181,6 @@ def test_the_privileged_jobs_and_their_steps_are_these():
             "Check Deployment Gate (Demo Blocked)",
             "Deploy (placeholder)",
         ],
-        ("docs.yml", "build"): [
-            "actions/checkout",
-            "actions/setup-python",
-            "Install MkDocs dependencies",
-            "Build site",
-            "actions/upload-pages-artifact",
-        ],
-        ("docs.yml", "deploy"): ["actions/deploy-pages"],
     }
 
 
@@ -199,7 +191,6 @@ def test_the_privileged_jobs_are_granted_no_more_than_this():
         (name, job_id): job.get("permissions", workflows[name].get("permissions"))
         for (name, job_id), job in _privileged_jobs().items()
     }
-    pages = {"contents": "read", "pages": "write", "id-token": "write"}
     pull_requests = {"contents": "write", "pull-requests": "write"}
     assert granted == {
         ("release-please.yml", "release-please"): pull_requests,
@@ -207,8 +198,6 @@ def test_the_privileged_jobs_are_granted_no_more_than_this():
         ("lock-refresh.yml", "refresh"): {"contents": "read"},
         ("sync-awesome-alerts.yml", "sync"): pull_requests,
         ("deployment-gate.yml", "gate"): {"contents": "read"},
-        ("docs.yml", "build"): pages,
-        ("docs.yml", "deploy"): pages,
     }
 
 
@@ -228,3 +217,18 @@ def test_the_privileged_jobs_keep_no_cache():
         ("lock-refresh.yml", "refresh", "astral-sh/setup-uv", "enable-cache", False),
         ("release.yml", "publish", "astral-sh/setup-uv", "enable-cache", False),
     ]
+
+
+def test_the_docs_are_built_before_a_merge_and_not_published():
+    """The published site is the front door's [opensrm-hzlj]. This build is only
+    a check, so it has to see a pull request, and fail on a broken link."""
+    workflow = yaml.safe_load(_workflows()["docs.yml"])
+    docs = {
+        "branches": ["main"],
+        "paths": ["docs-site/**", "mkdocs.yml", ".github/workflows/docs.yml"],
+    }
+    # YAML 1.1 reads the key `on` as True.
+    assert workflow[True] == {"pull_request": docs, "push": docs, "workflow_dispatch": None}
+    assert workflow["permissions"] == {"contents": "read"}
+    assert list(workflow["jobs"]) == ["build"]
+    assert workflow["jobs"]["build"]["steps"][-1]["run"] == "mkdocs build --strict"

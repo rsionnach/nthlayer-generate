@@ -1804,7 +1804,7 @@ provides-extras = ["otel", "dev"]
 
 [[package]]
 name = "nthlayer-generate"
-version = "7.2.11"
+version = "7.2.12"
 source = { editable = "." }
 dependencies = [
     { name = "cachetools" },

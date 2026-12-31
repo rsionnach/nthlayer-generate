@@ -97,16 +97,25 @@ def test_availability_is_green_when_high(technology: str) -> None:
     assert _built_steps(built) == [(None, "red"), (95, "yellow"), (99, "green")]
 
 
-@pytest.mark.parametrize("technology", TEMPLATES)
-def test_every_percentage_that_is_not_a_limit_says_which_way_is_good(technology: str) -> None:
-    """A new gauge or stat in percent must state its limits, or be one that fills up."""
-    template = get_template(technology)
-    if not isinstance(template, IntentBasedTemplate):
-        return
-    fills_up = {"Connection Pool Utilization", "JVM Heap Usage"}
-    for spec in template.get_panel_specs():
-        if spec.panel_type in (PanelType.GAUGE, PanelType.STAT) and spec.unit == "percent":
-            assert bool(spec.thresholds) != (spec.title in fills_up), spec.title
+def test_each_percentage_states_its_limits_or_fills_up() -> None:
+    """Red from 80 is right for what fills up. A new one belongs in this list."""
+    found = {
+        (template.name, spec.title): bool(spec.thresholds)
+        for template in map(get_template, TEMPLATES)
+        if isinstance(template, IntentBasedTemplate)
+        for spec in template.get_panel_specs()
+        if spec.panel_type in (PanelType.GAUGE, PanelType.STAT) and spec.unit == "percent"
+    }
+    assert found == {
+        ("elasticsearch", "JVM Heap Usage"): False,
+        ("http", "Availability"): True,
+        ("mysql", "Connection Pool Utilization"): False,
+        ("postgresql", "Cache Hit Ratio"): True,
+        ("postgresql", "Connection Pool Utilization"): False,
+        ("redis", "Cache Hit Rate"): True,
+        ("stream", "Availability"): True,
+        ("worker", "Availability"): True,
+    }
 
 
 def test_the_steps_are_sorted_and_the_lowest_has_no_value() -> None:

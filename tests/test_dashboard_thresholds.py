@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from test_dashboard_units import TEMPLATES, _build, _defaults, _legacy
 
-from nthlayer_generate.dashboards.panel_spec import PanelType
+from nthlayer_generate.dashboards.panel_spec import PanelType, http_availability_panel
 from nthlayer_generate.dashboards.sdk_adapter import SDKAdapter
 from nthlayer_generate.dashboards.templates import IntentBasedTemplate, get_template
 
@@ -37,16 +37,27 @@ def _drawn(panel: dict[str, Any]) -> Any:
 
 
 def test_a_kubernetes_panel_keeps_its_thresholds_and_decimals(tmp_path: Path) -> None:
+    """Every one of them, so that a limit is changed on purpose."""
     panels = _build(tmp_path, _legacy("kubernetes"))
-    readiness = panels["Pod Readiness"]
-    assert _steps(readiness) == [(None, "red"), (80, "yellow"), (100, "green")]
-    assert _defaults(readiness)["decimals"] == 0
-    restarts = panels["Container Restarts"]
-    assert _steps(restarts) == [(None, "green"), (1, "yellow"), (3, "red")]
-    assert _defaults(restarts)["decimals"] == 0
-    assert _drawn(restarts) == {"mode": "dashed"}  # Grafana draws none otherwise
-    assert _steps(panels["OOM Kills"]) == [(None, "green"), (1, "red")]
-    assert _defaults(panels["OOM Kills"])["decimals"] == 0
+    found = {
+        title: (_defaults(panel).get("decimals"), _steps(panel))
+        for title, panel in panels.items()
+        if title not in ("Request Rate", "Error Rate", "Request Latency (p95)")  # the health row
+    }
+    assert found == {
+        "Pod Status": (0, None),
+        "CPU Usage": (2, None),
+        "Memory Usage": (None, None),
+        "Container Restarts": (0, [(None, "green"), (1, "yellow"), (3, "red")]),
+        "Pod Readiness": (0, [(None, "red"), (80, "yellow"), (100, "green")]),
+        "Network I/O": (None, None),
+        "Disk I/O": (None, None),
+        "CPU Throttling": (3, [(None, "green"), (0.1, "yellow"), (1, "red")]),
+        "OOM Kills": (0, [(None, "green"), (1, "red")]),
+        "Resource Requests vs Limits": (2, None),
+    }
+    # Grafana draws no limit on a time series otherwise.
+    assert _drawn(panels["Container Restarts"]) == {"mode": "dashed"}
 
 
 def test_grafana_chooses_the_decimals_of_bytes(tmp_path: Path) -> None:
@@ -103,6 +114,11 @@ def test_availability_is_green_when_high(technology: str) -> None:
         panel.title, query=SDKAdapter.create_prometheus_query("up"), thresholds=panel.thresholds
     )
     assert _built_steps(built) == [(None, "red"), (95, "yellow"), (99, "green")]
+
+
+def test_the_shared_availability_panel_has_the_same_limits() -> None:
+    steps = [(step.value, step.color) for step in http_availability_panel().thresholds]
+    assert steps == [(0, "red"), (95, "yellow"), (99, "green")]
 
 
 def test_each_percentage_states_its_limits_or_fills_up() -> None:

@@ -83,6 +83,14 @@ ONCE, ENDED = "0x55 1x10", "_x55 1x10"
             id="one kill",
         ),
         pytest.param(
+            [
+                _pod(RESTARTS, "a", "0x20 3x20 5x20"),
+                _pod(REASON, "a", "_x20 1x40", reason="OOMKilled"),
+            ],
+            5,
+            id="more kills than scrapes saw",
+        ),
+        pytest.param(
             [_pod(RESTARTS, "a", ONCE), _pod(REASON, "a", ENDED, reason="Error")],
             0,
             id="a restart for another reason",
@@ -198,8 +206,17 @@ def test_restarts_are_counted_per_pod(tmp_path: Path) -> None:
         _pod(RESTARTS, "a", "0x46 1x20"),
         _pod(RESTARTS, "b", "0x60"),
         _pod(RESTARTS, "c", "0x44 1x20"),
+        _pod(RESTARTS, "two-containers", "0x46 1x20"),
+        _pod(RESTARTS, "two-containers", "0x50 1x20", container="proxy"),
+        _pod(RESTARTS, "crash-loop", "0x46 3x4 5x20"),  # some between two scrapes
     ]
-    expected = {'{pod="a"}': 1, '{pod="b"}': 0, '{pod="c"}': 0}
+    expected = {
+        '{pod="a"}': 1,
+        '{pod="b"}': 0,
+        '{pod="c"}': 0,
+        '{pod="two-containers"}': 2,
+        '{pod="crash-loop"}': 5,
+    }
     _evaluate(tmp_path, "kubernetes", "Container Restarts", series, expected)
 
 

@@ -237,9 +237,9 @@ def test_the_docs_are_built_before_a_merge_and_not_published():
     job = workflow["jobs"]["build"]
     # No `if` and no `continue-on-error`, on the job or a step: it always counts.
     assert job.keys() == {"runs-on", "steps"}
-    assert {key for step in job["steps"] for key in step} == {"name", "uses", "run"}
-    assert [step["run"] for step in job["steps"] if "run" in step] == [
-        "uv sync --frozen --python 3.12 --extra docs"
-        " --no-install-project --no-install-package nthlayer-common",
+    assert {key for step in job["steps"] for key in step} == {"name", "id", "uses", "with", "run"}
+    # The steps before these place nthlayer-common: tests/test_ci_common_floor.py.
+    assert [step["run"] for step in job["steps"][-2:]] == [
+        "uv sync --frozen --python 3.12 --extra docs",
         "uv run --no-sync mkdocs build --strict",
     ]

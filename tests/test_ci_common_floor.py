@@ -7,8 +7,9 @@ canary-alerting-and-floor-script.md.
 
 - Every job in every workflow that syncs runs against the floor tag, not only
   core's two (test, lint): security audits it, self-check runs `nthlayer apply`,
-  and deployment-gate.yml's gate runs it too (opensrm-c466). The canary is the
-  one exception: it tests common main by design.
+  deployment-gate.yml's gate runs it too (opensrm-c466), and docs.yml's build
+  only needs it to sync (opensrm-hzlj). The canary is the one exception: it
+  tests common main by design.
 - Sources stay on. This repo used to set UV_NO_SOURCES and take common from
   PyPI; with it, the checked-out tag would be ignored and the lock's version
   installed instead.
@@ -146,6 +147,7 @@ _KNOWN_SYNCING_JOBS = {
     ("ci.yml", "security"),
     ("ci.yml", "self-check"),
     ("deployment-gate.yml", "gate"),
+    ("docs.yml", "build"),
 }
 assert len(_SYNCING_JOBS) >= 5, _SYNCING_JOBS
 assert _KNOWN_SYNCING_JOBS <= set(_SYNCING_JOBS), _SYNCING_JOBS

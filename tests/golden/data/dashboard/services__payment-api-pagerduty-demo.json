@@ -252,6 +252,19 @@
           "defaults": {
             "max": 100,
             "min": 0,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "yellow",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 99
+                }
+              ]
+            },
             "unit": "percent"
           },
           "overrides": []
@@ -313,6 +326,15 @@
         "description": "Total database size",
         "fieldConfig": {
           "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "text",
+                  "value": null
+                }
+              ]
+            },
             "unit": "bytes"
           },
           "overrides": []
@@ -513,6 +535,19 @@
           "defaults": {
             "max": 100,
             "min": 0,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "yellow",
+                  "value": null
+                },
+                {
+                  "color": "green",
+                  "value": 90
+                }
+              ]
+            },
             "unit": "percent"
           },
           "overrides": []
@@ -686,6 +721,15 @@
         "description": "Total number of keys in database",
         "fieldConfig": {
           "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "text",
+                  "value": null
+                }
+              ]
+            },
             "unit": "short"
           },
           "overrides": []

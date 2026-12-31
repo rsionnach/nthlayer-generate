@@ -9,7 +9,7 @@ This template uses the intent system for metric resolution, enabling:
 
 from typing import List
 
-from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, QuerySpec
+from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, QuerySpec, ThresholdSpec
 from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTemplate
 
 
@@ -80,6 +80,10 @@ sum(rate({{{{metric_misses}}}}{{service="{service}"}}[5m]))) * 100""",
             ],
             unit="percent",
             description="Cache hit rate - should be >90% for good performance",
+            thresholds=[
+                ThresholdSpec(value=0, color="yellow"),
+                ThresholdSpec(value=90, color="green"),
+            ],
         )
 
     def _connected_clients_spec(self, service: str) -> PanelSpec:

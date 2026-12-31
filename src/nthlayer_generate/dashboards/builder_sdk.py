@@ -690,6 +690,8 @@ class DashboardBuilderSDK:
                     description=getattr(old_panel, "description", ""),
                     query=queries[0],
                     unit=getattr(old_panel, "unit", None),
+                    decimals=getattr(old_panel, "decimals", None),
+                    thresholds=getattr(old_panel, "thresholds", None),
                 )
             elif panel_type == "gauge":
                 return self.adapter.create_gauge_panel(
@@ -699,6 +701,8 @@ class DashboardBuilderSDK:
                     unit=getattr(old_panel, "unit", None),
                     minimum=getattr(old_panel, "min", None),
                     maximum=getattr(old_panel, "max", None),
+                    decimals=getattr(old_panel, "decimals", None),
+                    thresholds=getattr(old_panel, "thresholds", None),
                 )
             elif panel_type == "text":
                 # Text panel for documentation/guidance
@@ -711,6 +715,8 @@ class DashboardBuilderSDK:
                     description=getattr(old_panel, "description", ""),
                     queries=queries,
                     unit=getattr(old_panel, "unit", None),
+                    decimals=getattr(old_panel, "decimals", None),
+                    thresholds=getattr(old_panel, "thresholds", None),
                 )
         except Exception as e:
             logger.warning(f"Failed to convert panel {getattr(old_panel, 'title', 'unknown')}: {e}")

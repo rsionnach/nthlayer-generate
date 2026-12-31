@@ -9,7 +9,7 @@ This template uses the intent system for metric resolution, enabling:
 
 from typing import List
 
-from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, QuerySpec
+from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, QuerySpec, ThresholdSpec
 from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTemplate
 
 
@@ -105,6 +105,10 @@ class PostgreSQLIntentTemplate(IntentBasedTemplate):
             ],
             unit="percent",
             description="Buffer cache hit ratio - should be >99% for good performance",
+            thresholds=[
+                ThresholdSpec(value=0, color="yellow"),
+                ThresholdSpec(value=99, color="green"),
+            ],
         )
 
     def _transactions_spec(self, service: str) -> PanelSpec:

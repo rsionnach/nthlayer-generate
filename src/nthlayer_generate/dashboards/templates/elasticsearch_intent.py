@@ -7,7 +7,7 @@ discovery and fallback handling for Elasticsearch metrics.
 
 from typing import List
 
-from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, QuerySpec
+from nthlayer_generate.dashboards.panel_spec import PanelSpec, PanelType, QuerySpec, ThresholdSpec
 from nthlayer_generate.dashboards.templates.base_intent import IntentBasedTemplate
 
 
@@ -59,6 +59,11 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             query_template=f'{{{{metric}}}}{{service="{service}"}}',
             unit="short",
             description="Elasticsearch cluster health (0=green, 1=yellow, 2=red)",
+            thresholds=[
+                ThresholdSpec(value=0, color="green"),
+                ThresholdSpec(value=1, color="yellow"),
+                ThresholdSpec(value=2, color="red"),
+            ],
         )
 
     def _shards_spec(self, service: str) -> PanelSpec:

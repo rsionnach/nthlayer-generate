@@ -190,8 +190,13 @@ def test_oom_kills_are_those_of_the_last_hour(tmp_path: Path) -> None:
 
 
 def test_restarts_are_counted_per_pod(tmp_path: Path) -> None:
-    series = [_pod(RESTARTS, "a", ONCE), _pod(RESTARTS, "b", "0x60")]
-    expected = {'{pod="a"}': 1, '{pod="b"}': 0}
+    """Those of the last 15 minutes: c restarted before them."""
+    series = [
+        _pod(RESTARTS, "a", ONCE),
+        _pod(RESTARTS, "b", "0x60"),
+        _pod(RESTARTS, "c", "0x40 1x20"),
+    ]
+    expected = {'{pod="a"}': 1, '{pod="b"}': 0, '{pod="c"}': 0}
     _evaluate(tmp_path, "kubernetes", "Container Restarts", series, expected)
 
 

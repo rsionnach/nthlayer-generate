@@ -17,7 +17,7 @@ import pytest
 from golden._corpus import V2_EXAMPLES
 from rich.errors import MissingStyle
 from rich.markup import RE_TAGS, render
-from rich.progress import Progress, TextColumn
+from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 from nthlayer_generate.cli import (
@@ -319,6 +319,7 @@ def test_a_progress_description_is_printed_as_it_is(
 ) -> None:
     """Rich's columns read markup themselves, not through the console."""
     shown: list[tuple[str, str]] = []
+    others: list[list[type]] = []
 
     class Shown(Progress):
         def add_task(self, *args: Any, **options: Any) -> Any:
@@ -326,6 +327,7 @@ def test_a_progress_description_is_printed_as_it_is(
             (column,) = [c for c in self.columns if type(c) is TextColumn and c.style != "none"]
             text = column.render(self.tasks[-1])
             shown.append((text.plain, str(text.style)))
+            others.append([type(c) for c in self.columns if c is not column])
             return added
 
     monkeypatch.setattr(ux, "Progress", Shown)
@@ -333,6 +335,8 @@ def test_a_progress_description_is_printed_as_it_is(
         pass
     assert list(ux.progress_bar(["a", "b"], TEXT)) == ["a", "b"]
     assert shown == [(TEXT, "progress.description"), (TEXT, "cyan")]
+    bar = [type(column) for column in Progress.get_default_columns()[1:]]
+    assert others == [[SpinnerColumn], bar]
 
 
 @pytest.mark.parametrize(
@@ -403,12 +407,15 @@ def test_text_printed_without_markup_is_left_alone(capsys: pytest.CaptureFixture
     assert capsys.readouterr().out == "[team] [bold]\n"
 
 
+def _printing_modules() -> list[Path]:
+    root = Path(ux.__file__).parents[1]
+    return [*(root / "cli").glob("*.py"), *(root / "simulate").glob("*.py"), root / "demo.py"]
+
+
 def _tags_in_the_source() -> set[str]:
     """Each tag Rich would style, in a string of a module that prints to the console."""
-    root = Path(ux.__file__).parents[1]
-    files = [*(root / "cli").glob("*.py"), *(root / "simulate").glob("*.py"), root / "demo.py"]
     found = set()
-    for path in files:
+    for path in _printing_modules():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         docstrings = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
         for node in ast.walk(tree):
@@ -432,3 +439,82 @@ def test_every_tag_the_cli_writes_is_one_it_reads() -> None:
     for tag in tags:
         name = tag.removeprefix("/")
         assert ux.escape_foreign_tags(f"[{name}]a[/{name}]") == f"[{name}]a[/{name}]"
+
+
+def _strings(value: ast.expr) -> set[str]:
+    """The strings ``value`` may be: not a dict's keys, nor what a condition tests."""
+    if isinstance(value, ast.Constant):
+        return {value.value} if isinstance(value.value, str) else set()
+    if isinstance(value, ast.IfExp):
+        return _strings(value.body) | _strings(value.orelse)
+    if isinstance(value, ast.Dict):
+        return set().union(*map(_strings, value.values))
+    if isinstance(value, ast.Call) and isinstance(
+        value.func, ast.Attribute
+    ):  # {...}.get(key, default)
+        return _strings(value.func.value) | set().union(*map(_strings, value.args))
+    return set()
+
+
+def _given(name: str, function: ast.FunctionDef, module: ast.Module) -> set[str]:
+    """The strings ``function`` assigns to ``name``, or is called with for it."""
+    values = [
+        node.value
+        for node in ast.walk(function)
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
+    ]
+    parameters = [argument.arg for argument in function.args.args]
+    if name in parameters:
+        values += [
+            node.args[parameters.index(name)]
+            for node in ast.walk(module)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == function.name
+        ]
+    return set().union(*map(_strings, values))
+
+
+def _opens_a_tag(before: ast.expr) -> bool:
+    text = before.value if isinstance(before, ast.Constant) else ""
+    return str(text).endswith(("[", "[/")) and not str(text).endswith("\\[")
+
+
+def _tags_from_a_variable() -> dict[tuple[str, str, str], set[str]]:
+    """Each f"[{name}..." in those modules, by module, function and name, with the
+    strings the name may be. f"[{issue.check}]", of an attribute, is text."""
+    found: dict[tuple[str, str, str], set[str]] = {}
+    for path in _printing_modules():
+        module = ast.parse(path.read_text(encoding="utf-8"))
+        for function in (node for node in ast.walk(module) if isinstance(node, ast.FunctionDef)):
+            for text in (node for node in ast.walk(function) if isinstance(node, ast.JoinedStr)):
+                for before, part in itertools.pairwise(text.values):
+                    if (
+                        isinstance(part, ast.FormattedValue)
+                        and isinstance(part.value, ast.Name)
+                        and _opens_a_tag(before)
+                    ):
+                        name = part.value.id
+                        found[path.name, function.name, name] = _given(name, function, module)
+    return found
+
+
+def test_every_tag_from_a_variable_is_one_the_cli_reads() -> None:
+    """A new one belongs in this list, with every style it can be."""
+    found = _tags_from_a_variable()
+    assert found == {
+        ("alerts.py", "alerts_test_command", "sev_style"): {"yellow", "red bold", "dim"},
+        ("alerts.py", "_print_evaluate_table", "status_style"): {
+            "green",
+            "yellow",
+            "red bold",
+            "dim",
+        },
+        ("alerts.py", "_print_rules_table", "sev_style"): {"yellow", "red", "dim"},
+        ("identity.py", "_print_identity_list", "source_style"): {"green", "yellow"},
+        ("output.py", "print_simulation_table", "p_color"): {"green", "yellow", "red"},
+        ("validate.py", "_bullet", "style"): {"warning", "error"},
+    }
+    for style in set().union(*found.values()):
+        assert ux.escape_foreign_tags(f"[{style}]a[/{style}]") == f"[{style}]a[/{style}]"

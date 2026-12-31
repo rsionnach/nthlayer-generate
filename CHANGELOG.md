@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.2.12](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.11...v7.2.12) (2026-12-31)
+
+
+### Bug Fixes
+
+* alerts show lists a rule of severity info (opensrm-bcct) ([f5051e8](https://github.com/rsionnach/nthlayer-generate/commit/f5051e876821377b2ed18ae619c106a1df804c98))
+* dashboard panels are coloured by their own limits (opensrm-ehc9y) ([5ebc5c9](https://github.com/rsionnach/nthlayer-generate/commit/5ebc5c901b184204642f5ef3c3cfb01424a4308c))
+* Kubernetes restart and OOM panels show counts (opensrm-ehc9y) ([8d33cdb](https://github.com/rsionnach/nthlayer-generate/commit/8d33cdb566d279183636a3dd54dbd95a4df4fcf1))
+* read Elasticsearch health from its colour (opensrm-ehc9y) ([18552bc](https://github.com/rsionnach/nthlayer-generate/commit/18552bc78e48f1da07ac93130d325f67669137b2))
+* the CLI prints names in brackets as they are (opensrm-bcct) ([33f889a](https://github.com/rsionnach/nthlayer-generate/commit/33f889a503b4a6a7b26cf38712a19765744ef758))
+
 ## [7.2.11](https://github.com/rsionnach/nthlayer-generate/compare/v7.2.10...v7.2.11) (2026-12-31)
 
 

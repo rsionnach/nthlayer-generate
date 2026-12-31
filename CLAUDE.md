@@ -78,7 +78,8 @@ See `docs/golden-principles.md` for the full list with rationale.
 3. **Structured logging only — no bare `print()` outside CLI
    entrypoints.** `structlog` is the canonical logger. Bare `print`
    is reserved for CLI user-facing output. Lint enforces this via
-   `scripts/lint/check-no-unstructured-logging.sh`.
+   `scripts/lint/check-no-unstructured-logging.sh`; the modules allowed
+   to print are listed in the `.py` beside it.
 
 4. **Handle exceptions with context at module boundaries.** No bare
    `except: pass`. Catch specific types, attach context via

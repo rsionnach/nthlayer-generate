@@ -341,7 +341,7 @@ def test_config_set_secret_reports_a_store_that_fails(tmp_path: Path, raised: OS
 
 
 def test_config_set_secret_keeps_a_secret_stored_without_its_mode(tmp_path: Path) -> None:
-    """SecretModeError: written, only chmod 0600 failed; the key gets its path."""
+    """SecretModeError: written, only its mode is not 0600; the key gets its path."""
     from nthlayer_generate.config.secrets import SecretModeError
 
     resolver = MagicMock()

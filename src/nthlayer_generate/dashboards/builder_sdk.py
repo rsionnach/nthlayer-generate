@@ -231,7 +231,7 @@ class DashboardBuilderSDK:
                     if panel_model and hasattr(panel_model, "title"):
                         no_value_map[panel_model.title] = panel._no_value_message
                 except (AttributeError, TypeError, ValueError):
-                    pass
+                    pass  # intentionally ignored: the panel shows Grafana's own "No data"
 
         # Apply noValue messages to matching panels in JSON
         for panel_json in dashboard_dict.get("panels", []):

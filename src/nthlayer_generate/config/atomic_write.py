@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 
-def replace_file(path: Path, text: str, *, private: bool = False) -> None:
+def replace_file(path: Path, text: str, *, private: bool = False) -> int:
     """Write ``text`` to ``path`` whole or not at all (opensrm-qc4c).
 
     Opening the file for writing truncated it first, so a write that failed
@@ -21,15 +21,18 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
     the write did not. The file keeps its mode, and its owner and group where
     the system allows it; a new one gets the umask's mode.
 
-    A ``private`` file is readable by its owner alone, new or not: the mode
-    the temporary file is created with. If its owner cannot be kept, the write
+    A ``private`` file is readable by its owner alone, new or not, from before
+    the text is in it. If its owner cannot be kept, the write
     is refused, as they could no longer read it.
+
+    Returns the mode the file has. Where the filesystem keeps no modes (vfat)
+    that may not be 0600 for a private file: its caller checks, and says so.
 
     Every failure is an OSError naming ``path``, which the callers' handlers
     report: a symlink loop makes ``resolve()`` raise RuntimeError, and a
     failure of the temporary file would otherwise name that file. One is a
     ``path`` that is itself a mount point, as a single file mounted into a
-    container is: it cannot be replaced (EBUSY).
+    container is: it cannot be replaced (EBUSY), and the error says what to do.
     """
     try:
         target = path.resolve()
@@ -55,6 +58,12 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
         raise type(e)(e.errno, f"{e.strerror} (writing beside it)", str(path)) from e
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
+            if private and hasattr(os, "fchmod"):
+                # A filesystem may give a new file a mode of its own and still
+                # take this one (ZFS with aclinherit=passthrough). One that
+                # refuses is the caller's to report.
+                with contextlib.suppress(OSError):
+                    os.fchmod(f.fileno(), 0o600)
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
@@ -66,13 +75,18 @@ def replace_file(path: Path, text: str, *, private: bool = False) -> None:
                 os.fchmod(f.fileno(), mode)
             if before is not None:
                 _keep_owner(f.fileno(), before, required=private)
+            made = stat.S_IMODE(os.fstat(f.fileno()).st_mode)
         os.replace(tmp_name, target)
     except BaseException as e:
         with contextlib.suppress(OSError):  # ``e`` is the one to report
             os.unlink(tmp_name)
         if isinstance(e, OSError):  # it names the temporary file, or none
-            raise type(e)(e.errno, e.strerror, str(path)) from e
+            why = e.strerror
+            if e.errno == errno.EBUSY:
+                why = f"{why} (if it is mounted by itself, mount its directory instead)"
+            raise type(e)(e.errno, why, str(path)) from e
         raise
+    return made
 
 
 def _keep_owner(fd: int, before: os.stat_result, *, required: bool) -> None:

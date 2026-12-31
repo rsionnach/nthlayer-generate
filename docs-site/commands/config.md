@@ -84,6 +84,7 @@ The file backend keeps secrets in `~/.nthlayer/credentials.yaml`. These rules ho
 - If the file exists and cannot be read, no secret is stored and the file is left as it is: fix or remove it first.
 - A write that fails part-way leaves the file as it was.
 - The file is replaced, not written in place, so one mounted by itself into a container cannot be stored to: mount its directory.
+- The file is readable and writable by its owner only (mode `0600`). On a filesystem that keeps no modes the secret is stored, with a warning that others may be able to read it.
 - The file keeps its owner. If a different user stores a secret and the system does not let the file keep its owner, the store is refused.
 - A secret path is refused if part of it already holds a value (`grafana/api_key` where `grafana` is one) or if it names a whole section.
 

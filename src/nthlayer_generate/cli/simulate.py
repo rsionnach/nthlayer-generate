@@ -9,8 +9,6 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from nthlayer_common.manifest import ManifestFileKind, classify_manifest_file
-
 from nthlayer_generate.cli.ref_root import add_ref_root_argument
 from nthlayer_generate.cli.ux import console, error
 from nthlayer_generate.simulate.engine import run_simulation
@@ -24,7 +22,7 @@ from nthlayer_generate.simulate.models import (
 from nthlayer_generate.simulate.output import print_simulation_table
 from nthlayer_generate.simulate.what_if import apply_scenario, parse_what_if
 from nthlayer_generate.specs.loading import load_manifest
-from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root
+from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root, split_manifests
 
 
 def simulate_command(
@@ -172,25 +170,17 @@ def _load_manifests_from_dir(
         List of ReliabilityManifest objects.
     """
     manifests: list = []
-    unclassified: list[Path] = []
     dir_path = Path(directory)
     if not dir_path.is_dir():
         print(f"Warning: --manifests-dir {directory} is not a directory", file=sys.stderr)
         return manifests
 
-    for yaml_file in sorted(dir_path.iterdir()):
-        if yaml_file.suffix not in (".yaml", ".yml"):
-            continue
-        if str(yaml_file) == exclude or yaml_file.name == exclude:
-            continue
-        kind = classify_manifest_file(yaml_file)
-        if kind is ManifestFileKind.UNREADABLE:
-            # A directory named like YAML is not a file, and is skipped.
-            if not yaml_file.is_dir():
-                unclassified.append(yaml_file)
-            continue
-        if kind is not ManifestFileKind.MANIFEST:
-            continue
+    found, unclassified = split_manifests(
+        path
+        for path in sorted(dir_path.iterdir())
+        if path.suffix in (".yaml", ".yml") and exclude not in (str(path), path.name)
+    )
+    for yaml_file in found:
         try:
             manifest = load_manifest(str(yaml_file), ref_root=scan_ref_root(yaml_file, ref_root))
             manifests.append(manifest)

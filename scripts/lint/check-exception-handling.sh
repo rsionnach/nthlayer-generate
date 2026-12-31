@@ -4,9 +4,12 @@ set -uo pipefail
 # Golden Principle #4: Exception handling with context
 # Detects bare except:pass and overly broad exception swallowing in Python.
 
-REPO_ROOT="${1:-.}"
+# The files are the ones git tracks, read relative to the repository: a checkout
+# that itself sits in a directory named test/ is not left out. CDPATH would let
+# cd enter another directory of the same name.
+CDPATH='' cd -- "${1:-.}" || exit 2
+FILES=$(git -c core.quotePath=false ls-files -- '*.py') || exit 2
 VIOLATIONS=0
-EXCLUDE_DIRS="venv|\.venv|__pycache__|\.beads|node_modules|dist|build"
 
 while IFS= read -r file; do
   [ -z "$file" ] && continue
@@ -41,7 +44,7 @@ while IFS= read -r file; do
     fi
   done < <(grep -n -E '^\s*except\s' "$file" 2>/dev/null || true)
 
-done < <(find "$REPO_ROOT" -name "*.py" -not -path "*test*" 2>/dev/null | grep -v -E "$EXCLUDE_DIRS" || true)
+done < <(printf '%s\n' "$FILES" | grep -v "test")
 
 if [ $VIOLATIONS -gt 0 ]; then
   echo "Found $VIOLATIONS exception handling violation(s)."

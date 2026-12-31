@@ -16,8 +16,6 @@ directory: storing a secret and saving the configuration.
 from __future__ import annotations
 
 import ast
-import errno
-import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -378,25 +376,13 @@ class TestQuickSetupReportsAnUnusableConfigDirectory:
         assert not (home / ".nthlayer" / "config.yaml").exists()
 
     @pytest.mark.parametrize(("answers", "stored"), SECRET_PROMPTS)
-    def test_a_secret_whose_mode_cannot_be_set_is_kept_and_setup_goes_on(
-        self, answers, stored, home
+    def test_a_secret_whose_mode_does_not_hold_is_kept_and_setup_goes_on(
+        self, answers, stored, home, filesystem_gives_mode
     ):
-        """chmod failing after the write (EPERM on a file someone else owns)
-        leaves the secret on disk; setup says so instead of 'could not store'
-        (opensrm-820z)."""
-        real_chmod = os.chmod
-
-        def chmod(path, mode, *args, **kwargs):
-            # os is one module: refuse the credentials file only, not the
-            # configuration save that follows.
-            if Path(path).name == "credentials.yaml":
-                raise PermissionError(errno.EPERM, "Operation not permitted")
-            return real_chmod(path, mode, *args, **kwargs)
-
-        with (
-            patch("nthlayer_generate.config.secrets.os.chmod", side_effect=chmod),
-            patch("nthlayer_generate.cli.setup.warning") as warned,
-        ):
+        """On a filesystem that keeps no modes the secret is on disk, readable by
+        others; setup says so instead of 'could not store' (opensrm-820z)."""
+        filesystem_gives_mode(0o755)
+        with patch("nthlayer_generate.cli.setup.warning") as warned:
             rc, reported, succeeded, _ = self._run(home, answers)
 
         assert rc == 0

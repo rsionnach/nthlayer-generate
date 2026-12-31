@@ -182,10 +182,13 @@ def _load_named_manifest(service_file: str, ref_root: str | None) -> Reliability
 
 def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = None) -> list:
     """Load all manifest files from a directory and evaluate them."""
-    from nthlayer_common.manifest import ManifestFileKind, classify_manifest_file
-
     from nthlayer_generate.slos.pipeline import AlertPipeline, PipelineResult
-    from nthlayer_generate.specs.scan import could_not_tell_line, scan_ref_root, unused_root_line
+    from nthlayer_generate.specs.scan import (
+        could_not_tell_line,
+        scan_ref_root,
+        split_manifests,
+        unused_root_line,
+    )
 
     assert isinstance(pipeline, AlertPipeline)
     results: list[PipelineResult] = []
@@ -194,19 +197,8 @@ def _evaluate_directory(pipeline: object, dir_path: str, ref_root: str | None = 
         console.print(f"[red]Not a directory: {literal(dir_path)}[/red]")
         return results
 
-    unclassified: list[Path] = []
-    scanned: list[Path] = []
-    for yaml_file in sorted(p.glob("*.yaml")) + sorted(p.glob("*.yml")):
-        kind = classify_manifest_file(yaml_file)
-        if kind is ManifestFileKind.UNREADABLE:
-            # Reported once below, after the scan (opensrm-3435); a directory
-            # named like YAML is not a file, and is skipped.
-            if not yaml_file.is_dir():
-                unclassified.append(yaml_file)
-            continue
-        if kind is not ManifestFileKind.MANIFEST:
-            continue
-        scanned.append(yaml_file)
+    scanned, unclassified = split_manifests(sorted(p.glob("*.yaml")) + sorted(p.glob("*.yml")))
+    for yaml_file in scanned:
         try:
             manifest = load_manifest(
                 yaml_file,

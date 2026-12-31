@@ -232,6 +232,9 @@ class KubernetesTemplate(TechnologyTemplate):
         and leaves the panel empty when kube-state-metrics is not scraped. Each
         side has one series per container: a restart of kube-state-metrics, or a
         pod made again under its name, gives a container two.
+
+        A kill with no restart after it (a Job's, say) is not counted, nor is one
+        in a pod that has since been replaced: the reason goes with the pod.
         """
         container = "by (namespace, pod, container)"
         restarts = f'increase(kube_pod_container_status_restarts_total{{service="{service}"}}[1h])'
@@ -249,7 +252,10 @@ class KubernetesTemplate(TechnologyTemplate):
                     ref_id="A",
                 ),
             ],
-            description="Out of memory kills in last hour - should be zero",
+            description=(
+                "Restarts after an out of memory kill in the last hour, "
+                "in pods that still exist - should be zero"
+            ),
             unit="short",
             decimals=0,
             thresholds=[

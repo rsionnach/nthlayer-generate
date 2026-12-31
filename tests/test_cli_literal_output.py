@@ -348,6 +348,7 @@ def test_a_progress_description_is_printed_as_it_is(
         ("[bold team]a", "\\[bold team]a"),
         ("[team bold]a", "\\[team bold]a"),
         ("[none]a[/]", "[none]a\\[/]"),  # Rich normalizes an empty name to "none"
+        ("[none]a[/ ]", "[none]a\\[/ ]"),
         ("m[0] and m[A-Z]", "m[0] and m[A-Z]"),  # Rich reads neither as a tag
     ],
 )

@@ -103,8 +103,9 @@ def escape_foreign_tags(markup: str) -> str:
         if len(backslashes) % 2:  # escaped already
             return whole
         if tag.startswith("/"):
-            name = Style.normalize(tag[1:].strip())
-            if tag != "/" and name in opened:
+            closes = tag[1:].strip()  # [/ ] is [/] to Rich
+            name = Style.normalize(closes)
+            if closes and name in opened:
                 opened.remove(name)
                 return whole
         elif _is_style(tag):

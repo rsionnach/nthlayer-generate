@@ -57,6 +57,7 @@ class ElasticsearchIntentTemplate(IntentBasedTemplate):
             panel_type=PanelType.STAT,
             intent="elasticsearch.cluster_health",
             # The metric has a series per colour, 1 for the one the cluster is in.
+            # A metric named in its place needs the same color label.
             query_template=(
                 f'max({{{{metric}}}}{{service="{service}",color="yellow"}}) + '
                 f'2 * max({{{{metric}}}}{{service="{service}",color="red"}})'

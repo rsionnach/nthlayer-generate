@@ -121,6 +121,21 @@ ONCE, ENDED = "0x55 1x10", "_x55 1x10"
             1,
             id="the pod was made again before the kill",
         ),
+        # The two the panel's description leaves out.
+        pytest.param(
+            [_pod(RESTARTS, "a", "0x60"), _pod(REASON, "a", ENDED, reason="OOMKilled")],
+            0,
+            id="killed and never restarted",
+        ),
+        pytest.param(
+            [
+                _pod(RESTARTS, "a", "0x20 1x10 _x30"),
+                _pod(REASON, "a", "_x20 1x10 _x30", reason="OOMKilled"),
+                _pod(RESTARTS, "b", "_x31 0x30"),
+            ],
+            0,
+            id="the killed pod was replaced by another",
+        ),
     ],
 )
 def test_oom_kills_are_counted(tmp_path: Path, series: list[dict[str, str]], kills: float) -> None:

@@ -9,6 +9,8 @@ pinned to a commit, and the commit is only changed by a merge someone made.
 
 No test here can tell that a commit is the version its comment names: whoever
 merges a new pin checks it (`gh api repos/<owner>/<repo>/commits/<tag>`).
+
+The last test is about one workflow: docs.yml builds the docs and publishes nothing.
 """
 
 from __future__ import annotations
@@ -221,14 +223,23 @@ def test_the_privileged_jobs_keep_no_cache():
 
 def test_the_docs_are_built_before_a_merge_and_not_published():
     """The published site is the front door's [opensrm-hzlj]. This build is only
-    a check, so it has to see a pull request, and fail on a broken link."""
+    a check, so it has to see a pull request, and fail on a link to a missing page.
+    A new MkDocs comes only with a change to the lock."""
     workflow = yaml.safe_load(_workflows()["docs.yml"])
     docs = {
         "branches": ["main"],
-        "paths": ["docs-site/**", "mkdocs.yml", ".github/workflows/docs.yml"],
+        "paths": ["docs-site/**", "mkdocs.yml", "uv.lock", ".github/workflows/docs.yml"],
     }
     # YAML 1.1 reads the key `on` as True.
     assert workflow[True] == {"pull_request": docs, "push": docs, "workflow_dispatch": None}
     assert workflow["permissions"] == {"contents": "read"}
     assert list(workflow["jobs"]) == ["build"]
-    assert workflow["jobs"]["build"]["steps"][-1]["run"] == "mkdocs build --strict"
+    job = workflow["jobs"]["build"]
+    # No `if` and no `continue-on-error`, on the job or a step: it always counts.
+    assert job.keys() == {"runs-on", "steps"}
+    assert {key for step in job["steps"] for key in step} == {"name", "uses", "run"}
+    assert [step["run"] for step in job["steps"] if "run" in step] == [
+        "uv sync --frozen --python 3.12 --extra docs"
+        " --no-install-project --no-install-package nthlayer-common",
+        "uv run --no-sync mkdocs build --strict",
+    ]

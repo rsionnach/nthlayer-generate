@@ -1,7 +1,9 @@
 name: Documentation build
 
-# Builds docs-site/ and publishes nothing. The published site,
-# rsionnach.github.io/nthlayer/, is built from the front door repo, nthlayer.
+# Builds docs-site/ to catch a link to a missing page, and publishes nothing:
+# GitHub Pages is off for this repo. The published site,
+# rsionnach.github.io/nthlayer/, is built from the front door repo, nthlayer
+# [opensrm-hzlj].
 
 on:
   pull_request:
@@ -9,12 +11,14 @@ on:
     paths:
       - 'docs-site/**'
       - 'mkdocs.yml'
+      - 'uv.lock'
       - '.github/workflows/docs.yml'
   push:
     branches: [main]
     paths:
       - 'docs-site/**'
       - 'mkdocs.yml'
+      - 'uv.lock'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -27,12 +31,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
 
-      - name: Install MkDocs dependencies
-        run: pip install mkdocs-material mkdocs-minify-plugin
+      # The locked versions. MkDocs reads only files, so neither this package
+      # nor nthlayer-common, which would need its own checkout, is installed.
+      - name: Install MkDocs
+        run: >-
+          uv sync --frozen --python 3.12 --extra docs
+          --no-install-project --no-install-package nthlayer-common
 
       - name: Build site
-        run: mkdocs build --strict
+        run: uv run --no-sync mkdocs build --strict

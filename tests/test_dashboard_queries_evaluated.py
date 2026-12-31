@@ -182,19 +182,22 @@ def test_oom_kills_are_counted(tmp_path: Path, series: list[dict[str, str]], kil
 
 
 def test_oom_kills_are_those_of_the_last_hour(tmp_path: Path) -> None:
+    """a's was 60 minutes ago, b's 58."""
     series = [
-        _pod(RESTARTS, "a", "0x30 1x90"),
-        _pod(REASON, "a", "_x30 1x90", reason="OOMKilled"),
+        _pod(RESTARTS, "a", "0x59 1x70"),
+        _pod(REASON, "a", "_x59 1x70", reason="OOMKilled"),
+        _pod(RESTARTS, "b", "0x61 1x70"),
+        _pod(REASON, "b", "_x61 1x70", reason="OOMKilled"),
     ]
-    _evaluate(tmp_path, "kubernetes", "OOM Kills", series, {"{}": 0}, at="2h")
+    _evaluate(tmp_path, "kubernetes", "OOM Kills", series, {"{}": 1}, at="2h")
 
 
 def test_restarts_are_counted_per_pod(tmp_path: Path) -> None:
-    """Those of the last 15 minutes: c restarted before them."""
+    """Those of the last 15 minutes: a's was 13 minutes ago, c's 15."""
     series = [
-        _pod(RESTARTS, "a", ONCE),
+        _pod(RESTARTS, "a", "0x46 1x20"),
         _pod(RESTARTS, "b", "0x60"),
-        _pod(RESTARTS, "c", "0x40 1x20"),
+        _pod(RESTARTS, "c", "0x44 1x20"),
     ]
     expected = {'{pod="a"}': 1, '{pod="b"}': 0, '{pod="c"}': 0}
     _evaluate(tmp_path, "kubernetes", "Container Restarts", series, expected)

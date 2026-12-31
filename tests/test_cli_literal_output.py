@@ -5,6 +5,7 @@ it, raises MarkupError on ``[/x]``, and turns ``:smile:`` into an emoji.
 
 from __future__ import annotations
 
+import ast
 import itertools
 import string
 from collections.abc import Callable
@@ -12,7 +13,8 @@ from pathlib import Path
 
 import pytest
 from golden._corpus import V2_EXAMPLES
-from rich.markup import render
+from rich.errors import MissingStyle
+from rich.markup import RE_TAGS, render
 
 from nthlayer_generate.cli import (
     alerts,
@@ -290,3 +292,74 @@ def test_a_command_prints_a_bracketed_path_in_its_error(
         with pytest.raises(SystemExit):
             main(argv)
         assert str(root) in "".join(capsys.readouterr().out.split()), argv
+
+
+NAMES = ["[team]", "a[/x]", "[/]", "[code]", "[i]", "[y/N]", "[/team] [/]", "[@x]", "[#1]"]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_value_in_brackets_is_printed_as_it_is(
+    name: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """In a line, a table's title, header and cell, and a panel, with no literal()."""
+    ux.console.print(f"{name} [bold]in {name}[/bold] [cyan]x[/cyan] {name}")
+    ux.print_table(title=name, columns=[name], rows=[[name]])
+    ux.wizard_intro(name, name)
+    out = capsys.readouterr().out
+    assert out.startswith(f"{name} in {name} x {name}\n")
+    assert out.count(name) == 8 + NAMES.count(name) - 1
+
+
+@pytest.mark.parametrize(
+    ("markup", "same"),
+    [
+        # Rich halves the backslashes before a tag, so a pair is one.
+        ("C:\\\\[team]", "C:\\\\\\\\\\[team]"),
+        ("\\[team]", "\\[team]"),  # escaped already, as literal() leaves it
+        ("[bold][red]a[/bold] b[/red] c[/red]", "[bold][red]a[/bold] b[/red] c\\[/red]"),
+        ("[bold]a[/]", "[bold]a\\[/]"),
+        ("[red][red]a[/red][/red][/red]", "[red][red]a[/red][/red]\\[/red]"),
+        ("[bold #B48EAD]a[/bold #B48EAD]", "[bold #B48EAD]a[/bold #B48EAD]"),
+        ("[bold team]a", "\\[bold team]a"),
+        ("m[0] and m[A-Z]", "m[0] and m[A-Z]"),  # Rich reads neither as a tag
+    ],
+)
+def test_only_the_clis_own_tags_stay_tags(markup: str, same: str) -> None:
+    assert ux.own_tags(markup) == same
+    render(same)  # raises MarkupError on a tag that closes nothing
+
+
+def test_text_printed_without_markup_is_left_alone(capsys: pytest.CaptureFixture[str]) -> None:
+    ux.console.print("[team] [bold]", markup=False)
+    assert capsys.readouterr().out == "[team] [bold]\n"
+
+
+def _tags_in_the_source() -> set[str]:
+    """Each tag Rich would style, in a string of a module that prints to the console."""
+    root = Path(ux.__file__).parents[1]
+    files = [*(root / "cli").glob("*.py"), *(root / "simulate").glob("*.py"), root / "demo.py"]
+    found = set()
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docstrings = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if id(node) in docstrings:
+                    continue
+                for _, _, tag in RE_TAGS.findall(node.value):
+                    try:
+                        ux.console.get_style(tag.removeprefix("/") or "none")
+                    except MissingStyle:
+                        continue
+                    found.add(tag)
+    return found
+
+
+def test_every_tag_the_cli_writes_is_one_it_reads() -> None:
+    """A style word new to the CLI must join ux's list, or its tags are printed."""
+    tags = _tags_in_the_source() - {"progress.description"}  # Rich's own column reads it
+    assert {"bold", "muted", "/muted", "#88C0D0"} <= tags
+    assert "/" not in tags  # own_tags reads it as text
+    for tag in tags:
+        name = tag.removeprefix("/")
+        assert ux.own_tags(f"[{name}]a[/{name}]") == f"[{name}]a[/{name}]"

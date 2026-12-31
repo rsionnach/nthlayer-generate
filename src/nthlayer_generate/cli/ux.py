@@ -27,9 +27,12 @@ from questionary import Style as QStyle
 
 # Rich imports (always available)
 from rich.console import Console
+from rich.markup import RE_TAGS
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.style import Style
 from rich.table import Table
+from rich.text import Text
 from rich.theme import Theme
 
 # Nord color palette (https://www.nordtheme.com/)
@@ -38,18 +41,17 @@ from rich.theme import Theme
 # Frost: #8FBCBB, #88C0D0, #81A1C1, #5E81AC
 # Aurora: #BF616A (red), #D08770 (orange), #EBCB8B (yellow), #A3BE8C (green), #B48EAD (purple)
 
-NTHLAYER_THEME = Theme(
-    {
-        "info": "#88C0D0",  # Nord frost - light blue
-        "success": "#A3BE8C",  # Nord aurora - green
-        "warning": "#EBCB8B",  # Nord aurora - yellow
-        "error": "#BF616A bold",  # Nord aurora - red
-        "highlight": "#B48EAD",  # Nord aurora - purple
-        "muted": "#D8DEE9",  # Nord snow storm - light grey (readable on dark bg)
-        "frost": "#81A1C1",  # Nord frost - blue
-        "orange": "#D08770",  # Nord aurora - orange
-    }
-)
+_THEME_STYLES = {
+    "info": "#88C0D0",  # Nord frost - light blue
+    "success": "#A3BE8C",  # Nord aurora - green
+    "warning": "#EBCB8B",  # Nord aurora - yellow
+    "error": "#BF616A bold",  # Nord aurora - red
+    "highlight": "#B48EAD",  # Nord aurora - purple
+    "muted": "#D8DEE9",  # Nord snow storm - light grey (readable on dark bg)
+    "frost": "#81A1C1",  # Nord frost - blue
+    "orange": "#D08770",  # Nord aurora - orange
+}
+NTHLAYER_THEME = Theme(_THEME_STYLES)
 
 
 def _is_interactive() -> bool:
@@ -74,10 +76,59 @@ def _should_use_color() -> bool:
     return _is_interactive()
 
 
+# What a tag in the CLI's own text may be: these words, NTHLAYER_THEME's names
+# and hex colours. Rich names more styles ("code", "tree"), and a directory may
+# be called one.
+_STYLE_WORDS = {"none", "bold", "dim", "red", "green", "yellow", "blue", "cyan", *_THEME_STYLES}
+_HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _is_style(tag: str) -> bool:
+    return all(word in _STYLE_WORDS or _HEX_COLOR.fullmatch(word) for word in tag.split())
+
+
+def own_tags(markup: str) -> str:
+    """``markup`` with each bracket that is not one of the CLI's tags escaped.
+
+    Rich drops any [word] as a style it does not know, and raises MarkupError on
+    a [/word] that closes nothing, so a path or a name in brackets was lost or
+    ended the command (opensrm-bcct). [/] is text too: the CLI names the tag it
+    closes. A value that holds one of the CLI's own
+    style names, such as a directory called [red], is still read as a tag:
+    give that one to literal().
+    """
+    opened: list[str] = []
+
+    def keep_or_escape(match: re.Match[str]) -> str:
+        whole, backslashes, tag = match.groups()
+        if len(backslashes) % 2:  # escaped already
+            return whole
+        if tag.startswith("/"):
+            name = Style.normalize(tag[1:].strip()) if tag != "/" else ""
+            if name in opened:
+                del opened[len(opened) - 1 - opened[::-1].index(name)]
+                return whole
+        elif _is_style(tag):
+            opened.append(Style.normalize(tag))
+            return whole
+        return f"{backslashes * 2}\\[{tag}]"
+
+    return RE_TAGS.sub(keep_or_escape, markup)
+
+
+class _Console(Console):
+    """A console that reads only the CLI's own tags as markup."""
+
+    def render_str(self, text: str, *, markup: bool | None = None, **options: Any) -> Text:
+        if markup is not False:
+            text = own_tags(text)
+        return super().render_str(text, markup=markup, **options)
+
+
 # Create console with environment-aware settings
 # Rich automatically handles most of this, but we're explicit for clarity
 # emoji=False: a :name: in a path or a message is text, not an emoji.
-console = Console(
+console = _Console(
     emoji=False,
     theme=NTHLAYER_THEME,
     force_terminal=os.environ.get("FORCE_COLOR") is not None,
